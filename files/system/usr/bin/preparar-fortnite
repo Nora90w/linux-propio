@@ -19,7 +19,7 @@ pregunta() {
 
 clear
 cat <<'TXT'
-Bienvenida a Nora's Build. Este asistente deja tu equipo listo para jugar Fortnite.
+Hola, esto es Nora's Build. Este asistente deja tu equipo listo para jugar Fortnite.
 
 Epic exige tres cosas en Linux:
   1. Secure Boot activado con una llave que Epic reconozca.
