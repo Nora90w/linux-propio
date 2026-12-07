@@ -1,0 +1,10 @@
+label: "NorasBuild-Live"
+grub2:
+  timeout: 5
+  entries:
+    - name: "Instalar Nora's Build"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=NorasBuild-Live enforcing=0 rd.live.image"
+      initrd: "/images/pxeboot/initrd.img"
+    - name: "Instalar Nora's Build (modo gráfico básico)"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=NorasBuild-Live enforcing=0 rd.live.image nomodeset"
+      initrd: "/images/pxeboot/initrd.img"

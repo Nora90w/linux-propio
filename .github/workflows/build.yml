@@ -6,7 +6,7 @@ on:
     paths-ignore:
       - "**.md"
       - ".github/workflows/build-iso.yml"
-      - "disk_config/**"
+      - "installer/**"
   pull_request:
   workflow_dispatch:
 concurrency:

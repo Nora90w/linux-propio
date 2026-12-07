@@ -1,11 +1,13 @@
 name: Build ISO
-# Se lanza a mano desde Actions, o sola cuando cambia este archivo o disk_config.
+# ISO live con instalador Anaconda, igual que la ISO oficial de Bazzite (Titanoboa).
+# Trae la imagen y los Flatpaks adentro: se instala sin internet.
+# Se lanza a mano desde Actions, o sola cuando cambia este archivo o installer/.
 on:
   push:
     branches: [main]
     paths:
       - ".github/workflows/build-iso.yml"
-      - "disk_config/**"
+      - "installer/**"
   workflow_dispatch:
     inputs:
       variante:
@@ -28,77 +30,74 @@ jobs:
     permissions:
       contents: read
       packages: read
-      id-token: write
+    env:
+      VARIANTE: ${{ inputs.variante || 'noras-build' }}
     steps:
-      - name: Preparar variables
-        run: |
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ inputs.variante || 'noras-build' }}:latest" >> "$GITHUB_ENV"
-          echo "USER_UID=$(id -u)" >> "$GITHUB_ENV"
-          echo "USER_GID=$(id -g)" >> "$GITHUB_ENV"
-
       - name: Liberar espacio en disco
-        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
         with:
-          remove-codeql: true
+          tool-cache: true
+
+      - name: Almacenamiento de contenedores comprimido (BTRFS)
+        run: |
+          sudo truncate -s 110G /mnt/podman-storage.img
+          sudo mkfs.btrfs -f -m single -d single /mnt/podman-storage.img
+          sudo podman system reset --force
+          sudo systemctl stop podman.service || true
+          LOOP=$(sudo losetup --find --show --direct-io=on /mnt/podman-storage.img)
+          sudo mkdir -p /mnt/podman-storage
+          sudo mount -o compress-force=zstd:2,discard=async,noatime "$LOOP" /mnt/podman-storage
+          sudo mkdir -p /mnt/podman-storage/storage /mnt/podman-storage/tmp
+          sudo mount --bind /mnt/podman-storage/storage /var/lib/containers/storage
+          sudo systemctl start podman.service || true
 
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Login a GHCR (la imagen puede ser privada)
-        run: echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
-
-      - name: Apuntar el instalador a la imagen elegida
-        run: sed -i "s|__IMAGE__|${IMAGE}|" ./disk_config/iso.toml
-
-      # bootc-image-builder (desde image-builder 89) busca los repos del instalador
-      # solo por el ID de os-release y no conoce "bazzite"
-      # (https://github.com/osbuild/image-builder/issues/2866).
-      # Arreglo: para construir la ISO se usa una copia local con ID=fedora.
-      # El sistema instalado vuelve a la imagen real en su primera actualización
-      # (el kickstart hace bootc switch a la imagen publicada).
-      - name: Preparar copia de la imagen para el instalador
+      - name: Descargar las imágenes (pueden ser privadas)
         run: |
-          sudo podman pull "${IMAGE}"
-          printf 'FROM %s\nRUN sed -i "s/^ID=.*/ID=fedora/" /usr/lib/os-release\n' "${IMAGE}" > Containerfile.iso
-          sudo podman build --pull=never -t localhost/iso-base:latest -f Containerfile.iso .
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "BASE_IMAGE=ghcr.io/${OWNER}/noras-build:latest" >> "$GITHUB_ENV"
+          echo "PAYLOAD=ghcr.io/${OWNER}/${VARIANTE}:latest" >> "$GITHUB_ENV"
+          echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman pull "ghcr.io/${OWNER}/noras-build:latest"
+          sudo test -f /run/containers/0/auth.json && echo "login guardado"
+
+      - name: Construir el entorno live del instalador
+        run: |
+          sudo env TMPDIR=/mnt/podman-storage/tmp podman build \
+            --cap-add sys_admin \
+            --security-opt label=disable \
+            --volume /run/containers/0/auth.json:/run/containers/0/auth.json:ro \
+            --build-arg BASE_IMAGE="$BASE_IMAGE" \
+            --build-arg INSTALL_IMAGE_PAYLOAD="$PAYLOAD" \
+            --build-arg FLATPAK_DIR_SHORTNAME=kde_flatpaks \
+            -t localhost/payload:latest installer/
+
+      - name: Espacio en disco
+        if: always()
+        run: sudo df -h
 
       - name: Construir ISO
         id: build
-        run: |
-          mkdir -p output
-          # Ubuntu 24.04+ bloquea con AppArmor los montajes que hace osbuild dentro del contenedor
-          # ("mount: /run/osbuild/tree/dev: permission denied"). Se desactiva solo en esta máquina de CI.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          # El perfil "unpriv_bwrap" (bwrap-userns-restrict) le quita setuid/chown a osbuild:
-          # se descargan los perfiles de AppArmor del runner antes de construir.
-          for f in /etc/apparmor.d/bwrap-userns-restrict /etc/apparmor.d/unprivileged_userns; do
-            [ -e "$f" ] && sudo apparmor_parser -R "$f" || true
-          done
-          sudo aa-teardown || true
-          sudo aa-status 2>/dev/null | head -3 || true
-          sudo podman run --rm --privileged \
-            --security-opt label=type:unconfined_t \
-            --security-opt apparmor=unconfined \
-            -v /var/lib/containers/storage:/var/lib/containers/storage \
-            -v ./output:/output \
-            -v ./disk_config/iso.toml:/config.toml:ro \
-            quay.io/centos-bootc/bootc-image-builder:latest \
-            --type anaconda-iso \
-            --use-librepo=True \
-            localhost/iso-base:latest
-          sudo chown -R "${USER_UID}:${USER_GID}" output
-          ls -lhR output
-          echo "output-directory=output" >> "$GITHUB_OUTPUT"
+        uses: ublue-os/titanoboa@5c457c3d0518bd17e754be0fd98a60d29d26abb4
+        with:
+          image-ref: localhost/payload:latest
+          iso-dest: ${{ env.VARIANTE }}-live-amd64.iso
 
-      - name: Diagnóstico si falla
-        if: failure()
-        run: sudo dmesg | tail -n 40 || true
+      - name: Preparar descarga
+        id: out
+        run: |
+          mkdir -p upload
+          mv "${{ steps.build.outputs.iso-dest }}" upload/
+          cd upload && sha256sum *.iso | tee "$(ls *.iso)-CHECKSUM"
+          ls -lh
 
       - name: Subir ISO como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.variante || 'noras-build' }}-iso
-          path: ${{ steps.build.outputs.output-directory }}
+          name: ${{ env.VARIANTE }}-iso
+          path: upload/
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

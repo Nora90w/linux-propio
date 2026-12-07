@@ -45,6 +45,7 @@ El mayor ahorro de calor en juegos es **limitar los FPS** a la frecuencia del mo
 1. Cada cambio en `main` (y cada lunes) GitHub Actions construye las dos imágenes y las publica en
    `ghcr.io/<usuario>/noras-build` y `ghcr.io/<usuario>/noras-build-nvidia`.
 2. Para la ISO: pestaña **Actions** > **Build ISO** > **Run workflow**, elige la variante y descarga el artefacto.
+   Es una ISO live con el instalador de Bazzite; trae todo adentro y se instala sin internet.
 3. Graba la ISO en un USB con Fedora Media Writer o Ventoy e instala.
 
 ### Configuración única
@@ -71,5 +72,5 @@ recipes/            recetas BlueBuild (common.yml + una por variante)
 files/system/       archivos copiados tal cual a la raíz de la imagen
 files/justfiles/    comandos ujust propios
 files/scripts/      scripts que corren al construir
-disk_config/        configuración del instalador de la ISO
+installer/          instalador de la ISO (basado en el oficial de Bazzite)
 ```
