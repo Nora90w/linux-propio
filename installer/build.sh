@@ -17,6 +17,13 @@ mkdir -p "$(realpath /root)"
 # so we need to remount it as rw
 mount -o remount,rw /proc/sys
 
+# Nora's Build: la imagen hecha con BlueBuild llega con /var vacío (bootc lint).
+# flatpak necesita /var/tmp y /var/lib/flatpak para descargar (open(O_TMPFILE)).
+mkdir -p /var/tmp /var/lib/flatpak /var/cache
+chmod 1777 /var/tmp
+export FLATPAK_SYSTEM_CACHE_DIR=/var/tmp/flatpak-cache
+mkdir -p "$FLATPAK_SYSTEM_CACHE_DIR"
+
 # Install flatpaks
 curl --retry 3 -Lo /etc/flatpak/remotes.d/flathub.flatpakrepo https://dl.flathub.org/repo/flathub.flatpakrepo
 xargs -r flatpak install -y --noninteractive <"/src/$FLATPAK_DIR_SHORTNAME/flatpaks"
