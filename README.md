@@ -30,10 +30,13 @@ Puedes volver a abrirlo desde el menú o con `ujust preparar-fortnite`.
 
 | Comando | Qué hace |
 |---|---|
-| `ujust modo-fresco` | Perfil de energía de ahorro y planificador `scx_lavd` en ahorro (si está instalado) |
-| `ujust modo-equilibrado` | Balance entre rendimiento y temperatura (por defecto) |
-| `ujust modo-rendimiento` | Máximo rendimiento, el equipo se calienta más |
-| `ujust estado-temperatura` | Muestra perfil y temperaturas |
+| `ujust modo-fresco` | CPU en ahorro y GPU limitada al 70% de su potencia |
+| `ujust modo-equilibrado` | CPU equilibrada y GPU limitada al 85% (**por defecto**) |
+| `ujust modo-rendimiento` | Todo al máximo, el equipo se calienta más |
+| `ujust estado-temperatura` | Muestra modo, límites y temperaturas |
+
+El modo elegido se guarda y se vuelve a aplicar en cada arranque (servicio `noras-modo`).
+El límite de GPU funciona en AMD y en la mayoría de NVIDIA de escritorio; algunas NVIDIA de notebook no lo permiten.
 
 El mayor ahorro de calor en juegos es **limitar los FPS** a la frecuencia del monitor (en Fortnite: Configuración > Video > Límite de FPS).
 

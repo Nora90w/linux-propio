@@ -13,7 +13,8 @@ declare -A DUPLICADOS=(
 )
 
 quitar=()
-for pkg in "${!DUPLICADOS[@]}"; do
+# Orden fijo: primero el tema, después sus iconos (los iconos dependen del tema).
+for pkg in plasma-oxygen oxygen-icon-theme msedit; do
     if ! rpm -q "$pkg" >/dev/null 2>&1; then
         echo "No instalado: $pkg"
         continue
@@ -22,6 +23,10 @@ for pkg in "${!DUPLICADOS[@]}"; do
     caps=$(rpm -q --provides "$pkg" | awk '{print $1}')
     dependientes=$(for c in $pkg $caps; do rpm -q --whatrequires "$c" 2>/dev/null; done \
         | grep -v '^no package' | grep -v "^$pkg-" | sort -u || true)
+    # Ignorar dependientes que también se van a quitar
+    for q in "${quitar[@]}"; do
+        dependientes=$(grep -v "^$q-[0-9]" <<<"$dependientes" || true)
+    done
     if [[ -n "$dependientes" ]]; then
         echo "Se conserva $pkg, lo necesitan: $dependientes"
         continue

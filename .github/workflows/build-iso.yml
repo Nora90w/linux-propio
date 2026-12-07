@@ -45,16 +45,34 @@ jobs:
       - name: Apuntar el instalador a la imagen elegida
         run: sed -i "s|__IMAGE__|${IMAGE}|" ./disk_config/iso.toml
 
+      # bootc-image-builder (desde image-builder 89) busca los repos del instalador
+      # solo por el ID de os-release y no conoce "bazzite"
+      # (https://github.com/osbuild/image-builder/issues/2866).
+      # Arreglo: para construir la ISO se usa una copia local con ID=fedora.
+      # El sistema instalado vuelve a la imagen real en su primera actualización
+      # (el kickstart hace bootc switch a la imagen publicada).
+      - name: Preparar copia de la imagen para el instalador
+        run: |
+          sudo podman pull "${IMAGE}"
+          printf 'FROM %s\nRUN sed -i "s/^ID=.*/ID=fedora/" /usr/lib/os-release\n' "${IMAGE}" > Containerfile.iso
+          sudo podman build --pull=never -t localhost/iso-base:latest -f Containerfile.iso .
+
       - name: Construir ISO
         id: build
-        uses: osbuild/bootc-image-builder-action@8661cd3832544ad68c12dcde8681b13ab0f56a8d
-        with:
-          builder-image: quay.io/centos-bootc/bootc-image-builder:latest
-          config-file: ./disk_config/iso.toml
-          image: ${{ env.IMAGE }}
-          chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
-          types: anaconda-iso
-          additional-args: --use-librepo=True
+        run: |
+          mkdir -p output
+          sudo podman run --rm --privileged \
+            --security-opt label=type:unconfined_t \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            -v ./output:/output \
+            -v ./disk_config/iso.toml:/config.toml:ro \
+            quay.io/centos-bootc/bootc-image-builder:latest \
+            --type anaconda-iso \
+            --use-librepo=True \
+            localhost/iso-base:latest
+          sudo chown -R "${USER_UID}:${USER_GID}" output
+          ls -lhR output
+          echo "output-directory=output" >> "$GITHUB_OUTPUT"
 
       - name: Subir ISO como artefacto
         uses: actions/upload-artifact@v4

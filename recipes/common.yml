@@ -18,4 +18,9 @@ modules:
       - aplicar-estilo-windows.sh
       - marca-noras-build.sh
 
+  - type: systemd
+    system:
+      enabled:
+        - noras-modo.service
+
   - type: signing

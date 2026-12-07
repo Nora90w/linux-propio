@@ -1,33 +1,21 @@
-# Recetas propias. Se usan con: ujust <nombre>
+# Recetas propias de Nora's Build. Se usan con: ujust <nombre>
 
 # Asistente para dejar el equipo listo para Fortnite
 preparar-fortnite:
     /usr/bin/preparar-fortnite
 
-# Menos calor y ruido: perfil de energía ahorro + planificador scx_lavd si existe
+# Menos calor y ruido: CPU en ahorro y GPU limitada al 70%
 modo-fresco:
-    #!/usr/bin/bash
-    powerprofilesctl set power-saver && echo "Perfil de energía: ahorro"
-    if command -v scx_lavd >/dev/null; then
-        sudo systemctl stop scx.service 2>/dev/null || true
-        echo "Planificador scx_lavd en modo ahorro (hasta reiniciar). Para Fortnite, vuelve a modo-equilibrado si notas problemas con el anticheat."
-        sudo systemd-run --unit=noras-build-scx --collect scx_lavd --powersave
-    fi
+    /usr/bin/noras-modo fresco
 
-# Balance entre rendimiento y temperatura (por defecto)
+# Balance entre rendimiento y temperatura: GPU limitada al 85% (por defecto)
 modo-equilibrado:
-    #!/usr/bin/bash
-    sudo systemctl stop noras-build-scx 2>/dev/null || true
-    powerprofilesctl set balanced && echo "Perfil de energía: equilibrado"
+    /usr/bin/noras-modo equilibrado
 
-# Máximo rendimiento (el equipo se calienta más)
+# Máximo rendimiento, sin límites (el equipo se calienta más)
 modo-rendimiento:
-    #!/usr/bin/bash
-    sudo systemctl stop noras-build-scx 2>/dev/null || true
-    powerprofilesctl set performance && echo "Perfil de energía: rendimiento"
+    /usr/bin/noras-modo rendimiento
 
-# Muestra temperatura y perfil de energía actuales
+# Muestra el modo, los límites y las temperaturas actuales
 estado-temperatura:
-    #!/usr/bin/bash
-    echo "Perfil: $(powerprofilesctl get)"
-    sensors 2>/dev/null | grep -Ei 'tctl|package|edge|junction|core 0|temp1' || echo "No se pudieron leer sensores"
+    /usr/bin/noras-modo estado

@@ -1,0 +1,72 @@
+#!/usr/bin/bash
+# Modos de energía de Nora's Build. Controla CPU y GPU para que el equipo no se caliente.
+#   noras-modo fresco       -> CPU en ahorro, GPU limitada al 70% de su potencia
+#   noras-modo equilibrado  -> CPU equilibrada, GPU limitada al 85% (por defecto)
+#   noras-modo rendimiento  -> todo al máximo
+#   noras-modo aplicar      -> aplica el modo guardado (lo usa el servicio al arrancar)
+#   noras-modo estado       -> muestra el modo y los límites actuales
+set -u
+CONF=/etc/noras-build/modo
+
+modo="${1:-estado}"
+if [[ "$modo" == aplicar ]]; then
+    modo=$(cat "$CONF" 2>/dev/null || echo equilibrado)
+fi
+
+pct_gpu() {
+    case "$1" in
+        fresco) echo 70 ;;
+        equilibrado) echo 85 ;;
+        rendimiento) echo 100 ;;
+    esac
+}
+
+aplicar_gpu() {
+    local pct=$1 hw def max nuevo
+    # AMD: límite de potencia por hwmon (microwatts)
+    for hw in /sys/class/drm/card*/device/hwmon/hwmon*; do
+        [[ -w "$hw/power1_cap" ]] || continue
+        def=$(cat "$hw/power1_cap_default" 2>/dev/null || cat "$hw/power1_cap_max" 2>/dev/null) || continue
+        nuevo=$(( def * pct / 100 ))
+        min=$(cat "$hw/power1_cap_min" 2>/dev/null || echo 0)
+        (( nuevo < min )) && nuevo=$min
+        echo "$nuevo" > "$hw/power1_cap" && echo "GPU AMD: límite $((nuevo/1000000)) W (${pct}%)"
+    done
+    # NVIDIA: límite de potencia con nvidia-smi (las de notebook a veces no lo permiten)
+    if command -v nvidia-smi >/dev/null 2>&1; then
+        nvidia-smi --query-gpu=index,power.default_limit --format=csv,noheader,nounits 2>/dev/null |
+        while IFS=', ' read -r idx def; do
+            [[ "$def" =~ ^[0-9.]+$ ]] || continue
+            nuevo=$(awk -v d="$def" -v p="$pct" 'BEGIN{printf "%d", d*p/100}')
+            nvidia-smi -i "$idx" -pl "$nuevo" >/dev/null 2>&1 \
+                && echo "GPU NVIDIA $idx: límite ${nuevo} W (${pct}%)" \
+                || echo "GPU NVIDIA $idx: este modelo no permite cambiar el límite"
+        done
+    fi
+    # Intel integrada: comparte potencia con la CPU, la controla el perfil de energía.
+}
+
+case "$modo" in
+    fresco|equilibrado|rendimiento)
+        if (( EUID != 0 )); then exec pkexec "$0" "$modo"; fi
+        case "$modo" in
+            fresco) perfil=power-saver ;;
+            equilibrado) perfil=balanced ;;
+            rendimiento) perfil=performance ;;
+        esac
+        powerprofilesctl set "$perfil" 2>/dev/null && echo "CPU: perfil $perfil"
+        aplicar_gpu "$(pct_gpu "$modo")"
+        mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
+        echo "Modo $modo activado y guardado para los próximos arranques."
+        ;;
+    estado)
+        echo "Modo guardado: $(cat "$CONF" 2>/dev/null || echo equilibrado)"
+        echo "Perfil CPU: $(powerprofilesctl get 2>/dev/null)"
+        for hw in /sys/class/drm/card*/device/hwmon/hwmon*; do
+            [[ -r "$hw/power1_cap" ]] && echo "GPU AMD límite: $(( $(cat "$hw/power1_cap") / 1000000 )) W"
+        done
+        command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,power.limit,temperature.gpu --format=csv,noheader 2>/dev/null
+        sensors 2>/dev/null | grep -Ei 'tctl|package|edge|junction' || true
+        ;;
+    *) echo "Uso: noras-modo fresco|equilibrado|rendimiento|estado"; exit 1 ;;
+esac
