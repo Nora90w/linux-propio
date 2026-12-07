@@ -1,6 +1,11 @@
 name: Build ISO
-# Se lanza a mano desde la pestaña Actions, después de que "bluebuild" haya publicado la imagen.
+# Se lanza a mano desde Actions, o sola cuando cambia este archivo o disk_config.
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-iso.yml"
+      - "disk_config/**"
   workflow_dispatch:
     inputs:
       variante:
@@ -13,7 +18,7 @@ on:
           - noras-build-nvidia
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.variante }}
+  group: ${{ github.workflow }}-${{ inputs.variante || 'noras-build' }}
   cancel-in-progress: true
 
 jobs:
@@ -27,7 +32,7 @@ jobs:
     steps:
       - name: Preparar variables
         run: |
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ inputs.variante }}:latest" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ inputs.variante || 'noras-build' }}:latest" >> "$GITHUB_ENV"
           echo "USER_UID=$(id -u)" >> "$GITHUB_ENV"
           echo "USER_GID=$(id -g)" >> "$GITHUB_ENV"
 
@@ -64,6 +69,13 @@ jobs:
           # Ubuntu 24.04+ bloquea con AppArmor los montajes que hace osbuild dentro del contenedor
           # ("mount: /run/osbuild/tree/dev: permission denied"). Se desactiva solo en esta máquina de CI.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          # El perfil "unpriv_bwrap" (bwrap-userns-restrict) le quita setuid/chown a osbuild:
+          # se descargan los perfiles de AppArmor del runner antes de construir.
+          for f in /etc/apparmor.d/bwrap-userns-restrict /etc/apparmor.d/unprivileged_userns; do
+            [ -e "$f" ] && sudo apparmor_parser -R "$f" || true
+          done
+          sudo aa-teardown || true
+          sudo aa-status 2>/dev/null | head -3 || true
           sudo podman run --rm --privileged \
             --security-opt label=type:unconfined_t \
             --security-opt apparmor=unconfined \
@@ -85,7 +97,7 @@ jobs:
       - name: Subir ISO como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.variante }}-iso
+          name: ${{ inputs.variante || 'noras-build' }}-iso
           path: ${{ steps.build.outputs.output-directory }}
           if-no-files-found: error
           retention-days: 7
