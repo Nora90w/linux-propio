@@ -61,8 +61,12 @@ jobs:
         id: build
         run: |
           mkdir -p output
+          # Ubuntu 24.04+ bloquea con AppArmor los montajes que hace osbuild dentro del contenedor
+          # ("mount: /run/osbuild/tree/dev: permission denied"). Se desactiva solo en esta máquina de CI.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           sudo podman run --rm --privileged \
             --security-opt label=type:unconfined_t \
+            --security-opt apparmor=unconfined \
             -v /var/lib/containers/storage:/var/lib/containers/storage \
             -v ./output:/output \
             -v ./disk_config/iso.toml:/config.toml:ro \
@@ -73,6 +77,10 @@ jobs:
           sudo chown -R "${USER_UID}:${USER_GID}" output
           ls -lhR output
           echo "output-directory=output" >> "$GITHUB_OUTPUT"
+
+      - name: Diagnóstico si falla
+        if: failure()
+        run: sudo dmesg | tail -n 40 || true
 
       - name: Subir ISO como artefacto
         uses: actions/upload-artifact@v4
