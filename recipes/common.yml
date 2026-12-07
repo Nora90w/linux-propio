@@ -8,6 +8,13 @@ modules:
       - source: system
         destination: /
 
+  # Todos los idiomas: el usuario elige el suyo en el instalador o en
+  # Configuración del sistema > Región e idioma. (Si ya vienen, no cambia nada.)
+  - type: dnf
+    install:
+      packages:
+        - glibc-all-langpacks
+
   - type: justfiles
     include:
       - noras-build.just

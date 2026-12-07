@@ -1,5 +1,6 @@
 #!/usr/bin/bash
 # Asistente para dejar el equipo listo para Fortnite (Easy Anti-Cheat Linux v2).
+# Español si el idioma del sistema es español; inglés en cualquier otro caso.
 # Usa los comandos oficiales de Bazzite:
 #   mokutil --sb-state
 #   ujust enroll-secure-boot-key
@@ -8,18 +9,19 @@
 set -u
 
 MARCA="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/fortnite-listo"
+if [[ "${LC_MESSAGES:-${LANG:-en}}" == es* ]]; then ES=1; else ES=0; fi
+t() { if (( ES )); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 
 titulo() { printf '\n\033[1;36m== %s ==\033[0m\n' "$1"; }
-pausa()  { read -r -p "Presiona Enter para continuar..." _; }
+pausa()  { read -r -p "$(t 'Presiona Enter para continuar...' 'Press Enter to continue...')" _; }
 pregunta() {
   local r
-  read -r -p "$1 [s/N] " r
+  read -r -p "$1 $(t '[s/N]' '[y/N]') " r
   [[ "$r" =~ ^[sSyY] ]]
 }
 
 clear
-cat <<'TXT'
-Hola, esto es Nora's Build. Este asistente deja tu equipo listo para jugar Fortnite.
+t "Hola, esto es Nora's Build. Este asistente deja tu equipo listo para jugar Fortnite.
 
 Epic exige tres cosas en Linux:
   1. Secure Boot activado con una llave que Epic reconozca.
@@ -27,60 +29,77 @@ Epic exige tres cosas en Linux:
   3. Parámetros de seguridad del kernel (los aplica este asistente).
 
 Si algo falla, puedes volver a abrirlo cuando quieras desde el menú
-("Preparar Fortnite") o escribiendo:  ujust preparar-fortnite
-TXT
+(\"Preparar Fortnite\") o escribiendo:  ujust preparar-fortnite
+" "Hi, this is Nora's Build. This assistant gets your PC ready to play Fortnite.
+
+Epic requires three things on Linux:
+  1. Secure Boot enabled with a key Epic recognizes.
+  2. TPM 2.0 enabled in the BIOS/UEFI.
+  3. Kernel security parameters (this assistant applies them).
+
+If something fails, you can open it again any time from the menu
+(\"Prepare Fortnite\") or by typing:  ujust preparar-fortnite
+"
+echo
 pausa
 
-titulo "Paso 1: estado de Secure Boot"
+titulo "$(t 'Paso 1: estado de Secure Boot' 'Step 1: Secure Boot status')"
 SB="$(mokutil --sb-state 2>&1 || true)"
 echo "$SB"
 
 if ! grep -qi "SecureBoot enabled" <<<"$SB"; then
-  cat <<'TXT'
-
-Secure Boot está desactivado. Primero registramos la llave de la distro
-para que tu equipo la acepte.
-TXT
-  if pregunta "¿Registrar la llave ahora?"; then
+  echo
+  t "Secure Boot está desactivado. Primero registramos la llave de la distro
+para que tu equipo la acepte." "Secure Boot is disabled. First we enroll the distro key
+so your PC accepts it."
+  echo
+  if pregunta "$(t '¿Registrar la llave ahora?' 'Enroll the key now?')"; then
     ujust enroll-secure-boot-key
-    cat <<'TXT'
-
-Siguiente paso, al reiniciar:
-  1. Aparece una pantalla azul (MOK Manager): elige "Enroll MOK" > "Continue" > "Yes"
+    echo
+    t "Siguiente paso, al reiniciar:
+  1. Aparece una pantalla azul (MOK Manager): elige \"Enroll MOK\" > \"Continue\" > \"Yes\"
      y escribe la contraseña que te indicó el comando de arriba.
   2. Entra a la BIOS/UEFI y activa Secure Boot y TPM 2.0.
-  3. Vuelve a abrir este asistente para terminar.
-TXT
+  3. Vuelve a abrir este asistente para terminar." "Next step, after rebooting:
+  1. A blue screen appears (MOK Manager): choose \"Enroll MOK\" > \"Continue\" > \"Yes\"
+     and type the password shown by the command above.
+  2. Enter the BIOS/UEFI and enable Secure Boot and TPM 2.0.
+  3. Open this assistant again to finish."
+    echo
     pausa
     exit 0
   fi
 fi
 
-titulo "Paso 2: configurar el anticheat"
-echo "Revisa el equipo y agrega los parámetros de kernel que pide Easy Anti-Cheat."
+titulo "$(t 'Paso 2: configurar el anticheat' 'Step 2: set up the anti-cheat')"
+t "Revisa el equipo y agrega los parámetros de kernel que pide Easy Anti-Cheat." \
+  "Checks your PC and adds the kernel parameters Easy Anti-Cheat needs."
+echo
 ujust check-anticheat --set-kargs || true
 
-titulo "Paso 3: parámetros actuales del kernel"
+titulo "$(t 'Paso 3: parámetros actuales del kernel' 'Step 3: current kernel parameters')"
 rpm-ostree kargs || true
 
-titulo "Paso 4: Epic Games Launcher"
-cat <<'TXT'
-Fortnite se instala desde el Epic Games Launcher para Linux.
-Te abro la página oficial para descargarlo.
-TXT
-if pregunta "¿Abrir launcher.epicgames.com?"; then
+titulo "$(t 'Paso 4: Epic Games Launcher' 'Step 4: Epic Games Launcher')"
+t "Fortnite se instala desde el Epic Games Launcher para Linux." \
+  "Fortnite is installed from the Epic Games Launcher for Linux."
+echo
+if pregunta "$(t '¿Abrir launcher.epicgames.com?' 'Open launcher.epicgames.com?')"; then
   xdg-open "https://launcher.epicgames.com" >/dev/null 2>&1 &
 fi
 
 mkdir -p "$(dirname "$MARCA")"
 date > "$MARCA"
 
-cat <<'TXT'
-
-Listo. Si se agregaron parámetros nuevos, reinicia para que se apliquen.
+echo
+t "Listo. Si se agregaron parámetros nuevos, reinicia para que se apliquen.
 Consejo para no calentar el equipo: en Fortnite limita los FPS a la
-frecuencia de tu monitor (60/75/144) y usa el modo "ujust modo-fresco".
-TXT
-if pregunta "¿Reiniciar ahora?"; then
+frecuencia de tu monitor (60/75/144). La GPU ya viene limitada al 85%
+(ujust modo-fresco la baja al 70%)." "Done. If new parameters were added, reboot so they take effect.
+Tip to keep your PC cool: in Fortnite, cap FPS to your monitor's
+refresh rate (60/75/144). The GPU is already limited to 85%
+(ujust modo-fresco lowers it to 70%)."
+echo
+if pregunta "$(t '¿Reiniciar ahora?' 'Reboot now?')"; then
   systemctl reboot
 fi

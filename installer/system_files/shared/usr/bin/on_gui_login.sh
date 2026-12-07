@@ -64,18 +64,21 @@ serve_docs() {
 welcome_dialog() {
     _EXITLOCK=1
     _RETVAL=0
+    # Bilingüe: el idioma se elige después, en el instalador.
     local welcome_text="
-Bienvenido a Nora's Build\\!
-
+<b>Bienvenido a Nora's Build\\!</b>
 Esta ISO live sirve para instalar el sistema y para reparaciones.
 <b>No</b> trae los drivers de juegos y <b>no sirve para jugar.</b>
+El idioma y el teclado los eliges en el siguiente paso.
 
-<b>No midas el rendimiento aquí</b>: el sistema instalado
-funciona mucho mejor."
-    local welcome_title="Bienvenido"
-    local install_button="Instalar Nora's Build"
-    local restore_button="Reparar el arranque"
-    local close_button="Cerrar"
+<b>Welcome to Nora's Build\\!</b>
+This Live ISO is for installing the system and for troubleshooting.
+It does <b>not</b> include gaming drivers and <b>cannot play games.</b>
+You will choose your language and keyboard in the next step."
+    local welcome_title="Nora's Build"
+    local install_button="Instalar / Install"
+    local restore_button="Reparar arranque / Repair boot"
+    local close_button="Cerrar / Close"
     if is_swedish_locale; then
         welcome_text="
 Välkommen till Nora's Build: Live ISO!\n

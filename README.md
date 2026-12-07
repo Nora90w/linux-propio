@@ -5,6 +5,7 @@
 - Escritorio KDE Plasma con barra inferior centrada al estilo Windows 11.
 - Lista para **Fortnite** (Epic Games Launcher + Proton + Easy Anti-Cheat Linux v2).
 - Pensada para no calentar el equipo: modos de energía con un comando.
+- **Cualquier idioma**: se elige en el instalador o en Configuración > Región e idioma. Los textos propios (bienvenida, asistente de Fortnite) están en español e inglés.
 - Dos variantes: `noras-build` (AMD/Intel) y `noras-build-nvidia` (NVIDIA GTX 16xx/RTX o más nuevas).
 
 ## Regla de oro: no tocar el kernel

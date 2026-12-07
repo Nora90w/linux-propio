@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Preparar Fortnite
-Comment=Activa Secure Boot y el anticheat para jugar Fortnite
+Name=Prepare Fortnite
+Name[es]=Preparar Fortnite
+Comment=Enable Secure Boot and the anti-cheat to play Fortnite
+Comment[es]=Activa Secure Boot y el anticheat para jugar Fortnite
 Exec=konsole --hide-menubar -e /usr/bin/preparar-fortnite
 Icon=noras-build-logo
 Categories=Game;System;

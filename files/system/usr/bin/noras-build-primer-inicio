@@ -5,4 +5,4 @@ MARCA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"
 mkdir -p "$MARCA_DIR"
 touch "$MARCA_DIR/asistente-visto"
 sleep 8
-exec konsole --hide-menubar -p tabtitle="Preparar Fortnite" -e /usr/bin/preparar-fortnite
+exec konsole --hide-menubar -p tabtitle="Fortnite" -e /usr/bin/preparar-fortnite

@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Nora's Build: primer inicio
+Name=Nora's Build: first start
+Name[es]=Nora's Build: primer inicio
 Exec=/usr/bin/noras-build-primer-inicio
 OnlyShowIn=KDE;
 NoDisplay=true
