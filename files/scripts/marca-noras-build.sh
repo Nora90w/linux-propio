@@ -9,3 +9,11 @@ sed -i \
   -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Nora's Build (basada en Bazzite)\"/" \
   "$OS"
 grep -q '^VARIANT=' "$OS" && sed -i "s/^VARIANT=.*/VARIANT=\"Nora's Build\"/" "$OS" || echo "VARIANT=\"Nora's Build\"" >> "$OS"
+
+# Logo: N blanca sobre negro (KDE "Acerca de", fastfetch y menú inicio)
+if grep -q '^LOGO=' "$OS"; then
+  sed -i 's/^LOGO=.*/LOGO=noras-build-logo/' "$OS"
+else
+  echo 'LOGO=noras-build-logo' >> "$OS"
+fi
+command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f /usr/share/icons/hicolor || true

@@ -3,6 +3,6 @@ Type=Application
 Name=Preparar Fortnite
 Comment=Activa Secure Boot y el anticheat para jugar Fortnite
 Exec=konsole --hide-menubar -e /usr/bin/preparar-fortnite
-Icon=applications-games
+Icon=noras-build-logo
 Categories=Game;System;
 Terminal=false

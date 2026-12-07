@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Nora's Build</title>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="#000"/>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="#fff" stroke-width="6"/>
+  <path fill="#fff" d="M70 196V60h34l52 82V60h30v136h-34l-52-82v82z"/>
+</svg>
