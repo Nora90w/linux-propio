@@ -1,0 +1,11 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+# Variante para equipos con NVIDIA (GTX 16xx / RTX 20xx o más nuevas).
+# Usa el driver abierto ya firmado por Universal Blue, compatible con el anticheat.
+name: linux-propio-nvidia
+description: Linux propio basado en Bazzite KDE para NVIDIA. Estilo Windows, listo para Fortnite y pensado para no calentar el equipo.
+base-image: ghcr.io/ublue-os/bazzite-nvidia-open
+image-version: stable
+
+modules:
+  - from-file: common.yml

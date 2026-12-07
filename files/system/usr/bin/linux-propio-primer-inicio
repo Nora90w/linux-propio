@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# Se ejecuta al iniciar sesión. Abre el asistente de Fortnite una sola vez.
+MARCA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/linux-propio"
+[[ -e "$MARCA_DIR/fortnite-listo" || -e "$MARCA_DIR/asistente-visto" ]] && exit 0
+mkdir -p "$MARCA_DIR"
+touch "$MARCA_DIR/asistente-visto"
+sleep 8
+exec konsole --hide-menubar -p tabtitle="Preparar Fortnite" -e /usr/bin/preparar-fortnite

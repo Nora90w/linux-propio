@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+# Módulos compartidos por todas las variantes (AMD/Intel y NVIDIA).
+# IMPORTANTE: no tocar el kernel. Fortnite (Easy Anti-Cheat Linux v2) solo
+# funciona con el kernel firmado por Universal Blue que trae Bazzite.
+modules:
+  - type: files
+    files:
+      - source: system
+        destination: /
+
+  - type: justfiles
+    include:
+      - linux-propio.just
+
+  - type: script
+    scripts:
+      - aplicar-estilo-windows.sh
+
+  - type: signing

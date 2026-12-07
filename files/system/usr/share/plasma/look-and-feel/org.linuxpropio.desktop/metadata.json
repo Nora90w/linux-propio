@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Linux propio" }],
+        "Category": "",
+        "Description": "Barra inferior centrada al estilo Windows 11",
+        "Id": "org.linuxpropio.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "Linux propio (estilo Windows)",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}
