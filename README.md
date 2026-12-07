@@ -1,11 +1,11 @@
-# Linux propio
+# Nora's Build
 
-Mi distribución Linux basada en **Bazzite KDE**, construida con **BlueBuild**.
+**Mi propia distro Linux**, basada en **Bazzite KDE**, construida con **BlueBuild**.
 
 - Escritorio KDE Plasma con barra inferior centrada al estilo Windows 11.
 - Lista para **Fortnite** (Epic Games Launcher + Proton + Easy Anti-Cheat Linux v2).
 - Pensada para no calentar el equipo: modos de energía con un comando.
-- Dos variantes: `linux-propio` (AMD/Intel) y `linux-propio-nvidia` (NVIDIA GTX 16xx/RTX o más nuevas).
+- Dos variantes: `noras-build` (AMD/Intel) y `noras-build-nvidia` (NVIDIA GTX 16xx/RTX o más nuevas).
 
 ## Regla de oro: no tocar el kernel
 
@@ -40,7 +40,7 @@ El mayor ahorro de calor en juegos es **limitar los FPS** a la frecuencia del mo
 ## Cómo se construye
 
 1. Cada cambio en `main` (y cada lunes) GitHub Actions construye las dos imágenes y las publica en
-   `ghcr.io/<usuario>/linux-propio` y `ghcr.io/<usuario>/linux-propio-nvidia`.
+   `ghcr.io/<usuario>/noras-build` y `ghcr.io/<usuario>/noras-build-nvidia`.
 2. Para la ISO: pestaña **Actions** > **Build ISO** > **Run workflow**, elige la variante y descarga el artefacto.
 3. Graba la ISO en un USB con Fedora Media Writer o Ventoy e instala.
 
@@ -48,14 +48,14 @@ El mayor ahorro de calor en juegos es **limitar los FPS** a la frecuencia del mo
 
 - Secreto `SIGNING_SECRET` con la llave privada de cosign (la pública está en `cosign.pub`).
 - Para que los equipos instalados reciban actualizaciones, el paquete de GHCR debe ser **público**
-  (GitHub > tu perfil > Packages > linux-propio > Package settings > Change visibility).
+  (GitHub > tu perfil > Packages > noras-build > Package settings > Change visibility).
 
 ### Pasar un equipo con Bazzite a esta imagen
 
 ```bash
-rpm-ostree rebase ostree-unverified-registry:ghcr.io/<usuario>/linux-propio:latest
+rpm-ostree rebase ostree-unverified-registry:ghcr.io/<usuario>/noras-build:latest
 systemctl reboot
-rpm-ostree rebase ostree-image-signed:docker://ghcr.io/<usuario>/linux-propio:latest
+rpm-ostree rebase ostree-image-signed:docker://ghcr.io/<usuario>/noras-build:latest
 systemctl reboot
 ```
 

@@ -1,8 +1,8 @@
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 # Variante para PCs y notebooks con gráficos AMD o Intel.
-name: linux-propio
-description: Linux propio basado en Bazzite KDE. Estilo Windows, listo para Fortnite y pensado para no calentar el equipo.
+name: noras-build
+description: Nora's Build, mi propia distro Linux basada en Bazzite KDE. Estilo Windows, listo para Fortnite y pensado para no calentar el equipo.
 base-image: ghcr.io/ublue-os/bazzite
 image-version: stable
 

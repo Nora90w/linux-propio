@@ -7,7 +7,7 @@
 #   rpm-ostree kargs
 set -u
 
-MARCA="${XDG_CONFIG_HOME:-$HOME/.config}/linux-propio/fortnite-listo"
+MARCA="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/fortnite-listo"
 
 titulo() { printf '\n\033[1;36m== %s ==\033[0m\n' "$1"; }
 pausa()  { read -r -p "Presiona Enter para continuar..." _; }
@@ -19,7 +19,7 @@ pregunta() {
 
 clear
 cat <<'TXT'
-Bienvenido. Este asistente deja tu equipo listo para jugar Fortnite.
+Bienvenida a Nora's Build. Este asistente deja tu equipo listo para jugar Fortnite.
 
 Epic exige tres cosas en Linux:
   1. Secure Boot activado con una llave que Epic reconozca.

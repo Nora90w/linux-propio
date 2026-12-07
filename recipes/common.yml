@@ -10,10 +10,11 @@ modules:
 
   - type: justfiles
     include:
-      - linux-propio.just
+      - noras-build.just
 
   - type: script
     scripts:
       - aplicar-estilo-windows.sh
+      - marca-noras-build.sh
 
   - type: signing

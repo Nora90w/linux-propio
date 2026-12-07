@@ -11,19 +11,19 @@ modo-fresco:
     if command -v scx_lavd >/dev/null; then
         sudo systemctl stop scx.service 2>/dev/null || true
         echo "Planificador scx_lavd en modo ahorro (hasta reiniciar). Para Fortnite, vuelve a modo-equilibrado si notas problemas con el anticheat."
-        sudo systemd-run --unit=linux-propio-scx --collect scx_lavd --powersave
+        sudo systemd-run --unit=noras-build-scx --collect scx_lavd --powersave
     fi
 
 # Balance entre rendimiento y temperatura (por defecto)
 modo-equilibrado:
     #!/usr/bin/bash
-    sudo systemctl stop linux-propio-scx 2>/dev/null || true
+    sudo systemctl stop noras-build-scx 2>/dev/null || true
     powerprofilesctl set balanced && echo "Perfil de energía: equilibrado"
 
 # Máximo rendimiento (el equipo se calienta más)
 modo-rendimiento:
     #!/usr/bin/bash
-    sudo systemctl stop linux-propio-scx 2>/dev/null || true
+    sudo systemctl stop noras-build-scx 2>/dev/null || true
     powerprofilesctl set performance && echo "Perfil de energía: rendimiento"
 
 # Muestra temperatura y perfil de energía actuales

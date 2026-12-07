@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Se ejecuta al iniciar sesión. Abre el asistente de Fortnite una sola vez.
-MARCA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/linux-propio"
+MARCA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"
 [[ -e "$MARCA_DIR/fortnite-listo" || -e "$MARCA_DIR/asistente-visto" ]] && exit 0
 mkdir -p "$MARCA_DIR"
 touch "$MARCA_DIR/asistente-visto"

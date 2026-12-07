@@ -6,11 +6,11 @@ on:
       variante:
         description: "Variante de la ISO"
         required: true
-        default: linux-propio
+        default: noras-build
         type: choice
         options:
-          - linux-propio
-          - linux-propio-nvidia
+          - noras-build
+          - noras-build-nvidia
 
 concurrency:
   group: ${{ github.workflow }}-${{ inputs.variante }}
