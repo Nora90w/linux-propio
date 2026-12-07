@@ -1,8 +1,13 @@
 name: Build ISO
 # ISO live con instalador Anaconda, igual que la ISO oficial de Bazzite (Titanoboa).
 # Trae la imagen y los Flatpaks adentro: se instala sin internet.
-# Se lanza a mano desde Actions, o sola cuando cambia este archivo o installer/.
+# Se lanza sola después de cada compilación de imágenes, al cambiar installer/, o a mano desde Actions.
 on:
+  # Después de cada compilación correcta de las imágenes, se arma la ISO sola.
+  workflow_run:
+    workflows: [bluebuild]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -26,6 +31,7 @@ concurrency:
 jobs:
   iso:
     name: Build ISO
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -59,16 +65,16 @@ jobs:
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           echo "BASE_IMAGE=ghcr.io/${OWNER}/noras-build:latest" >> "$GITHUB_ENV"
           echo "PAYLOAD=ghcr.io/${OWNER}/${VARIANTE}:latest" >> "$GITHUB_ENV"
-          echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
-          sudo podman pull "ghcr.io/${OWNER}/noras-build:latest"
-          sudo test -f /run/containers/0/auth.json && echo "login guardado"
+          sudo mkdir -p /etc/ghcr
+          echo "${{ github.token }}" | sudo podman login --authfile /etc/ghcr/auth.json ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman pull --authfile /etc/ghcr/auth.json "ghcr.io/${OWNER}/noras-build:latest"
 
       - name: Construir el entorno live del instalador
         run: |
           sudo env TMPDIR=/mnt/podman-storage/tmp podman build \
             --cap-add sys_admin \
             --security-opt label=disable \
-            --volume /run/containers/0/auth.json:/run/containers/0/auth.json:ro \
+            --volume /etc/ghcr/auth.json:/run/containers/0/auth.json:ro \
             --build-arg BASE_IMAGE="$BASE_IMAGE" \
             --build-arg INSTALL_IMAGE_PAYLOAD="$PAYLOAD" \
             --build-arg FLATPAK_DIR_SHORTNAME=kde_flatpaks \

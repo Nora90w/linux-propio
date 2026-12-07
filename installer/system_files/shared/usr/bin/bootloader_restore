@@ -41,7 +41,7 @@ if [[ $PKEXEC_UID -eq 0 ]]; then
     die "You must not execute this script as root."
 fi
 
-_APP_NAME="Bazzite Bootloader Restoring Tool"
+_APP_NAME="Nora's Build: restaurar el cargador de arranque"
 DRY_RUN=${DRY_RUN:-0}
 MNT=/tmp/mnt
 trap 'umount --recursive $MNT/boot 2>/dev/null' EXIT

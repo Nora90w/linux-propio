@@ -23,4 +23,8 @@ modules:
       enabled:
         - noras-modo.service
 
+  # Regenera el initramfs para que el arranque (plymouth) muestre la N.
+  # El kernel firmado no se toca.
+  - type: initramfs
+
   - type: signing
