@@ -16,9 +16,6 @@ on:
         options:
           - noras-build
           - noras-build-nvidia
-  workflow_run:
-    workflows: ["Build ISO"]
-    types: [completed]
 
 jobs:
   publicar:

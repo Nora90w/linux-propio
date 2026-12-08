@@ -1,0 +1,30 @@
+name: Quitar ISOs viejas de SourceForge
+# Borra de SourceForge las ISOs de la base Bazzite (noras-build*.iso), que ya no se ofrecen.
+# Se ejecuta sola al cambiar este archivo, o a mano desde Actions.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/limpiar-sourceforge.yml"
+  workflow_dispatch:
+
+jobs:
+  limpiar:
+    runs-on: ubuntu-latest
+    env:
+      SF_USER: ${{ secrets.SF_USER }}
+      SF_PASSWORD: ${{ secrets.SF_PASSWORD }}
+      SF_PROJECT: ${{ secrets.SF_PROJECT || vars.SF_PROJECT || 'norasbuild' }}
+    steps:
+      - name: Borrar ISOs Bazzite
+        run: |
+          sudo apt-get install -y -qq sshpass >/dev/null
+          DIR="/home/frs/project/$SF_PROJECT"
+          lista() { SSHPASS="$SF_PASSWORD" sshpass -e sftp -o StrictHostKeyChecking=accept-new -b - "$SF_USER@frs.sourceforge.net" <<< "ls -1 $DIR"; }
+          echo "Antes:"; lista | tee antes.txt
+          for f in $(grep -oE 'noras-build[^ /]*\.iso(\.sha256)?' antes.txt | sort -u); do
+            echo "rm $DIR/$f"
+          done > borrar.txt
+          cat borrar.txt
+          [ -s borrar.txt ] && SSHPASS="$SF_PASSWORD" sshpass -e sftp -o StrictHostKeyChecking=accept-new -b borrar.txt "$SF_USER@frs.sourceforge.net"
+          echo "Despues:"; lista | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,14 +1,6 @@
 name: bluebuild
 on:
-  schedule:
-    - cron: "00 06 * * 1" # cada lunes 06:00 UTC (ahorra minutos de Actions; súbelo a diario si quieres)
-  push:
-    paths-ignore:
-      - "**.md"
-      - ".github/workflows/build-iso.yml"
-      - ".github/workflows/publish-iso.yml"
-      - "installer/**"
-  pull_request:
+  # Base Bazzite retirada (8 dic 2026): solo manual.
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}

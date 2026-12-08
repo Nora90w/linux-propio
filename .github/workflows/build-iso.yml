@@ -3,16 +3,7 @@ name: Build ISO
 # Trae la imagen y los Flatpaks adentro: se instala sin internet.
 # Se lanza sola después de cada compilación de imágenes, al cambiar installer/, o a mano desde Actions.
 on:
-  # Después de cada compilación correcta de las imágenes, se arma la ISO sola.
-  workflow_run:
-    workflows: [bluebuild]
-    types: [completed]
-    branches: [main]
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/build-iso.yml"
-      - "installer/**"
+  # Base Bazzite retirada (8 dic 2026): solo manual.
   workflow_dispatch:
     inputs:
       variante:
