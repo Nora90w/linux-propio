@@ -1,6 +1,6 @@
 name: Quitar ISOs viejas de SourceForge
 # Borra de SourceForge las ISOs de la base Bazzite (noras-build*.iso), que ya no se ofrecen.
-# Se ejecuta sola al cambiar este archivo, o a mano desde Actions.
+# Se ejecuta sola al cambiar este archivo, o a mano desde Actions. (-b activa BatchMode; se desactiva para que sshpass pueda dar la clave.)
 on:
   push:
     branches: [main]
@@ -20,11 +20,11 @@ jobs:
         run: |
           sudo apt-get install -y -qq sshpass >/dev/null
           DIR="/home/frs/project/$SF_PROJECT"
-          lista() { SSHPASS="$SF_PASSWORD" sshpass -e sftp -o StrictHostKeyChecking=accept-new -b - "$SF_USER@frs.sourceforge.net" <<< "ls -1 $DIR"; }
+          lista() { SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b - "$SF_USER@frs.sourceforge.net" <<< "ls -1 $DIR"; }
           echo "Antes:"; lista | tee antes.txt
           for f in $(grep -oE 'noras-build[^ /]*\.iso(\.sha256)?' antes.txt | sort -u); do
             echo "rm $DIR/$f"
           done > borrar.txt
           cat borrar.txt
-          [ -s borrar.txt ] && SSHPASS="$SF_PASSWORD" sshpass -e sftp -o StrictHostKeyChecking=accept-new -b borrar.txt "$SF_USER@frs.sourceforge.net"
+          [ -s borrar.txt ] && SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b borrar.txt "$SF_USER@frs.sourceforge.net"
           echo "Despues:"; lista | tee -a "$GITHUB_STEP_SUMMARY"
