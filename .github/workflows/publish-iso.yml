@@ -73,7 +73,7 @@ jobs:
           ssh-keyscan -H frs.sourceforge.net >> ~/.ssh/known_hosts 2>/dev/null
           DEST="$SF_USER@frs.sourceforge.net:/home/frs/project/$SF_PROJECT/"
           for i in 1 2 3 4; do
-            SSHPASS="$SF_PASSWORD" sshpass -e rsync -av --partial --progress=false -e "ssh -o StrictHostKeyChecking=accept-new" iso/"$ISO" iso/"$ISO.sha256" "$DEST" && { OK=1; break; }
+            SSHPASS="$SF_PASSWORD" sshpass -e rsync -av --partial -e "ssh -o StrictHostKeyChecking=accept-new" iso/"$ISO" iso/"$ISO.sha256" "$DEST" && { OK=1; break; }
             echo "Reintento $i..."; sleep $((i*30))
           done
           [ "${OK:-0}" = 1 ] || { echo "No se pudo subir a SourceForge"; exit 1; }
