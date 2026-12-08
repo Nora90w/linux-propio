@@ -42,4 +42,5 @@ file_permissions=(
   ["/usr/bin/preparar-fortnite"]="0:0:755"
   ["/usr/bin/noras-build-primer-inicio"]="0:0:755"
   ["/usr/bin/noras-marca"]="0:0:755"
+  ["/usr/bin/noras-secureboot"]="0:0:755"
 )

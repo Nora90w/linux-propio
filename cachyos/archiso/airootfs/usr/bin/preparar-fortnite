@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Nora's Build: deja el equipo listo para Fortnite (Easy Anti-Cheat Linux v2).
-# Usa las herramientas oficiales de la base (CachyOS): eac-setup y eac-status.
+# Secure Boot sin tocar llaves: shim + MOK (noras-secureboot fortnite).
 # Kernel y módulos van firmados por CachyOS; no se recompilan ni se re-firman
 # (si se re-firman, el anticheat los rechaza).
 set -u
@@ -49,43 +49,32 @@ fi
 mokutil --sb-state 2>/dev/null || bootctl status 2>/dev/null | grep -i "secure boot" || true
 
 titulo "$(t 'Paso 2: configurar el anticheat' 'Step 2: set up the anti-cheat')"
-t "Ahora corre la herramienta oficial del anticheat (eac-setup). Te pedirá tu
-contraseña y preguntará antes de registrar llaves: responde que sí.
-Secure Boot queda ACTIVADO al final, con las llaves de Microsoft incluidas:
-Windows sigue arrancando normal.
-
-Antes: ten a mano tu clave de recuperación de BitLocker (aka.ms/myrecoverykey);
-Windows puede pedirla una sola vez después de este cambio.
-
-Si te dice que la BIOS no está en \"modo configuración\" (Setup Mode), haz esto
-una sola vez (no hay que desactivar Secure Boot):
-  1. Reinicia y entra a la BIOS (en HP: tecla F10 al encender).
-  2. Seguridad > Secure Boot: elige \"Borrar llaves de Secure Boot\"
-     (Clear Secure Boot Keys / Reset to Setup Mode). Guarda y reinicia.
-  3. Entra a Nora's Build: este asistente se abre solo y termina el trabajo." \
-"Now the official anti-cheat tool (eac-setup) runs. It asks for your password
-and asks before enrolling keys: answer yes. Secure Boot ends up ENABLED, with
-Microsoft's keys included, so Windows keeps booting normally.
-
-First: keep your BitLocker recovery key handy (aka.ms/myrecoverykey); Windows
-may ask for it once after this change.
-
-If it says the BIOS is not in Setup Mode, do this once (no need to disable
-Secure Boot):
-  1. Reboot and enter the BIOS (HP: F10 at power on).
-  2. Security > Secure Boot: choose \"Clear Secure Boot Keys\" / \"Reset to
-     Setup Mode\". Save and reboot.
-  3. Boot Nora's Build: this assistant opens by itself and finishes the job."
-echo; pausa
-if sudo eac-setup; then
-  mkdir -p "$(dirname "$MARCA")"; date > "$MARCA"
-else
-  # Si falta el modo configuración, se vuelve a abrir solo en el próximo inicio.
-  rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/asistente-visto"
+t "Nora's Build usa Secure Boot SIN tocar las llaves de tu BIOS ni las de Windows.
+Ahora se prepara el arranque especial para Fortnite (te pedirá tu contraseña)." \
+  "Nora's Build uses Secure Boot WITHOUT touching your BIOS or Windows keys.
+Now the special Fortnite boot entry is set up (it asks for your password)."
+echo
+sudo noras-secureboot fortnite
+r=$?
+if (( r == 2 )); then
+  t "La partición EFI (la que comparte con Windows) no tiene espacio suficiente.
+Escríbele a quien te pasó Nora's Build con este mensaje." \
+    "The EFI partition (shared with Windows) doesn't have enough free space."
+  echo; pausa; exit 1
+elif (( r != 0 )); then
+  t "No se pudo preparar el arranque de Fortnite." "Could not set up the Fortnite boot entry."
+  echo; pausa; exit 1
 fi
 
-titulo "$(t 'Paso 3: estado' 'Step 3: status')"
-eac-status || true
+titulo "$(t 'Paso 3: llaves' 'Step 3: keys')"
+sudo noras-secureboot estado
+if ! mokutil --sb-state 2>/dev/null | grep -qi enabled; then
+  t "Secure Boot está desactivado en la BIOS. Actívalo (no borres llaves):
+en HP, F10 al encender > Seguridad > Secure Boot > Activado." \
+    "Secure Boot is disabled in the BIOS. Enable it (don't clear keys)."
+  echo
+fi
+mkdir -p "$(dirname "$MARCA")"; date > "$MARCA"
 
 titulo "$(t 'Paso 4: Epic Games' 'Step 4: Epic Games')"
 t "El Epic Games Launcher ya viene instalado (menú > Juegos). Inicia sesión e
@@ -93,16 +82,16 @@ instala Fortnite desde ahí." "The Epic Games Launcher is already installed (men
 Sign in and install Fortnite from there."
 echo
 echo
-t "Listo. Para jugar, reinicia y elige \"Nora's Build (EAC)\" en el menú de arranque
-(o escribe:  sudo eac-setup boot  para arrancar una vez en el modo protegido).
+t "Listo. Para jugar, reinicia y elige \"Nora's Build (Fortnite / anticheat)\" en el menú
+de arranque. Para el uso normal elige \"Nora's Build\". Windows sigue en el menú.
 
 Consejos para que no se caliente:
   - En Fortnite limita los FPS a la frecuencia de tu monitor.
   - La GPU viene limitada al 85 % y la CPU al 90 % (modo equilibrado).
     Menú > \"Modo fresco\" lo baja más; \"Modo rendimiento\" quita los límites.
   - Con NVIDIA usa Video > Modo de renderizado: DirectX 12, con DLSS y Reflex." \
-"Done. To play, reboot and pick \"Nora's Build (EAC)\" in the boot menu
-(or type:  sudo eac-setup boot  to boot once into the protected mode).
+"Done. To play, reboot and pick \"Nora's Build (Fortnite / anticheat)\" in the boot
+menu. For normal use pick \"Nora's Build\". Windows stays in the menu.
 
 Tips to keep it cool:
   - In Fortnite, cap FPS to your monitor's refresh rate.

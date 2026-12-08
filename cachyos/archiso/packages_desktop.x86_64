@@ -192,6 +192,7 @@ rp-pppoe
 rsync
 rtkit
 sbctl
+sbsigntools
 sdparm
 sg3_utils
 smartmontools
@@ -205,6 +206,7 @@ steam
 sudo
 syslinux
 system-config-printer
+systemd-boot-cachyos-signed
 systemd-resolvconf
 tcpdump
 testdisk

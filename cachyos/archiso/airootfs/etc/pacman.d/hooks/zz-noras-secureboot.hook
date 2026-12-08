@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+Target = usr/lib/grub/*
+
+[Action]
+Description = Nora's Build: firmando kernel para Secure Boot...
+When = PostTransaction
+Exec = /usr/bin/noras-secureboot firmar

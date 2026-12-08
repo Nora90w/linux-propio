@@ -1,0 +1,149 @@
+#!/usr/bin/bash
+# Nora's Build: arranque con Secure Boot ACTIVADO sin tocar las llaves de la BIOS.
+# Cadena: shim (firmado por Microsoft) -> GRUB firmado con la llave propia de ESTE equipo
+# (MOK) -> kernel firmado con la misma llave. La llave se registra una sola vez en la
+# pantalla azul de MokManager (contraseña: nora). Windows y sus llaves no se tocan.
+#
+#   noras-secureboot instalar   (lo usa el instalador)
+#   noras-secureboot firmar     (lo usa pacman al actualizar kernels o GRUB)
+#   noras-secureboot fortnite   (prepara la entrada del anticheat, la usa preparar-fortnite)
+#   noras-secureboot estado
+set -u
+D=/etc/noras-build/secureboot
+SHIM=/usr/share/noras-build/shim
+ESP=/boot/efi
+ID=noras-build
+EAC_CA=/usr/share/cachyos-eac/cachyos-eac-ca.crt
+CLAVE=nora
+MODS="all_video boot btrfs cat chain configfile echo efifwsetup efinet exfat ext2 f2fs fat font gettext gfxmenu gfxterm gfxterm_background gzio halt help iso9660 jpeg keystatus loadenv loopback linux ls lsefi lsefimmap minicmd normal ntfs part_apple part_msdos part_gpt password_pbkdf2 png probe reboot regexp search search_fs_uuid search_fs_file search_label sleep smbios squash4 test true video xfs zstd cpuid tpm cryptodisk luks luks2 lvm mdraid09 mdraid1x raid5rec raid6rec"
+log() { echo "[secureboot] $*"; }
+firmado_por_mi() { sbverify --cert "$D/MOK.crt" "$1" >/dev/null 2>&1; }
+
+firmar() {
+    [[ -f "$D/MOK.key" ]] || return 0
+    local f
+    for f in /boot/vmlinuz-* "$ESP/EFI/$ID/grubx64.efi"; do
+        [[ -f "$f" ]] || continue
+        [[ "$f" == *-eac ]] && continue        # el kernel del anticheat va con la firma de CachyOS
+        firmado_por_mi "$f" && continue
+        sbsign --key "$D/MOK.key" --cert "$D/MOK.crt" --output "$f" "$f" >/dev/null && log "firmado $f"
+    done
+    # Kernel del anticheat actualizado: se copia de nuevo a la partición EFI
+    if [[ -d "$ESP/noras-eac" && -f /boot/vmlinuz-linux-cachyos-eac ]]; then
+        install -m644 /boot/vmlinuz-linux-cachyos-eac "$ESP/noras-eac/vmlinuz"
+        [[ -f /boot/initramfs-linux-cachyos-eac.img ]] && install -m644 /boot/initramfs-linux-cachyos-eac.img "$ESP/noras-eac/initramfs.img"
+    fi
+}
+
+esp_disco() { # imprime "disco particion" de la partición EFI
+    local src; src=$(findmnt -no SOURCE "$ESP") || return 1
+    echo "/dev/$(lsblk -no PKNAME "$src") $(cat "/sys/class/block/$(basename "$src")/partition")"
+}
+
+borrar_entradas() { # borra entradas EFI cuya etiqueta sea exactamente $1
+    local n
+    for n in $(efibootmgr | awk -v l="$1" '{e=$0; sub(/^Boot[0-9A-Fa-f]{4}\*? /,"",e); sub(/\t.*/,"",e); if (e==l) {print substr($1,5,4)}}'); do
+        efibootmgr -q -b "$n" -B
+    done
+}
+
+entrada_efi() { # $1 etiqueta  $2 cargador (\EFI\...)  $3 "primera" o "ultima" en el orden
+    local disco part orden nuevo
+    read -r disco part < <(esp_disco) || return 1
+    borrar_entradas "$1"
+    orden=$(efibootmgr | awk -F': ' '/^BootOrder/{print $2}')
+    efibootmgr -q --create --disk "$disco" --part "$part" --label "$1" --loader "$2" || return 1
+    nuevo=$(efibootmgr | awk -v l="$1" '{e=$0; sub(/^Boot[0-9A-Fa-f]{4}\*? /,"",e); sub(/\t.*/,"",e); if (e==l) {print substr($1,5,4)}}' | head -1)
+    if [[ "${3:-primera}" == ultima && -n "$orden" && -n "$nuevo" ]]; then
+        efibootmgr -q -o "$orden,$nuevo"
+    fi
+}
+
+instalar() {
+    [[ -d /sys/firmware/efi ]] || { log "equipo BIOS: sin Secure Boot"; return 0; }
+    mountpoint -q "$ESP" || { log "no hay $ESP"; return 0; }
+    mkdir -p "$D"; chmod 700 "$D"
+    if [[ ! -f "$D/MOK.key" ]]; then
+        openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 36500 \
+            -subj "/CN=Nora's Build $(cat /etc/hostname 2>/dev/null) $(date +%Y%m%d)/" \
+            -keyout "$D/MOK.key" -out "$D/MOK.crt" >/dev/null 2>&1
+        openssl x509 -in "$D/MOK.crt" -outform DER -out "$D/MOK.cer"
+        chmod 600 "$D/MOK.key"
+    fi
+    # GRUB con todos los módulos dentro (con Secure Boot no puede cargar módulos sueltos)
+    grub-install --target=x86_64-efi --efi-directory="$ESP" --bootloader-id="$ID" \
+        --modules="$MODS" --sbat /usr/share/grub/sbat.csv --no-nvram >/dev/null 2>&1 \
+        || { log "grub-install falló"; return 1; }
+    install -m644 "$SHIM/shimx64.efi" "$ESP/EFI/$ID/shimx64.efi"
+    install -m644 "$SHIM/mmx64.efi" "$ESP/EFI/$ID/mmx64.efi"
+    firmar
+    borrar_entradas "$ID"     # la que dejó el instalador apuntando a GRUB sin shim
+    entrada_efi "Nora's Build" "\\EFI\\$ID\\shimx64.efi" primera && log "entrada de arranque creada"
+    # Registrar la llave (y la de CachyOS para el anticheat) en la próxima pantalla azul
+    local certs=("$D/MOK.cer")
+    if [[ -f "$EAC_CA" ]]; then
+        openssl x509 -in "$EAC_CA" -outform DER -out "$D/cachyos-eac-ca.cer" && certs+=("$D/cachyos-eac-ca.cer")
+    fi
+    mokutil --generate-hash="$CLAVE" > "$D/clave.hash"
+    mokutil --import "${certs[@]}" --hash-file "$D/clave.hash" && log "llaves en espera de MokManager"
+    rm -f "$D/clave.hash"
+}
+
+fortnite() {
+    # shim (Microsoft) -> systemd-boot firmado por CachyOS -> kernel EAC firmado por CachyOS.
+    # Las tres firmas las reconoce el anticheat; la llave de CachyOS va en MOK, no en la BIOS.
+    local SD=/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed E="$ESP/EFI/noras-eac" K=/boot/vmlinuz-linux-cachyos-eac I=/boot/initramfs-linux-cachyos-eac.img
+    [[ -f "$SD" && -f "$K" ]] || { log "faltan systemd-boot-cachyos-signed o linux-cachyos-eac"; return 1; }
+    [[ -f "$I" ]] || mkinitcpio -p linux-cachyos-eac >/dev/null 2>&1
+    local nec=$(( ( $(stat -c %s "$K") + $(stat -c %s "$I") ) / 1048576 + 4 ))
+    local libre=$(( $(df --output=avail -k "$ESP" | tail -1) / 1024 ))
+    local previo=$(du -sm "$ESP/noras-eac" 2>/dev/null | cut -f1); libre=$(( libre + ${previo:-0} ))
+    if (( libre < nec )); then
+        log "La partición EFI tiene $libre MB libres y el kernel del anticheat necesita $nec MB."
+        return 2
+    fi
+    mkdir -p "$E" "$ESP/noras-eac" "$ESP/loader/entries"
+    install -m644 "$SHIM/shimx64.efi" "$E/shimx64.efi"
+    install -m644 "$SHIM/mmx64.efi" "$E/mmx64.efi"
+    install -m644 "$SD" "$E/grubx64.efi"         # shim carga grubx64.efi: aquí es systemd-boot de CachyOS
+    install -m644 "$K" "$ESP/noras-eac/vmlinuz"
+    install -m644 "$I" "$ESP/noras-eac/initramfs.img"
+    local opts; opts=$(sed -E 's/(^| )(BOOT_IMAGE|initrd)=[^ ]*//g' /proc/cmdline)
+    opts="$opts lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on amd_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1"
+    cat > "$ESP/loader/entries/noras-eac.conf" <<CONF
+title   Nora's Build (Fortnite)
+linux   /noras-eac/vmlinuz
+initrd  /noras-eac/initramfs.img
+options $opts
+CONF
+    printf 'default noras-eac.conf\ntimeout 0\n' > "$ESP/loader/loader.conf"
+    entrada_efi "Nora's Build Fortnite" "\\EFI\\noras-eac\\shimx64.efi" ultima && log "entrada Fortnite creada"
+    # Opción en el menú de GRUB
+    cat > /etc/grub.d/41_noras_fortnite <<'G'
+#!/bin/sh
+cat <<'M'
+menuentry "Nora's Build (Fortnite / anticheat)" --class gnu-linux {
+    search --no-floppy --file --set=root /EFI/noras-eac/shimx64.efi
+    chainloader /EFI/noras-eac/shimx64.efi
+}
+M
+G
+    chmod 755 /etc/grub.d/41_noras_fortnite
+    grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
+}
+
+estado() {
+    mokutil --sb-state 2>/dev/null
+    [[ -f "$D/MOK.cer" ]] && { mokutil --test-key "$D/MOK.cer" 2>/dev/null; }
+    [[ -f "$EAC_CA" ]] && { openssl x509 -in "$EAC_CA" -outform DER -out /tmp/eac.cer 2>/dev/null; mokutil --test-key /tmp/eac.cer 2>/dev/null; }
+    efibootmgr 2>/dev/null | grep -i "nora" || true
+}
+
+(( EUID == 0 )) || exec sudo "$0" "$@"
+case "${1:-estado}" in
+    instalar) instalar ;;
+    firmar) firmar ;;
+    fortnite) fortnite ;;
+    estado) estado ;;
+    *) echo "Uso: noras-secureboot instalar|firmar|fortnite|estado"; exit 1 ;;
+esac

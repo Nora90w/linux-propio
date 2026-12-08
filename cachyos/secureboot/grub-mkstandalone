@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Nora's Build: envoltorio de grub-mkstandalone para el USB con Secure Boot.
+# mkarchiso lo llama para crear EFI/BOOT/BOOTx64.EFI. Aquí:
+#   - GRUB se arma CON verificación de shim (sin --disable-shim-lock) y se firma
+#     con la llave del USB (grubx64.efi),
+#   - BOOTx64.EFI pasa a ser shim (firmado por Microsoft) + MokManager,
+#   - se firman los kernels del USB y se deja el certificado para MokManager.
+set -euo pipefail
+REAL=/usr/bin/grub-mkstandalone.real
+SB=/etc/noras-sb   # lo prepara el workflow (llave nueva en cada ISO)
+args=() out="" target=""
+while (( $# )); do
+  case "$1" in
+    --disable-shim-lock) shift; continue ;;
+    -o) out="$2"; args+=("$1" "$2"); shift 2; continue ;;
+    -O) target="$2"; args+=("$1" "$2"); shift 2; continue ;;
+  esac
+  args+=("$1"); shift
+done
+if [[ "$target" != x86_64-efi || "$out" != */BOOTx64.EFI ]]; then
+  # IA32 y otros: sin cambios (con la opción original)
+  exec "$REAL" --disable-shim-lock "${args[@]}"
+fi
+dir=$(dirname "$out")
+args2=(); skip=0
+for a in "${args[@]}"; do
+  if (( skip )); then args2+=("$dir/grubx64.efi"); skip=0; continue; fi
+  [[ "$a" == -o ]] && skip=1
+  args2+=("$a")
+done
+"$REAL" "${args2[@]}"
+sbsign --key "$SB/usb.key" --cert "$SB/usb.crt" --output "$dir/grubx64.efi" "$dir/grubx64.efi"
+install -m644 "$SB/shim/shimx64.efi" "$out"
+install -m644 "$SB/shim/mmx64.efi" "$dir/mmx64.efi"
+install -m644 "$SB/usb.cer" "$dir/NORAS_BUILD_LLAVE.cer"
+iso=$(cd "$dir/../.." && pwd)
+install -m644 "$SB/usb.cer" "$iso/NORAS_BUILD_LLAVE.cer"
+for k in "$iso"/arch/boot/x86_64/vmlinuz-*; do
+  [[ -f "$k" ]] || continue
+  sbsign --key "$SB/usb.key" --cert "$SB/usb.crt" --output "$k" "$k"
+  echo "firmado: $k"
+done
