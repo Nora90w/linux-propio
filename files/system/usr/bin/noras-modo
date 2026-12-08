@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # Modos de energía de Nora's Build. Controla CPU y GPU para que el equipo no se caliente.
 #   noras-modo fresco       -> CPU en ahorro, GPU limitada al 70% de su potencia
-#   noras-modo equilibrado  -> CPU equilibrada, GPU limitada al 85% (por defecto)
+#   noras-modo equilibrado  -> energía en rendimiento, GPU limitada al 85% (por defecto)
 #   noras-modo rendimiento  -> todo al máximo
 #   noras-modo aplicar      -> aplica el modo guardado (lo usa el servicio al arrancar)
 #   noras-modo estado       -> muestra el modo y los límites actuales
@@ -63,7 +63,7 @@ case "$modo" in
         if (( EUID != 0 )); then exec pkexec "$0" "$modo"; fi
         case "$modo" in
             fresco) perfil=power-saver ;;
-            equilibrado) perfil=balanced ;;
+            equilibrado) perfil=performance ;;  # la GPU queda limitada al 85 % (más FPS sin ir al 100 %)
             rendimiento) perfil=performance ;;
         esac
         busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s "$perfil" 2>/dev/null && echo "CPU: perfil $perfil"
