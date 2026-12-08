@@ -28,11 +28,21 @@ jobs:
       options: --privileged
       volumes:
         - /mnt:/trabajo
+        - /:/anfitrion
     env:
       SF_USER: ${{ secrets.SF_USER }}
       SF_PASSWORD: ${{ secrets.SF_PASSWORD }}
       SF_PROJECT: ${{ secrets.SF_PROJECT || 'norasbuild' }}
     steps:
+      - name: Liberar espacio del runner (herramientas que no se usan)
+        run: |
+          H=/anfitrion
+          rm -rf $H/usr/share/dotnet $H/usr/local/lib/android $H/opt/ghc $H/usr/local/.ghcup \
+                 $H/opt/hostedtoolcache $H/usr/local/share/boost $H/usr/share/swift $H/usr/local/julia* \
+                 $H/usr/local/share/powershell $H/usr/local/share/chromium $H/usr/local/lib/node_modules \
+                 $H/opt/microsoft $H/opt/google $H/usr/lib/jvm $H/opt/az $H/usr/share/miniconda $H/opt/pipx || true
+          df -h /trabajo
+
       - uses: actions/checkout@v4
 
       - name: Repos y llaves de CachyOS
