@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - "**.md"
       - ".github/workflows/build-iso.yml"
+      - ".github/workflows/publish-iso.yml"
       - "installer/**"
   pull_request:
   workflow_dispatch:

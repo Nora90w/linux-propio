@@ -1,0 +1,85 @@
+name: Publicar ISO
+# Toma la ISO ya construida (artefacto de un run de "Build ISO"), la divide en partes
+# de 1,9 GB y la publica como Release de GitHub. Las partes se bajan en paralelo y más
+# rápido que el artefacto; unir.bat (Windows) o unir.sh (Linux/Mac) las vuelve a juntar.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID del run de Build ISO"
+        required: true
+      variante:
+        description: "Variante"
+        required: true
+        default: noras-build-nvidia
+        type: choice
+        options:
+          - noras-build
+          - noras-build-nvidia
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VARIANTE: ${{ inputs.variante }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Liberar espacio en disco
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: true
+
+      - name: Descargar la ISO construida
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.variante }}-iso
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: iso
+
+      - name: Dividir en partes
+        run: |
+          cd iso
+          ISO=$(ls *.iso | head -1)
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
+          ls -lh
+          split -b 1900M -d -a 2 "$ISO" "$ISO.parte"
+          rm "$ISO"
+          PARTES=$(ls "$ISO".parte* | xargs -n1 basename)
+          {
+            echo '@echo off'
+            echo 'echo Uniendo las partes de la ISO de Nora'"'"'s Build...'
+            printf 'copy /b '
+            echo "$PARTES" | paste -sd'+' | tr -d '\n'
+            echo " \"$ISO\""
+            echo 'echo Listo: '"$ISO"
+            echo 'pause'
+          } | sed 's/$/\r/' > unir.bat
+          {
+            echo '#!/bin/sh'
+            echo "cat $(echo $PARTES) > \"$ISO\" && echo \"Listo: $ISO\""
+          } > unir.sh
+          chmod +x unir.sh
+          cat unir.bat; ls -lh
+
+      - name: Crear el Release
+        run: |
+          TAG="${VARIANTE}-$(date -u +%Y%m%d-%H%M)"
+          cat > notas.md <<EOT
+          ## Nora's Build ($VARIANTE)
+
+          1. Descarga **todas** las partes (.parte00, .parte01, ...) y **unir.bat** en la misma carpeta.
+             Puedes descargarlas todas a la vez.
+          2. Haz doble clic en **unir.bat**. Se crea \`$ISO\`.
+          3. Grábala en un USB con Ventoy o Fedora Media Writer y arranca en modo UEFI.
+
+          Comprueba la ISO con el archivo -CHECKSUM (sha256).
+          EOT
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "Nora's Build ($VARIANTE) $(date -u +%Y-%m-%d)" \
+            --notes-file notas.md \
+            iso/*
+          echo "URL: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
