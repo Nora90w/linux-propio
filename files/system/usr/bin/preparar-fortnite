@@ -95,10 +95,14 @@ echo
 t "Listo. Si se agregaron parámetros nuevos, reinicia para que se apliquen.
 Consejo para no calentar el equipo: en Fortnite limita los FPS a la
 frecuencia de tu monitor (60/75/144). La GPU ya viene limitada al 85%
-(ujust modo-fresco la baja al 70%)." "Done. If new parameters were added, reboot so they take effect.
+(ujust modo-fresco la baja al 70%).
+Con tarjeta NVIDIA usa Video > Modo de renderizado: DirectX 12 (más fluido
+y estable que el modo Rendimiento en Linux), DLSS y NVIDIA Reflex activados." "Done. If new parameters were added, reboot so they take effect.
 Tip to keep your PC cool: in Fortnite, cap FPS to your monitor's
 refresh rate (60/75/144). The GPU is already limited to 85%
-(ujust modo-fresco lowers it to 70%)."
+(ujust modo-fresco lowers it to 70%).
+With an NVIDIA card use Video > Rendering Mode: DirectX 12 (smoother and
+more stable than Performance mode on Linux), with DLSS and NVIDIA Reflex on."
 echo
 if pregunta "$(t '¿Reiniciar ahora?' 'Reboot now?')"; then
   systemctl reboot
