@@ -54,14 +54,14 @@ case "$modo" in
             equilibrado) perfil=balanced ;;
             rendimiento) perfil=performance ;;
         esac
-        powerprofilesctl set "$perfil" 2>/dev/null && echo "CPU: perfil $perfil"
+        busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s "$perfil" 2>/dev/null && echo "CPU: perfil $perfil"
         aplicar_gpu "$(pct_gpu "$modo")"
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
         echo "Modo $modo activado y guardado para los próximos arranques."
         ;;
     estado)
         echo "Modo guardado: $(cat "$CONF" 2>/dev/null || echo equilibrado)"
-        echo "Perfil CPU: $(powerprofilesctl get 2>/dev/null)"
+        echo "Perfil CPU: $(busctl --system get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null | cut -d'"' -f2)"
         for hw in /sys/class/drm/card*/device/hwmon/hwmon*; do
             [[ -r "$hw/power1_cap" ]] && echo "GPU AMD límite: $(( $(cat "$hw/power1_cap") / 1000000 )) W"
         done
