@@ -39,8 +39,20 @@ aplicar_gpu() {
             [[ "$def" =~ ^[0-9.]+$ ]] || continue
             nuevo=$(awk -v d="$def" -v p="$pct" 'BEGIN{printf "%d", d*p/100}')
             nvidia-smi -i "$idx" -pl "$nuevo" >/dev/null 2>&1 \
-                && echo "GPU NVIDIA $idx: límite ${nuevo} W (${pct}%)" \
-                || echo "GPU NVIDIA $idx: este modelo no permite cambiar el límite"
+                && echo "GPU NVIDIA $idx: límite ${nuevo} W (${pct}%)"
+        done
+        # Notebooks (p. ej. RTX 3050 Laptop) no aceptan límite de potencia: se limita la
+        # frecuencia máxima de la GPU al mismo porcentaje (rendimiento = sin límite).
+        nvidia-smi --query-gpu=index,clocks.max.graphics --format=csv,noheader,nounits 2>/dev/null |
+        while IFS=', ' read -r idx maxclk; do
+            [[ "$maxclk" =~ ^[0-9]+$ ]] || continue
+            if (( pct >= 100 )); then
+                nvidia-smi -i "$idx" -rgc >/dev/null 2>&1 && echo "GPU NVIDIA $idx: frecuencia sin límite"
+            else
+                nuevo=$(( maxclk * pct / 100 ))
+                nvidia-smi -i "$idx" -lgc "0,$nuevo" >/dev/null 2>&1 \
+                    && echo "GPU NVIDIA $idx: frecuencia máxima ${nuevo} MHz (${pct}%)"
+            fi
         done
     fi
     # Intel integrada: comparte potencia con la CPU, la controla el perfil de energía.
