@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Nora's Build: ventana con porcentaje y tiempo restante aproximado mientras Anaconda
+# copia el sistema al disco. Anaconda solo muestra "Desplegando imagen..." sin avance.
+# Mide el espacio usado en el disco destino (/mnt/sysroot) contra el tamano esperado,
+# calculado al armar la ISO (/usr/share/noras-build/tamano-instalacion).
+
+SYSROOT=/mnt/sysroot
+TOTAL=$(cat /usr/share/noras-build/tamano-instalacion 2>/dev/null || echo 9000000000)
+
+if [[ "${LC_MESSAGES:-${LANG:-C}}" == es* ]]; then
+    T_TITULO="Instalando Nora's Build"
+    T_COPIANDO="Copiando el sistema al disco"
+    T_QUEDAN="Quedan aprox."
+    T_CALC="calculando tiempo..."
+    T_FINAL="Terminando la instalación (gestor de arranque y apps)..."
+    T_MIN="min"
+else
+    T_TITULO="Installing Nora's Build"
+    T_COPIANDO="Copying the system to disk"
+    T_QUEDAN="About"
+    T_CALC="estimating time..."
+    T_FINAL="Finishing installation (bootloader and apps)..."
+    T_MIN="min left"
+fi
+
+# Esperar a que Anaconda monte el disco destino.
+while ! mountpoint -q "$SYSROOT"; do
+    sleep 5
+done
+
+usado() { df --output=used -B1 "$SYSROOT" 2>/dev/null | tail -1 | tr -d ' '; }
+
+BASE=$(usado); BASE=${BASE:-0}
+INICIO=$(date +%s)
+(
+    while mountpoint -q "$SYSROOT"; do
+        U=$(usado); U=${U:-0}
+        COPIADO=$((U - BASE)); [ "$COPIADO" -lt 0 ] && COPIADO=0
+        PCT=$((COPIADO * 100 / TOTAL))
+        AHORA=$(date +%s); SEG=$((AHORA - INICIO))
+        if [ "$PCT" -ge 99 ]; then
+            echo 99
+            echo "# $T_FINAL"
+        else
+            echo "$PCT"
+            if [ "$SEG" -ge 60 ] && [ "$COPIADO" -gt 0 ]; then
+                RESTA=$(( (TOTAL - COPIADO) * SEG / COPIADO / 60 + 1 ))
+                echo "# $T_COPIANDO: $PCT %  ·  $T_QUEDAN $RESTA $T_MIN"
+            else
+                echo "# $T_COPIANDO: $PCT %  ·  $T_CALC"
+            fi
+        fi
+        sleep 5
+    done
+    echo 100
+) | yad --progress --title="$T_TITULO" --text="<b>$T_TITULO</b>" \
+        --window-icon=noras-build-logo --image=noras-build-logo \
+        --width=460 --on-top --no-buttons --auto-close --percentage=0 \
+        --geometry=460x120-20-60

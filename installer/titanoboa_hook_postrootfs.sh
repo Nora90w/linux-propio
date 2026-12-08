@@ -21,6 +21,14 @@ imageref="${imageref##*://}"
 imageref="${imageref%%:*}"
 imagetag="$(podman images --format '{{ .Tag }}\n' "$imageref" | head -1)"
 sbkey='https://github.com/ublue-os/akmods/raw/main/certs/public_key.der'
+
+# Nora's Build: tamano aproximado que ocupara la instalacion en disco (btrfs zstd:1 ~60 %
+# de la imagen + flatpaks), para la ventana de progreso noras-progreso-instalacion.
+mkdir -p /usr/share/noras-build
+_img_size="$(podman image inspect --format '{{ .Size }}' "$imageref:$imagetag" 2>/dev/null || echo 0)"
+_fp_size="$(du -sb /var/lib/flatpak 2>/dev/null | cut -f1 || echo 0)"
+echo $(( ${_img_size:-0} * 60 / 100 + ${_fp_size:-0} * 70 / 100 + 300000000 )) > /usr/share/noras-build/tamano-instalacion
+cat /usr/share/noras-build/tamano-instalacion
 SECUREBOOT_KEY="/usr/share/ublue-os/sb_pubkey.der"
 SECUREBOOT_DOC_URL="https://docs.bazzite.gg/sb"
 SECUREBOOT_DOC_URL_QR="/usr/share/ublue-os/secure_boot_qr.png"

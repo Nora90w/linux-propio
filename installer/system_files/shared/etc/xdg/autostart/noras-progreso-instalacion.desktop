@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build install progress
+Exec=/usr/libexec/noras-progreso-instalacion
+NoDisplay=true
+X-KDE-autostart-phase=2
