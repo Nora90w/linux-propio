@@ -9,3 +9,7 @@ image-version: stable
 
 modules:
   - from-file: common.yml
+  - type: files
+    files:
+      - source: system-nvidia
+        destination: /
