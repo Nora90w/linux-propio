@@ -58,6 +58,21 @@ aplicar_gpu() {
     # Intel integrada: comparte potencia con la CPU, la controla el perfil de energía.
 }
 
+aplicar_cpu() {
+    # Solo notebooks (con batería): recorta los picos de potencia de la CPU (PL2 de
+    # Intel), que suben mucho la temperatura y casi no dan FPS en juegos.
+    local pct=$1 rapl=/sys/class/powercap/intel-rapl:0 tope
+    ls /sys/class/power_supply/BAT* >/dev/null 2>&1 || return 0
+    [[ -w "$rapl/constraint_1_power_limit_uw" ]] || return 0
+    case "$pct" in
+        70) tope=45000000 ;;
+        85) tope=65000000 ;;
+        *) return 0 ;;
+    esac
+    echo "$tope" > "$rapl/constraint_1_power_limit_uw" 2>/dev/null \
+        && echo "CPU: picos limitados a $((tope/1000000)) W"
+}
+
 case "$modo" in
     fresco|equilibrado|rendimiento)
         if (( EUID != 0 )); then exec pkexec "$0" "$modo"; fi
@@ -68,6 +83,7 @@ case "$modo" in
         esac
         busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s "$perfil" 2>/dev/null && echo "CPU: perfil $perfil"
         aplicar_gpu "$(pct_gpu "$modo")"
+        aplicar_cpu "$(pct_gpu "$modo")"
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
         echo "Modo $modo activado y guardado para los próximos arranques."
         ;;
