@@ -102,6 +102,16 @@ jobs:
           objcopy -O binary --only-section=.sbat /tmp/efi-iso/grubx64.efi /dev/stdout | grep -q '^grub,5,' 
           for k in /tmp/k-iso/vmlinuz-*; do sbverify --cert /etc/noras-sb/usb.crt "$k"; done
 
+      - name: Probar arranque con Secure Boot (máquina virtual con llaves de Microsoft)
+        run: |
+          pacman -S --noconfirm --needed qemu-system-x86 qemu-img edk2-ovmf >/dev/null
+          pacman -S --noconfirm --needed python-virt-firmware >/dev/null 2>&1 || {
+            pacman -S --noconfirm --needed python-pip >/dev/null
+            pip install --break-system-packages -q virt-firmware; }
+          ls -la /dev/kvm || true
+          ISO=$(ls /trabajo/noras/out/desktop/*.iso | head -1)
+          bash cachyos/secureboot/probar-arranque.sh "$ISO" /etc/noras-sb/usb.crt
+
       - name: Revisar tamaño
         run: |
           cd /trabajo/noras/out/desktop
