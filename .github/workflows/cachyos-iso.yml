@@ -52,9 +52,6 @@ jobs:
           pacman -Sy --config cachyos/archiso/pacman.conf --dbpath /tmp/nvdb >/dev/null
           pacman -Sw --noconfirm --nodeps --nodeps --config cachyos/archiso/pacman.conf --dbpath /tmp/nvdb --cachedir "$R" $PKGS
           rm -f "$R"/*.sig
-          U=$(ls "$R"/nvidia-580xx-utils-*.pkg.tar.zst | head -1)
-          J=$(bsdtar -tf "$U" | grep 'supported-gpus.json$' | head -1)
-          bsdtar -xOf "$U" "$J" > "$R/supported-gpus-580.json"
           ls -la "$R"; du -sh "$R"
 
       - name: Armar la ISO

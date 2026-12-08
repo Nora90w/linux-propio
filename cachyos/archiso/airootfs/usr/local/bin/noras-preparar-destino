@@ -44,39 +44,30 @@ quitar_nvidia() { # $1=todo quita también los extras (sin tarjeta NVIDIA)
     for x in $(pacman -Qq 2>/dev/null | grep -E "^(linux-cachyos.*-nvidia(-open)?|nvidia-utils|lib32-nvidia-utils|nvidia-settings|opencl-nvidia|lib32-opencl-nvidia$extra)\$"); do p+=("$x"); done
     (( ${#p[@]} )) && pacman -Rdd --noconfirm "${p[@]}" >/dev/null && log "quitado: ${p[*]}"
 }
-soporta() { # $1 json  $2 id  $3 (opcional) función requerida
-    [[ -f "$1" ]] || return 1
-    python3 - "$1" "$2" "${3:-}" <<'PY'
-import json,sys
-d=json.load(open(sys.argv[1])); i=int(sys.argv[2],16); need=sys.argv[3]
-for c in d.get("chips",[]):
-    if int(c.get("devid","0"),16)==i and (not need or need in c.get("features",[])):
-        sys.exit(0)
-sys.exit(1)
-PY
-}
+# Generación según el ID PCI de la tarjeta:
+#   >= 0x1e00          Turing o más nueva (RTX, GTX 16): driver nuevo (open)
+#   0x1340 - 0x1dff    Maxwell, Pascal, Volta (GTX 750 a GTX 10): driver 580
+#   < 0x1340           Kepler o anterior: nouveau (driver libre)
+generacion() { local i=$((16#$1)); if (( i >= 0x1e00 )); then echo open; elif (( i >= 0x1340 )); then echo 580; else echo vieja; fi; }
 if [[ -z "$nv_ids" ]]; then
     log "sin tarjeta NVIDIA: se quitan sus drivers"
     quitar_nvidia todo
 else
-    nuevo=$(find /usr/share -name supported-gpus.json -path '*nvidia*' 2>/dev/null | head -1)
-    usa_open=1
-    # Si no se encuentra la lista de tarjetas, se deja el driver nuevo (lo más común).
-    if [[ -n "$nuevo" ]]; then
-        for id in $nv_ids; do soporta "$nuevo" "$id" kernelopen || usa_open=0; done
-    fi
-    if (( usa_open )); then
-        log "NVIDIA moderna ($nv_ids): driver nuevo (open)"
-    elif ls "$REPO"/*.pkg.tar.zst >/dev/null 2>&1; then
-        legado=1
-        for id in $nv_ids; do soporta "$REPO/supported-gpus-580.json" "$id" || legado=0; done
-        quitar_nvidia
-        if (( legado )); then
-            pacman -U --noconfirm "$REPO"/*.pkg.tar.zst >/dev/null && log "NVIDIA anterior ($nv_ids): driver 580"
-        else
-            log "NVIDIA muy antigua ($nv_ids): se usa nouveau (driver libre)"
-        fi
-    fi
+    gen=open
+    for id in $nv_ids; do
+        g=$(generacion "$id")
+        [[ $g == vieja ]] && gen=vieja
+        [[ $g == 580 && $gen == open ]] && gen=580
+    done
+    case $gen in
+        open) log "NVIDIA moderna ($nv_ids): driver nuevo (open)" ;;
+        580)
+            if ls "$REPO"/*.pkg.tar.zst >/dev/null 2>&1; then
+                quitar_nvidia
+                pacman -U --noconfirm "$REPO"/*.pkg.tar.zst >/dev/null && log "NVIDIA anterior ($nv_ids): driver 580"
+            fi ;;
+        vieja) quitar_nvidia; log "NVIDIA muy antigua ($nv_ids): se usa nouveau (driver libre)" ;;
+    esac
 fi
 rm -rf "$REPO"
 exit 0
