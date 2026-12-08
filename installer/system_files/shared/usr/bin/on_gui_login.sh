@@ -153,7 +153,8 @@ nvidia_hardware_helper() {
             correct_image="<b>RTX - GTX 16xx or RTX series</b>"
         fi
         # parse image information
-        if [[ $image_name == *-nvidia-open* ]]; then
+        # Nora's Build: noras-build-nvidia se basa en bazzite-nvidia-open (drivers modernos).
+        if [[ $image_name == *-nvidia-open* ]] || [[ $image_name == *noras-build-nvidia:* ]]; then
             echo "modern nvidia desktop image detected"
             image="nvidia-desktop"
         elif [[ $image_name == *-deck-nvidia* ]]; then
