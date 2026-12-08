@@ -86,7 +86,7 @@ jobs:
 
       - name: Construir ISO
         id: build
-        uses: ublue-os/titanoboa@5c457c3d0518bd17e754be0fd98a60d29d26abb4
+        uses: ./.github/actions/titanoboa
         with:
           image-ref: localhost/payload:latest
           iso-dest: ${{ env.VARIANTE }}-live-amd64.iso
