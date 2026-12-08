@@ -114,6 +114,7 @@ run0 --user=liveuser yad \
     < /tmp/anaconda.log
 %end
 
+network --hostname=noras-build
 bootc --source-imgref=containers-storage:$imageref:$imagetag --target-imgref=$imageref:$imagetag
 %include /usr/share/anaconda/post-scripts/disable-fedora-flatpak.ks
 %include /usr/share/anaconda/post-scripts/install-flatpaks.ks

@@ -17,3 +17,9 @@ else
   echo 'LOGO=noras-build-logo' >> "$OS"
 fi
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f /usr/share/icons/hicolor || true
+
+# Los asistentes propios deben ser ejecutables (Konsole no abre archivos sin +x).
+chmod 0755 /usr/bin/preparar-fortnite /usr/bin/noras-build-primer-inicio /usr/bin/noras-modo
+
+# Nombre del equipo por defecto (si no, queda el ID del contenedor de compilación).
+echo "noras-build" > /etc/hostname
