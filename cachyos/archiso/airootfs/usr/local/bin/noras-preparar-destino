@@ -26,7 +26,7 @@ rm -f /etc/systemd/system-generators/systemd-gpt-auto-generator
 rm -f /etc/systemd/system/multi-user.target.wants/{sshd,livecd-talk,pacman-init,systemd-networkd}.service
 rm -f /etc/systemd/system/sound.target.wants/livecd-alsa-unmuter.service /etc/systemd/system/livecd-*.service
 rm -f /etc/systemd/system/sockets.target.wants/systemd-networkd.socket /etc/systemd/system/etc-pacman.d-gnupg.mount
-rm -f /etc/ssh/sshd_config.d/10-archiso.conf /etc/motd
+rm -f /etc/ssh/sshd_config.d/10-archiso.conf /etc/motd /etc/skel/.config/plasma-welcomerc
 rm -f /etc/xdg/autostart/noras-instalador.desktop /usr/share/applications/noras-instalar.desktop /usr/local/bin/noras-instalar
 ln -sf /usr/lib/systemd/system/plasmalogin.service /etc/systemd/system/display-manager.service
 
