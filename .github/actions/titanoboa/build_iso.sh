@@ -13,7 +13,7 @@ mkdir -p \
 cd /work || exit 1
 
 # Create the squashfs image of the container image
-mksquashfs /rootfs /work/iso-root/LiveOS/squashfs.img -all-root -noappend -e sysroot -e ostree -comp xz -b 1M -Xbcj x86 -Xdict-size 100%
+mksquashfs /rootfs /work/iso-root/LiveOS/squashfs.img -all-root -noappend -comp xz -b 1M -Xbcj x86 -Xdict-size 100% -e sysroot ostree
 
 iso_config_file=/rootfs/usr/lib/bootc-image-builder/iso.yaml
 if [[ ! -f $iso_config_file ]]; then
