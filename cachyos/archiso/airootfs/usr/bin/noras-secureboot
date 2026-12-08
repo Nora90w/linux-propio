@@ -72,7 +72,7 @@ instalar() {
     fi
     # GRUB con todos los módulos dentro (con Secure Boot no puede cargar módulos sueltos)
     grub-install --target=x86_64-efi --efi-directory="$ESP" --bootloader-id="$ID" \
-        --modules="$MODS" --sbat /usr/share/grub/sbat.csv --no-nvram >/dev/null 2>&1 \
+        --modules="$MODS" --sbat /usr/share/noras-build/sbat.csv --no-nvram >/dev/null 2>&1 \
         || { log "grub-install falló"; return 1; }
     install -m644 "$SHIM/shimx64.efi" "$ESP/EFI/$ID/shimx64.efi"
     install -m644 "$SHIM/mmx64.efi" "$ESP/EFI/$ID/mmx64.efi"

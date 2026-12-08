@@ -78,6 +78,8 @@ jobs:
           # mkarchiso usará nuestro grub-mkstandalone (shim + GRUB firmado + kernels firmados)
           mv /usr/bin/grub-mkstandalone /usr/bin/grub-mkstandalone.real
           install -m755 cachyos/secureboot/grub-mkstandalone /usr/bin/grub-mkstandalone
+          echo "SBAT de Arch:"; cat /usr/share/grub/sbat.csv
+          cp cachyos/archiso/airootfs/usr/share/noras-build/sbat.csv $SB/sbat.csv
 
       - name: Armar la ISO
         run: |
@@ -96,6 +98,8 @@ jobs:
           ls -la /tmp/efi-iso /tmp/k-iso
           sbverify --list /tmp/efi-iso/BOOTx64.EFI | grep -i issuer
           sbverify --cert /etc/noras-sb/usb.crt /tmp/efi-iso/grubx64.efi
+          echo "SBAT de grubx64.efi:"; objcopy -O binary --only-section=.sbat /tmp/efi-iso/grubx64.efi /dev/stdout | tr -d '\0'
+          objcopy -O binary --only-section=.sbat /tmp/efi-iso/grubx64.efi /dev/stdout | grep -q '^grub,5,' 
           for k in /tmp/k-iso/vmlinuz-*; do sbverify --cert /etc/noras-sb/usb.crt "$k"; done
 
       - name: Revisar tamaño
