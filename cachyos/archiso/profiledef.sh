@@ -36,6 +36,7 @@ file_permissions=(
   ["/usr/local/bin/pkexec-wrapper"]="0:0:755"
   ["/usr/local/bin/noras-instalar"]="0:0:755"
   ["/usr/local/bin/noras-preparar-destino"]="0:0:755"
+  ["/usr/local/bin/noras-proteger-windows"]="0:0:755"
   ["/root/customize_airootfs.sh"]="0:0:755"
   ["/usr/bin/noras-modo"]="0:0:755"
   ["/usr/bin/preparar-fortnite"]="0:0:755"

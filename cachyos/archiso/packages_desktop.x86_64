@@ -18,6 +18,7 @@ btrfs-progs
 cachy-chroot
 cachyos-calamares
 cachyos-drm-awaiter
+cachyos-eac-grub-hook
 cachyos-eac-signing-key
 cachyos-hooks
 cachyos-keyring

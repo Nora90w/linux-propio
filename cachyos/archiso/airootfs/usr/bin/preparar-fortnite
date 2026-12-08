@@ -49,20 +49,40 @@ fi
 mokutil --sb-state 2>/dev/null || bootctl status 2>/dev/null | grep -i "secure boot" || true
 
 titulo "$(t 'Paso 2: configurar el anticheat' 'Step 2: set up the anti-cheat')"
-t "Ahora corre la herramienta oficial (eac-setup). Te pedirá tu contraseña y
-te preguntará antes de registrar llaves o instalar algo. Responde que sí.
-Si te dice que pongas Secure Boot en \"modo configuración\" (Setup Mode):
-  1. Reinicia y entra a la BIOS (F2, F10, Supr o Esc al encender).
-  2. En Secure Boot elige \"Reset to Setup Mode\" o \"Clear keys\".
-  3. Guarda, arranca Nora's Build y vuelve a abrir este asistente." \
-"Now the official tool (eac-setup) runs. It asks for your password and
-asks before enrolling keys or installing anything. Answer yes.
-If it tells you to put Secure Boot in Setup Mode:
-  1. Reboot and enter the BIOS (F2, F10, Del or Esc at power on).
-  2. Under Secure Boot choose \"Reset to Setup Mode\" or \"Clear keys\".
-  3. Save, boot Nora's Build and open this assistant again."
+t "Ahora corre la herramienta oficial del anticheat (eac-setup). Te pedirá tu
+contraseña y preguntará antes de registrar llaves: responde que sí.
+Secure Boot queda ACTIVADO al final, con las llaves de Microsoft incluidas:
+Windows sigue arrancando normal.
+
+Antes: ten a mano tu clave de recuperación de BitLocker (aka.ms/myrecoverykey);
+Windows puede pedirla una sola vez después de este cambio.
+
+Si te dice que la BIOS no está en \"modo configuración\" (Setup Mode), haz esto
+una sola vez (no hay que desactivar Secure Boot):
+  1. Reinicia y entra a la BIOS (en HP: tecla F10 al encender).
+  2. Seguridad > Secure Boot: elige \"Borrar llaves de Secure Boot\"
+     (Clear Secure Boot Keys / Reset to Setup Mode). Guarda y reinicia.
+  3. Entra a Nora's Build: este asistente se abre solo y termina el trabajo." \
+"Now the official anti-cheat tool (eac-setup) runs. It asks for your password
+and asks before enrolling keys: answer yes. Secure Boot ends up ENABLED, with
+Microsoft's keys included, so Windows keeps booting normally.
+
+First: keep your BitLocker recovery key handy (aka.ms/myrecoverykey); Windows
+may ask for it once after this change.
+
+If it says the BIOS is not in Setup Mode, do this once (no need to disable
+Secure Boot):
+  1. Reboot and enter the BIOS (HP: F10 at power on).
+  2. Security > Secure Boot: choose \"Clear Secure Boot Keys\" / \"Reset to
+     Setup Mode\". Save and reboot.
+  3. Boot Nora's Build: this assistant opens by itself and finishes the job."
 echo; pausa
-sudo eac-setup || true
+if sudo eac-setup; then
+  mkdir -p "$(dirname "$MARCA")"; date > "$MARCA"
+else
+  # Si falta el modo configuración, se vuelve a abrir solo en el próximo inicio.
+  rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/asistente-visto"
+fi
 
 titulo "$(t 'Paso 3: estado' 'Step 3: status')"
 eac-status || true
@@ -72,8 +92,6 @@ t "El Epic Games Launcher ya viene instalado (menú > Juegos). Inicia sesión e
 instala Fortnite desde ahí." "The Epic Games Launcher is already installed (menu > Games).
 Sign in and install Fortnite from there."
 echo
-mkdir -p "$(dirname "$MARCA")"; date > "$MARCA"
-
 echo
 t "Listo. Para jugar, reinicia y elige \"Nora's Build (EAC)\" en el menú de arranque
 (o escribe:  sudo eac-setup boot  para arrancar una vez en el modo protegido).

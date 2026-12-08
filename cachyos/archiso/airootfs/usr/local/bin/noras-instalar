@@ -7,6 +7,24 @@ sudo cp "$C/settings.conf" /etc/calamares/settings.conf
 sudo cp "$C"/modules/*.conf /etc/calamares/modules/
 sudo rm -rf /usr/share/calamares/branding/norasbuild
 sudo cp -r "$C/branding/norasbuild" /usr/share/calamares/branding/
+# Aviso si el equipo tiene Windows: cómo instalar sin perder nada.
+if sudo os-prober 2>/dev/null | grep -qi windows || lsblk -rno FSTYPE 2>/dev/null | grep -qx ntfs; then
+    yad --title="Nora's Build" --window-icon=noras-build-logo --image=noras-build-logo \
+        --width=620 --center --button="Entendido, continuar:0" --button="Cancelar:1" \
+        --text="<b>Tu equipo tiene Windows. Así lo instalas sin perder nada:</b>
+
+• Elige <b>Instalar junto a</b> (achica Windows y usa el espacio libre), o
+  <b>Reemplazar una partición</b> y elige una partición que puedas vaciar
+  (por ejemplo tu partición de Linux anterior). Esa partición se borra.
+• <b>Borrar disco</b> está bloqueado mientras haya Windows: el instalador se
+  detiene antes de tocar nada.
+• Windows sigue apareciendo en el menú al encender.
+
+Antes de seguir, guarda tu <b>clave de recuperación de BitLocker</b>
+(aka.ms/myrecoverykey): al activar el anticheat de Fortnite, Windows
+puede pedirla una vez." || exit 0
+fi
+
 {
   echo "Nora's Build - instalación $(date -u '+%F %T') UTC"
   [ -d /sys/firmware/efi ] && echo "Modo: UEFI" || echo "Modo: BIOS"
