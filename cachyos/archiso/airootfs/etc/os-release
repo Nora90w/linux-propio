@@ -1,0 +1,6 @@
+NAME="Nora's Build"
+PRETTY_NAME="Nora's Build"
+ID=cachyos
+ID_LIKE=arch
+BUILD_ID=rolling
+LOGO=noras-build-logo

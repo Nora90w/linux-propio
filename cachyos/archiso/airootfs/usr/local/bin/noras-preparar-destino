@@ -1,0 +1,82 @@
+#!/bin/bash
+# Nora's Build: deja el sistema copiado al disco listo para arrancar.
+# Lo ejecuta el instalador dentro del disco nuevo (chroot), antes de crear el initramfs.
+set -u
+log() { echo "[noras] $*"; }
+
+# 1. Kernels: la ISO guarda los kernels fuera del sistema; se copian a /boot.
+for d in /usr/lib/modules/*/; do
+    [[ -f "$d/pkgbase" && -f "$d/vmlinuz" ]] || continue
+    kb=$(<"$d/pkgbase")
+    install -Dm644 "$d/vmlinuz" "/boot/vmlinuz-$kb"
+    if [[ ! -f "/etc/mkinitcpio.d/$kb.preset" && -f /usr/share/mkinitcpio/hook.preset ]]; then
+        sed "s|%PKGBASE%|$kb|g" /usr/share/mkinitcpio/hook.preset > "/etc/mkinitcpio.d/$kb.preset"
+    fi
+    log "kernel $kb listo"
+done
+
+# 2. Quitar la configuración del USB en vivo
+rm -f /etc/mkinitcpio.conf.d/archiso.conf /etc/mkinitcpio.d/linux.preset
+rm -f /etc/sudoers.d/g_wheel /etc/polkit-1/rules.d/49-nopasswd_global.rules
+rm -f /etc/plasmalogin.conf.d/autologin.conf
+sed -i '/^\[Autologin\]/,/^$/d' /etc/plasmalogin.conf 2>/dev/null
+rm -rf /etc/systemd/system/getty@tty1.service.d
+rm -f /etc/systemd/journald.conf.d/volatile-storage.conf /etc/systemd/logind.conf.d/do-not-suspend.conf
+rm -f /etc/systemd/system-generators/systemd-gpt-auto-generator
+rm -f /etc/systemd/system/multi-user.target.wants/{sshd,livecd-talk,pacman-init,systemd-networkd}.service
+rm -f /etc/systemd/system/sound.target.wants/livecd-alsa-unmuter.service /etc/systemd/system/livecd-*.service
+rm -f /etc/systemd/system/sockets.target.wants/systemd-networkd.socket /etc/systemd/system/etc-pacman.d-gnupg.mount
+rm -f /etc/ssh/sshd_config.d/10-archiso.conf /etc/motd
+rm -f /etc/xdg/autostart/noras-instalador.desktop /usr/share/applications/noras-instalar.desktop /usr/local/bin/noras-instalar
+ln -sf /usr/lib/systemd/system/plasmalogin.service /etc/systemd/system/display-manager.service
+
+# 3. Llaves de pacman (en el USB estaban en memoria): sin esto no se puede actualizar
+rm -rf /etc/pacman.d/gnupg
+pacman-key --init >/dev/null 2>&1
+pacman-key --populate archlinux cachyos >/dev/null 2>&1 && log "llaves de pacman listas"
+
+# 4. Driver de video NVIDIA según la tarjeta
+REPO=/opt/noras-repo
+nv_ids=$(lspci -nmm -d 10de: 2>/dev/null | awk -F'"' '$2 ~ /^03/ {print tolower($6)}')
+quitar_nvidia() { # $1=todo quita también los extras (sin tarjeta NVIDIA)
+    local p=() extra=''
+    [[ "${1:-}" == todo ]] && extra='|nvidia-prime'
+    for x in $(pacman -Qq 2>/dev/null | grep -E "^(linux-cachyos.*-nvidia(-open)?|nvidia-utils|lib32-nvidia-utils|nvidia-settings|opencl-nvidia|lib32-opencl-nvidia$extra)\$"); do p+=("$x"); done
+    (( ${#p[@]} )) && pacman -Rdd --noconfirm "${p[@]}" >/dev/null && log "quitado: ${p[*]}"
+}
+soporta() { # $1 json  $2 id  $3 (opcional) función requerida
+    [[ -f "$1" ]] || return 1
+    python3 - "$1" "$2" "${3:-}" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1])); i=int(sys.argv[2],16); need=sys.argv[3]
+for c in d.get("chips",[]):
+    if int(c.get("devid","0"),16)==i and (not need or need in c.get("features",[])):
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+if [[ -z "$nv_ids" ]]; then
+    log "sin tarjeta NVIDIA: se quitan sus drivers"
+    quitar_nvidia todo
+else
+    nuevo=$(find /usr/share -name supported-gpus.json -path '*nvidia*' 2>/dev/null | head -1)
+    usa_open=1
+    # Si no se encuentra la lista de tarjetas, se deja el driver nuevo (lo más común).
+    if [[ -n "$nuevo" ]]; then
+        for id in $nv_ids; do soporta "$nuevo" "$id" kernelopen || usa_open=0; done
+    fi
+    if (( usa_open )); then
+        log "NVIDIA moderna ($nv_ids): driver nuevo (open)"
+    elif ls "$REPO"/*.pkg.tar.zst >/dev/null 2>&1; then
+        legado=1
+        for id in $nv_ids; do soporta "$REPO/supported-gpus-580.json" "$id" || legado=0; done
+        quitar_nvidia
+        if (( legado )); then
+            pacman -U --noconfirm "$REPO"/*.pkg.tar.zst >/dev/null && log "NVIDIA anterior ($nv_ids): driver 580"
+        else
+            log "NVIDIA muy antigua ($nv_ids): se usa nouveau (driver libre)"
+        fi
+    fi
+fi
+rm -rf "$REPO"
+exit 0

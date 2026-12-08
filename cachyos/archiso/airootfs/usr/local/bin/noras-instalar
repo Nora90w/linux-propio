@@ -1,0 +1,15 @@
+#!/bin/bash
+# Nora's Build: abre el instalador (sin internet: copia el sistema del USB al disco).
+LOG=/home/liveuser/noras-instalacion.log
+C=/usr/share/noras-build/calamares
+sudo mkdir -p /etc/calamares/modules /usr/share/calamares/branding
+sudo cp "$C/settings.conf" /etc/calamares/settings.conf
+sudo cp "$C"/modules/*.conf /etc/calamares/modules/
+sudo rm -rf /usr/share/calamares/branding/norasbuild
+sudo cp -r "$C/branding/norasbuild" /usr/share/calamares/branding/
+{
+  echo "Nora's Build - instalación $(date -u '+%F %T') UTC"
+  [ -d /sys/firmware/efi ] && echo "Modo: UEFI" || echo "Modo: BIOS"
+  inxi -F 2>/dev/null
+} > "$LOG"
+exec pkexec-wrapper calamares -D6 >> "$LOG" 2>&1

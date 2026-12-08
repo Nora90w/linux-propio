@@ -1,0 +1,8 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Nora" }],
+        "Id": "NorasBuild",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Nora's Build"
+    }
+}

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Nora's Build
+Name[es]=Instalar Nora's Build
+Exec=/usr/local/bin/noras-instalar
+Icon=noras-build-logo
+
+
+Categories=System;

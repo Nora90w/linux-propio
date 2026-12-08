@@ -1,0 +1,28 @@
+---
+componentName:  norasbuild
+welcomeStyleCalamares:   false
+welcomeExpandingLogo:   true
+windowExpanding:    normal
+windowSize: 1100px,560px
+windowPlacement: center
+sidebar: qml,bottom
+navigation: widget
+strings:
+    productName:         "Nora's Build"
+    shortProductName:    "Nora's Build"
+    version:             rolling
+    shortVersion:        rolling
+    versionedName:       "Nora's Build"
+    shortVersionedName:  "Nora's Build"
+    bootloaderEntryName: "Nora's Build"
+images:
+    productLogo:         "logo.png"
+    productIcon:         "icon.png"
+    productWelcome:      "welcome.png"
+style:
+   SidebarBackground:        "#111114"
+   SidebarText:              "#E6E6E6"
+   SidebarTextCurrent:       "#111114"
+   SidebarBackgroundCurrent: "#D9D9D9"
+slideshow:               "show.qml"
+slideshowAPI: 2

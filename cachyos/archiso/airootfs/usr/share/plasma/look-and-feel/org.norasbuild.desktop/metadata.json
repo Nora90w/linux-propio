@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Nora" }],
+        "Category": "",
+        "Description": "Barra inferior centrada al estilo Windows 11",
+        "Id": "org.norasbuild.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "Nora's Build (estilo Windows)",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

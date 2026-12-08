@@ -1,0 +1,95 @@
+#!/usr/bin/bash
+# Nora's Build: deja el equipo listo para Fortnite (Easy Anti-Cheat Linux v2).
+# Usa las herramientas oficiales de la base (CachyOS): eac-setup y eac-status.
+# Kernel y módulos van firmados por CachyOS; no se recompilan ni se re-firman
+# (si se re-firman, el anticheat los rechaza).
+set -u
+MARCA="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/fortnite-listo"
+if [[ "${LC_MESSAGES:-${LANG:-en}}" == es* ]]; then ES=1; else ES=0; fi
+t() { if (( ES )); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+titulo() { printf '\n\033[1;36m== %s ==\033[0m\n' "$1"; }
+pausa()  { read -r -p "$(t 'Presiona Enter para continuar...' 'Press Enter to continue...')" _; }
+pregunta() { local r; read -r -p "$1 $(t '[s/N]' '[y/N]') " r; [[ "$r" =~ ^[sSyY] ]]; }
+
+clear
+t "Hola, esto es Nora's Build. Este asistente deja tu equipo listo para Fortnite.
+
+Epic pide en Linux:
+  1. Arranque UEFI con Secure Boot.
+  2. TPM 2.0 activado en la BIOS.
+  3. El kernel protegido para el anticheat (ya viene instalado).
+
+Puedes volver a abrirlo cuando quieras desde el menú (\"Preparar Fortnite\").
+" "Hi, this is Nora's Build. This assistant gets your PC ready for Fortnite.
+
+Epic requires on Linux:
+  1. UEFI boot with Secure Boot.
+  2. TPM 2.0 enabled in the BIOS.
+  3. The protected anti-cheat kernel (already installed).
+
+You can open it again any time from the menu (\"Prepare Fortnite\").
+"
+echo; pausa
+
+titulo "$(t 'Paso 1: revisar el equipo' 'Step 1: check your PC')"
+if [[ ! -d /sys/firmware/efi ]]; then
+  t "Tu equipo arrancó en modo BIOS antiguo (Legacy/CSM). Fortnite necesita UEFI.
+Entra a la BIOS, activa UEFI y desactiva CSM/Legacy, y reinstala Nora's Build." \
+    "Your PC booted in legacy BIOS mode. Fortnite needs UEFI.
+Enter the BIOS, enable UEFI, disable CSM/Legacy, then reinstall Nora's Build."
+  echo; pausa; exit 1
+fi
+if [[ -e /sys/class/tpm/tpm0 ]]; then
+  echo "TPM: $(t 'encontrado' 'found') ✓"
+else
+  t "TPM: no encontrado. Actívalo en la BIOS (Intel PTT / AMD fTPM / Security Device)." \
+    "TPM: not found. Enable it in the BIOS (Intel PTT / AMD fTPM / Security Device)."
+  echo
+fi
+mokutil --sb-state 2>/dev/null || bootctl status 2>/dev/null | grep -i "secure boot" || true
+
+titulo "$(t 'Paso 2: configurar el anticheat' 'Step 2: set up the anti-cheat')"
+t "Ahora corre la herramienta oficial (eac-setup). Te pedirá tu contraseña y
+te preguntará antes de registrar llaves o instalar algo. Responde que sí.
+Si te dice que pongas Secure Boot en \"modo configuración\" (Setup Mode):
+  1. Reinicia y entra a la BIOS (F2, F10, Supr o Esc al encender).
+  2. En Secure Boot elige \"Reset to Setup Mode\" o \"Clear keys\".
+  3. Guarda, arranca Nora's Build y vuelve a abrir este asistente." \
+"Now the official tool (eac-setup) runs. It asks for your password and
+asks before enrolling keys or installing anything. Answer yes.
+If it tells you to put Secure Boot in Setup Mode:
+  1. Reboot and enter the BIOS (F2, F10, Del or Esc at power on).
+  2. Under Secure Boot choose \"Reset to Setup Mode\" or \"Clear keys\".
+  3. Save, boot Nora's Build and open this assistant again."
+echo; pausa
+sudo eac-setup || true
+
+titulo "$(t 'Paso 3: estado' 'Step 3: status')"
+eac-status || true
+
+titulo "$(t 'Paso 4: Epic Games' 'Step 4: Epic Games')"
+t "El Epic Games Launcher ya viene instalado (menú > Juegos). Inicia sesión e
+instala Fortnite desde ahí." "The Epic Games Launcher is already installed (menu > Games).
+Sign in and install Fortnite from there."
+echo
+mkdir -p "$(dirname "$MARCA")"; date > "$MARCA"
+
+echo
+t "Listo. Para jugar, reinicia y elige \"Nora's Build (EAC)\" en el menú de arranque
+(o escribe:  sudo eac-setup boot  para arrancar una vez en el modo protegido).
+
+Consejos para que no se caliente:
+  - En Fortnite limita los FPS a la frecuencia de tu monitor.
+  - La GPU viene limitada al 85 % y la CPU al 90 % (modo equilibrado).
+    Menú > \"Modo fresco\" lo baja más; \"Modo rendimiento\" quita los límites.
+  - Con NVIDIA usa Video > Modo de renderizado: DirectX 12, con DLSS y Reflex." \
+"Done. To play, reboot and pick \"Nora's Build (EAC)\" in the boot menu
+(or type:  sudo eac-setup boot  to boot once into the protected mode).
+
+Tips to keep it cool:
+  - In Fortnite, cap FPS to your monitor's refresh rate.
+  - GPU is limited to 85% and CPU to 90% (balanced mode).
+    Menu > \"Cool mode\" lowers it; \"Performance mode\" removes the limits.
+  - With NVIDIA use Video > Rendering Mode: DirectX 12, with DLSS and Reflex."
+echo
+if pregunta "$(t '¿Reiniciar ahora?' 'Reboot now?')"; then systemctl reboot; fi

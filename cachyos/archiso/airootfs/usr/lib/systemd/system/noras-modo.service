@@ -1,0 +1,13 @@
+[Unit]
+Description=Nora's Build: aplicar modo de energía guardado (límite de GPU)
+After=power-profiles-daemon.service systemd-modules-load.service nvidia-persistenced.service
+Wants=power-profiles-daemon.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 5
+ExecStart=/usr/bin/noras-modo aplicar
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

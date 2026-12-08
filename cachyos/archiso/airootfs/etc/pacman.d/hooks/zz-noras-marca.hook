@@ -1,0 +1,16 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = lsb-release
+Target = plymouth
+Target = plasma-workspace
+Target = plasma-login-manager
+Target = cachyos-settings
+Target = fastfetch
+
+[Action]
+Description = Nora's Build: aplicando la marca propia...
+When = PostTransaction
+Exec = /usr/bin/noras-marca

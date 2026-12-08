@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+# Se ejecuta al iniciar sesión. Abre el asistente de Fortnite una sola vez.
+[[ -d /run/archiso ]] && exit 0   # en el USB de instalación no se abre
+MARCA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"
+[[ -e "$MARCA_DIR/fortnite-listo" || -e "$MARCA_DIR/asistente-visto" ]] && exit 0
+mkdir -p "$MARCA_DIR"
+touch "$MARCA_DIR/asistente-visto"
+sleep 8
+exec konsole --hide-menubar -p tabtitle="Fortnite" -e /usr/bin/preparar-fortnite

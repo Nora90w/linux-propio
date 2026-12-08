@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Balanced mode
+Name[es]=Modo equilibrado
+Comment[es]=CPU 90%, GPU 85%: buenos FPS sin calentar (recomendado)
+Exec=konsole --hold -e /usr/bin/noras-modo equilibrado
+Icon=noras-build-logo
+Categories=System;Settings;
+Terminal=false

@@ -1,0 +1,99 @@
+name: ISO Nora's Build (CachyOS)
+# Arma la ISO de Nora's Build basada en CachyOS (archiso + Calamares, instala SIN internet)
+# y la sube como UN solo archivo a SourceForge (gratis, sin límite de descargas).
+# Secretos: SF_USER, SF_PASSWORD (y opcional SF_PROJECT, por defecto norasbuild).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cachyos/**"
+      - ".github/workflows/cachyos-iso.yml"
+  workflow_dispatch:
+    inputs:
+      subir:
+        description: "Subir a SourceForge"
+        type: boolean
+        default: true
+
+concurrency:
+  group: cachyos-iso
+  cancel-in-progress: true
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    container:
+      image: archlinux:base-devel
+      options: --privileged
+      volumes:
+        - /mnt:/trabajo
+    env:
+      SF_USER: ${{ secrets.SF_USER }}
+      SF_PASSWORD: ${{ secrets.SF_PASSWORD }}
+      SF_PROJECT: ${{ secrets.SF_PROJECT || 'norasbuild' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Repos y llaves de CachyOS
+        run: |
+          pacman-key --init
+          pacman-key --recv-keys F3B607488DB35A47 --keyserver keyserver.ubuntu.com
+          pacman-key --lsign-key F3B607488DB35A47
+          sed -i '/^\[core\]$/i[cachyos]\nServer = https://mirror.cachyos.org/repo/$arch/$repo\n' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed archiso cachyos-keyring mkinitcpio-archiso squashfs-tools grub git rsync openssh sshpass libisoburn
+          df -h /trabajo /
+
+      - name: Drivers NVIDIA para tarjetas anteriores (GTX 900/10, sin internet)
+        run: |
+          R=cachyos/archiso/airootfs/opt/noras-repo
+          mkdir -p "$R" /tmp/nvdb
+          PKGS="linux-cachyos-nvidia-580xx linux-cachyos-eac-nvidia-580xx linux-cachyos-lts-nvidia-580xx nvidia-580xx-utils lib32-nvidia-580xx-utils nvidia-580xx-settings"
+          pacman -Sy --config cachyos/archiso/pacman.conf --dbpath /tmp/nvdb >/dev/null
+          pacman -Sw --noconfirm --nodeps --nodeps --config cachyos/archiso/pacman.conf --dbpath /tmp/nvdb --cachedir "$R" $PKGS
+          rm -f "$R"/*.sig
+          U=$(ls "$R"/nvidia-580xx-utils-*.pkg.tar.zst | head -1)
+          J=$(bsdtar -tf "$U" | grep 'supported-gpus.json$' | head -1)
+          bsdtar -xOf "$U" "$J" > "$R/supported-gpus-580.json"
+          ls -la "$R"; du -sh "$R"
+
+      - name: Armar la ISO
+        run: |
+          W=/trabajo/noras
+          rm -rf "$W"; mkdir -p "$W"
+          cp -a cachyos/. "$W/"
+          useradd -m builder || true
+          echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+          chmod -R a+rw "$W"
+          cd "$W"
+          sudo -H -E -u builder ./buildiso.sh -w
+          ls -la out/desktop
+
+      - name: Revisar tamaño
+        run: |
+          cd /trabajo/noras/out/desktop
+          ORIG=$(ls *.iso | head -1)
+          ISO="noras-build-$(date -u +%Y%m%d).iso"
+          [ "$ORIG" = "$ISO" ] || mv "$ORIG" "$ISO"
+          TAM=$(stat -c %s "$ISO")
+          echo "Tamaño: $TAM bytes ($((TAM/1024/1024)) MiB)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$TAM" -ge 10000000000 ]; then
+            echo "::error::La ISO pesa $TAM bytes; SourceForge no deja descargar archivos de 10 GB o más."
+            exit 1
+          fi
+          sha256sum "$ISO" > "$ISO.sha256"
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
+          cp *.pkgs.txt "$ISO.paquetes.txt" 2>/dev/null || true
+
+      - name: Subir a SourceForge
+        if: github.event_name == 'push' || inputs.subir
+        run: |
+          cd /trabajo/noras/out/desktop
+          [ -n "$SF_USER" ] && [ -n "$SF_PASSWORD" ] || { echo "Faltan los secretos SF_USER / SF_PASSWORD"; exit 1; }
+          DEST="$SF_USER@frs.sourceforge.net:/home/frs/project/$SF_PROJECT/"
+          for i in 1 2 3 4; do
+            SSHPASS="$SF_PASSWORD" sshpass -e rsync -av --partial -e "ssh -o StrictHostKeyChecking=accept-new" "$ISO" "$ISO.sha256" "$DEST" && { OK=1; break; }
+            echo "Reintento $i..."; sleep $((i*30))
+          done
+          [ "${OK:-0}" = 1 ] || { echo "No se pudo subir a SourceForge"; exit 1; }
+          echo "Descarga: https://sourceforge.net/projects/$SF_PROJECT/files/$ISO/download" | tee -a "$GITHUB_STEP_SUMMARY"

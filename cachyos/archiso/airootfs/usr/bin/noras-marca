@@ -1,0 +1,73 @@
+#!/usr/bin/bash
+# Nora's Build: aplica la marca propia (nombre, logo, arranque, escritorio).
+# Se ejecuta al armar la ISO y otra vez cada vez que una actualización toca
+# esos archivos (gancho de pacman zz-noras-marca.hook), así nunca vuelve a
+# aparecer el nombre de la base.
+# ID=cachyos se deja a propósito: las herramientas de la base (eac-setup para
+# Fortnite, chwd, actualizaciones) lo necesitan.
+set -u
+
+os_release() {
+cat <<'OS'
+NAME="Nora's Build"
+PRETTY_NAME="Nora's Build"
+ID=cachyos
+ID_LIKE=arch
+BUILD_ID=rolling
+VARIANT="basada en CachyOS"
+ANSI_COLOR="38;2;220;220;220"
+HOME_URL="https://sourceforge.net/projects/norasbuild/"
+SUPPORT_URL="https://sourceforge.net/projects/norasbuild/"
+LOGO=noras-build-logo
+OS
+}
+
+# 1. Nombre del sistema
+os_release > /usr/lib/os-release
+rm -f /etc/os-release && ln -s ../usr/lib/os-release /etc/os-release
+cat > /etc/lsb-release <<'LSB'
+DISTRIB_ID="NorasBuild"
+DISTRIB_RELEASE="rolling"
+DISTRIB_DESCRIPTION="Nora's Build"
+LSB_VERSION=2.0
+LSB
+[[ -s /etc/hostname ]] || echo noras-build > /etc/hostname
+
+# 2. Pantalla de carga (Plymouth) con la N
+if [[ -d /usr/share/plymouth/themes/spinner ]]; then
+    T=/usr/share/plymouth/themes/noras-build
+    rm -rf "$T"; cp -a /usr/share/plymouth/themes/spinner "$T"
+    mv "$T/spinner.plymouth" "$T/noras-build.plymouth" 2>/dev/null
+    sed -i -e "s/^Name=.*/Name=Nora's Build/" -e 's|/spinner|/noras-build|g' "$T/noras-build.plymouth"
+    cp /usr/share/noras-build/plymouth-watermark.png "$T/watermark.png"
+    mkdir -p /etc/plymouth
+    printf '[Daemon]\nTheme=noras-build\nShowDelay=0\n' > /etc/plymouth/plymouthd.conf
+fi
+
+# 3. Escritorio: aspecto estilo Windows, fondo propio, tearing permitido en juegos
+if command -v kwriteconfig6 >/dev/null 2>&1; then
+    kw() { kwriteconfig6 "$@"; }
+else
+    kw() { :; }
+fi
+kw --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage org.norasbuild.desktop
+kw --file /etc/xdg/kdeglobals --group General --key ColorScheme BreezeDark
+kw --file /etc/xdg/kdeglobals --group Icons --key Theme breeze-dark
+kw --file /etc/xdg/kwinrc --group Compositing --key AllowTearing true
+kw --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file:///usr/share/wallpapers/NorasBuild/"
+kw --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "file:///usr/share/wallpapers/NorasBuild/"
+# Fondo de la pantalla de inicio de sesión
+mkdir -p /etc/plasmalogin.conf.d
+printf '[Greeter][Wallpaper][org.kde.image][General]\nImage=/usr/share/wallpapers/NorasBuild/contents/images/1920x1080.png\n' > /etc/plasmalogin.conf.d/20-noras-fondo.conf 2>/dev/null || true
+
+# 4. fastfetch con el nombre propio
+mkdir -p /etc/xdg/fastfetch
+cat > /etc/xdg/fastfetch/config.jsonc <<'FF'
+{
+  "logo": { "source": "/usr/share/noras-build/logo.txt", "color": { "1": "white" } },
+  "modules": ["title", "separator", "os", "kernel", "uptime", "packages", "shell", "de", "cpu", "gpu", "memory", "disk", "break", "colors"]
+}
+FF
+
+command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -qf /usr/share/icons/hicolor 2>/dev/null
+exit 0
