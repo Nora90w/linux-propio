@@ -40,6 +40,7 @@ file_permissions=(
   ["/usr/local/bin/noras-ajustes-finales"]="0:0:755"
   ["/root/customize_airootfs.sh"]="0:0:755"
   ["/usr/bin/noras-modo"]="0:0:755"
+  ["/usr/bin/noras-estirada"]="0:0:755"
   ["/usr/bin/preparar-fortnite"]="0:0:755"
   ["/usr/bin/noras-build-primer-inicio"]="0:0:755"
   ["/usr/bin/noras-marca"]="0:0:755"

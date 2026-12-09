@@ -1,0 +1,99 @@
+#!/usr/bin/bash
+# Nora's Build: resolución estirada (como "escalado por GPU, pantalla completa" del panel de NVIDIA en Windows).
+# Sin gamescope (compatible con el anticheat). La imagen se estira a toda la pantalla.
+#   noras-estirada            -> ventana para elegir
+#   noras-estirada 1650x1080  -> aplica esa resolución
+#   noras-estirada nativa     -> vuelve a la normal
+#   noras-estirada aplicar    -> reaplica la guardada (al iniciar sesión)
+set -u
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/estirada"
+RES=(Normal 1680x1080 1650x1080 1600x1080 1600x900 1440x1080 1280x1080 1080x1080 1680x1050 1440x900 1280x1024 1280x960 1280x800 1280x720 1154x864 1024x768 800x600)
+if [[ "${LANG:-en}" == es* ]]; then ES=1; else ES=0; fi
+t() { if (( ES )); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+aviso() { yad --title="Nora's Build" --window-icon=noras-build-logo --image=dialog-information --text="$1" --button=OK:0 --width=460 2>/dev/null || echo "$1"; }
+
+aplicar_x11() { # $1 = WxH o nativa
+    local out modo w h; out=$(xrandr --query | awk '/ connected/ && $1 !~ /^(eDP|LVDS)/ {print $1; exit}')
+    [[ -n "$out" ]] || out=$(xrandr --query | awk '/ connected/ {print $1; exit}')
+    # Modo y frecuencia más altos que anuncia el monitor
+    modo=$(xrandr --query | awk -v o="$out" '$1==o {f=1; next} f && /^[^ ]/ {f=0} f && /^ +[0-9]+x[0-9]+/ {print $1; exit}')
+    local hz; hz=$(xrandr --query | awk -v o="$out" '$1==o {f=1; next} f && /^[^ ]/ {f=0} f && /^ +[0-9]+x[0-9]+/ {for(i=2;i<=NF;i++){g=$i; gsub(/[*+]/,"",g); if (g+0>m) m=g+0}; print m; exit}')
+    if command -v nvidia-settings >/dev/null && nvidia-settings -q CurrentMetaMode -t 2>/dev/null | grep -q "$out\|HDMI\|DP"; then
+        # NVIDIA: escalado por GPU (igual que en Windows)
+        local nvout; nvout=$(nvidia-settings -q CurrentMetaMode -t 2>/dev/null | grep -oE '(HDMI|DP|DVI)-[0-9]+' | head -1)
+        local hzr; hzr=$(printf '%.0f' "${hz:-60}")
+        if [[ "$1" == nativa ]]; then
+            nvidia-settings --assign CurrentMetaMode="$nvout: ${modo}_${hzr} +0+0" && return 0
+        else
+            nvidia-settings --assign CurrentMetaMode="$nvout: ${modo}_${hzr} +0+0 {ViewPortIn=$1, ViewPortOut=${modo}+0+0}" && return 0
+        fi
+    fi
+    # Intel / AMD: escalado con xrandr (también por GPU)
+    if [[ "$1" == nativa ]]; then
+        xrandr --output "$out" --mode "$modo" --rate "$hz" --scale 1x1
+    else
+        xrandr --output "$out" --mode "$modo" --rate "$hz" --scale-from "$1"
+    fi
+}
+
+aplicar_wayland() { # Intel / AMD aceptan modos propios; el monitor estira la imagen
+    local out w h hz
+    out=$(kscreen-doctor -j 2>/dev/null | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+o=[x for x in d["outputs"] if x.get("connected") and x.get("enabled")]
+o.sort(key=lambda x: x["name"].startswith("eDP"))
+print(o[0]["name"] if o else "")' 2>/dev/null)
+    [[ -n "$out" ]] || return 1
+    if [[ "$1" == nativa ]]; then
+        kscreen-doctor "output.$out.mode.$(kscreen-doctor -j | python3 -c 'import json,sys
+d=json.load(sys.stdin); o=[x for x in d["outputs"] if x["name"]=="'"$out"'"][0]
+m=max(o["modes"], key=lambda m:(m["size"]["width"]*m["size"]["height"], m["refreshRate"])); print(m["id"])')" && return 0
+        return 1
+    fi
+    w=${1%x*}; h=${1#*x}
+    hz=$(kscreen-doctor -j | python3 -c 'import json,sys
+d=json.load(sys.stdin); o=[x for x in d["outputs"] if x["name"]=="'"$out"'"][0]
+print(int(max(m["refreshRate"] for m in o["modes"])*1000))')
+    kscreen-doctor "output.$out.addCustomMode.$w.$h.$hz.reduced" >/dev/null 2>&1
+    local id; id=$(kscreen-doctor -j | python3 -c 'import json,sys
+d=json.load(sys.stdin); o=[x for x in d["outputs"] if x["name"]=="'"$out"'"][0]
+c=[m for m in o["modes"] if m["size"]["width"]=='"$w"' and m["size"]["height"]=='"$h"']
+c.sort(key=lambda m:m["refreshRate"]); print(c[-1]["id"] if c else "")')
+    [[ -n "$id" ]] && kscreen-doctor "output.$out.mode.$id" 2>&1 | grep -qi reject && return 1
+    [[ -n "$id" ]]
+}
+
+aplicar() {
+    local r="$1" ok=1
+    if [[ "${XDG_SESSION_TYPE:-}" == x11 ]]; then aplicar_x11 "$r" && ok=0
+    else aplicar_wayland "$r" && ok=0; fi
+    if (( ok == 0 )); then
+        mkdir -p "$(dirname "$CONF")"; echo "$r" > "$CONF"
+        return 0
+    fi
+    aviso "$(t "Tu tarjeta de video no acepta esa resolución por esta salida.
+
+En notebooks con NVIDIA, la salida HDMI suele ir directo a la NVIDIA, que no acepta
+resoluciones personalizadas. Conecta el monitor por <b>USB-C / DisplayPort</b>
+(va por la gráfica Intel/AMD; el juego lo sigue dibujando la NVIDIA) y vuelve a intentarlo." "Your graphics card doesn't accept that resolution on this output.
+
+On laptops with NVIDIA, HDMI usually goes straight to the NVIDIA card, which doesn't accept
+custom resolutions. Connect the monitor via <b>USB-C / DisplayPort</b> (driven by the Intel/AMD
+graphics; the game is still rendered by the NVIDIA card) and try again.")"
+    return 1
+}
+
+case "${1:-}" in
+    aplicar) [[ -f "$CONF" ]] && aplicar "$(cat "$CONF")" >/dev/null 2>&1; exit 0 ;;
+    nativa) aplicar nativa; rm -f "$CONF"; exit 0 ;;
+    [0-9]*x[0-9]*) aplicar "$1"; exit $? ;;
+esac
+lista=(); for r in "${RES[@]}"; do lista+=("$r"); done
+sel=$(yad --title="$(t 'Resolución estirada' 'Stretched resolution')" --window-icon=noras-build-logo \
+    --text="$(t "Elige la resolución. La imagen se estira a toda la pantalla (sin barras negras).
+En Fortnite usa <b>Pantalla completa en ventana</b>. Normal = sin estirar." "Pick a resolution. The image is stretched to the full screen.
+In Fortnite use <b>Windowed fullscreen</b>. Normal = not stretched.")" \
+    --list --column="$(t 'Resolución' 'Resolution')" "${lista[@]}" --width=420 --height=520 \
+    --button="$(t 'Aplicar' 'Apply')":0 --button="$(t 'Cancelar' 'Cancel')":1 2>/dev/null | cut -d'|' -f1) || exit 0
+[[ -n "$sel" ]] || exit 0
+if [[ "$sel" == Normal ]]; then aplicar nativa; rm -f "$CONF"; else aplicar "$sel"; fi
