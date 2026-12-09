@@ -75,3 +75,7 @@ easyeffects
 gamemode
 lsp-plugins-lv2
 zstd
+squashfs-tools
+rsync
+btrfs-progs
+xfsprogs
