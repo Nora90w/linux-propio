@@ -42,6 +42,7 @@ file_permissions=(
   ["/usr/bin/noras-modo"]="0:0:755"
   ["/usr/bin/noras-estirada"]="0:0:755"
   ["/usr/lib/noras-build/noras-edid"]="0:0:755"
+  ["/usr/lib/noras-build/noras-gpu-dedicada"]="0:0:755"
   ["/usr/bin/preparar-fortnite"]="0:0:755"
   ["/usr/bin/noras-build-primer-inicio"]="0:0:755"
   ["/usr/bin/noras-marca"]="0:0:755"

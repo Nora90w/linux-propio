@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# Nora's Build: en equipos híbridos (Intel/AMD integrada + NVIDIA) los juegos y OBS
+# deben usar la NVIDIA. Se crean copias de sus accesos en /usr/local/share/applications
+# (tienen prioridad sobre /usr/share) con las variables de PRIME. Corre en cada arranque,
+# así las copias siguen al día si el paquete cambia su acceso.
+set -u
+DEST=/usr/local/share/applications
+MARCA="X-Noras-GPU=nvidia"
+nv=0 otra=0
+for v in /sys/class/drm/card[0-9]*/device/vendor; do
+    case "$(cat "$v" 2>/dev/null)" in
+        0x10de) nv=1 ;;
+        0x8086|0x1002) otra=1 ;;
+    esac
+done
+mkdir -p "$DEST"
+# Borrar las copias anteriores (también si el equipo ya no es híbrido)
+grep -l "^$MARCA" "$DEST"/*.desktop 2>/dev/null | xargs -r rm -f
+(( nv && otra )) || exit 0
+ENV='env __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia'
+shopt -s nullglob
+for f in /usr/share/applications/{steam,heroic,com.heroicgameslauncher.hgl,com.obsproject.Studio,net.lutris.Lutris,lutris}.desktop; do
+    out="$DEST/$(basename "$f")"
+    sed -E "s|^Exec=(env [^ ]+ )*|Exec=$ENV |; /^\[Desktop Entry\]/a $MARCA" "$f" > "$out"
+done
+update-desktop-database "$DEST" 2>/dev/null || true
