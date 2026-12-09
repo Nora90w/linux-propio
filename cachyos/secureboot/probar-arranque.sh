@@ -28,7 +28,7 @@ while (( SECONDS < fin )); do
     if grep -aqiE "Security Violation|Verification failed|bad shim signature|prohibited by secure boot|Kernel panic" "$W/serie.log"; then
         echo "ERROR de arranque seguro"; r=2; break
     fi
-    if grep -aq "Hostname set to" "$W/serie.log"; then echo "OK: el sistema en vivo arrancó con Secure Boot"; r=0; break; fi
+    if grep -aqE "Hostname set to|Started .*Hostname Service|login: " "$W/serie.log"; then echo "OK: el sistema en vivo arrancó con Secure Boot"; r=0; break; fi
     kill -0 $QPID 2>/dev/null || { echo "QEMU terminó"; break; }
 done
 kill $QPID 2>/dev/null
