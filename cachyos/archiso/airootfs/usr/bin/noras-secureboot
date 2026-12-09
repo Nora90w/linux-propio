@@ -135,8 +135,9 @@ CONF
 #!/bin/sh
 cat <<'M'
 menuentry "Nora's Build (Fortnite / anticheat)" --class gnu-linux {
-    search --no-floppy --file --set=root /EFI/noras-eac/shimx64.efi
-    chainloader /EFI/noras-eac/shimx64.efi
+    # directo a systemd-boot (firmado por CachyOS, en MOK): cargar otro shim desde GRUB no funciona
+    search --no-floppy --file --set=root /EFI/noras-eac/grubx64.efi
+    chainloader /EFI/noras-eac/grubx64.efi
 }
 M
 G
