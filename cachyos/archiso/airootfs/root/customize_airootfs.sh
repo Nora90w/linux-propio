@@ -12,3 +12,7 @@ if [[ -f /etc/noras-build/fedora-kver && -f /boot/vmlinuz-fedora ]]; then
     test -s /boot/initramfs-fedora.img
     ls -la /boot/vmlinuz-fedora /boot/initramfs-fedora.img
 fi
+# Node.js tiene que funcionar (Desktop Commander y otras herramientas lo usan)
+if command -v node >/dev/null; then
+    node -v || { echo "AVISO: node no arranca (bibliotecas desajustadas)"; ldd /usr/bin/node | grep "not found"; pacman -S --noconfirm simdjson nodejs || true; node -v || true; }
+fi
