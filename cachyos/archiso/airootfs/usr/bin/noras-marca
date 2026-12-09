@@ -60,6 +60,8 @@ kw --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org
 for g in AC Battery; do
     kw --file /etc/xdg/powerdevilrc --group "$g" --group SuspendAndShutdown --key AutoSuspendAction 0
 done
+# Enchufado: perfil Rendimiento (los límites de noras-modo evitan el 100 % y el calor)
+kw --file /etc/xdg/powerdevilrc --group AC --group Performance --key PowerProfile performance
 # Fondo de la pantalla de inicio de sesión
 mkdir -p /etc/plasmalogin.conf.d
 printf '[Greeter][Wallpaper][org.kde.image][General]\nImage=/usr/share/wallpapers/NorasBuild/contents/images/1920x1080.png\n' > /etc/plasmalogin.conf.d/20-noras-fondo.conf 2>/dev/null || true

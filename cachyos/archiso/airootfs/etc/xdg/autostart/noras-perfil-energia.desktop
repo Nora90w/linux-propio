@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: perfil de energía
+Comment=Reaplica el perfil de energía del modo guardado (equilibrado = rendimiento con límites)
+Exec=/usr/bin/noras-modo perfil
+NoDisplay=true
+X-KDE-autostart-phase=2

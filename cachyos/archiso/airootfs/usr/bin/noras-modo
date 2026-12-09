@@ -12,6 +12,16 @@ modo="${1:-estado}"
 if [[ "$modo" == aplicar ]]; then
     modo=$(cat "$CONF" 2>/dev/null || echo equilibrado)
 fi
+# Al iniciar sesión Plasma puede volver a "Equilibrado": se reaplica el perfil del modo guardado
+# (sin pedir contraseña; los límites de CPU/GPU ya los puso el servicio al arrancar).
+if [[ "$modo" == perfil ]]; then
+    case "$(cat "$CONF" 2>/dev/null || echo equilibrado)" in
+        fresco) p=power-saver ;; *) p=performance ;;
+    esac
+    sleep 3
+    powerprofilesctl set "$p" 2>/dev/null || busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s "$p"
+    exit 0
+fi
 
 pct_gpu() {
     case "$1" in

@@ -6,3 +6,6 @@ AutoSuspendAction=0
 
 [Battery][SuspendAndShutdown]
 AutoSuspendAction=0
+
+[AC][Performance]
+PowerProfile=performance
