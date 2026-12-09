@@ -71,7 +71,10 @@ jobs:
           openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
             -subj "/CN=Nora's Build USB $(date -u +%Y%m%d%H%M)/" -keyout $SB/usb.key -out $SB/usb.crt
           openssl x509 -in $SB/usb.crt -outform DER -out $SB/usb.cer
-          bash cachyos/secureboot/obtener-shim.sh $SB/shim
+          # shim + GRUB + kernel firmados (Microsoft / Fedora): el USB arranca con Secure Boot sin registrar llaves
+          pacman -S --noconfirm --needed kmod >/dev/null
+          bash cachyos/secureboot/obtener-fedora.sh $SB/fedora cachyos/archiso/airootfs
+          mkdir -p $SB/shim; cp $SB/fedora/shimx64.efi $SB/fedora/mmx64.efi $SB/shim/
           # shim también va dentro del sistema, para el arranque seguro después de instalar
           mkdir -p cachyos/archiso/airootfs/usr/share/noras-build/shim
           cp $SB/shim/*.efi cachyos/archiso/airootfs/usr/share/noras-build/shim/
@@ -97,10 +100,14 @@ jobs:
           xorriso -osirrox on -indev "$ISO" -extract /EFI/BOOT /tmp/efi-iso -extract /arch/boot/x86_64 /tmp/k-iso >/dev/null 2>&1
           ls -la /tmp/efi-iso /tmp/k-iso
           sbverify --list /tmp/efi-iso/BOOTx64.EFI | grep -i issuer
-          sbverify --cert /etc/noras-sb/usb.crt /tmp/efi-iso/grubx64.efi
+          echo "GRUB del USB:"; sbverify --list /tmp/efi-iso/grubx64.efi | grep -i "subject\|issuer"
+          sbverify --list /tmp/efi-iso/grubx64.efi | grep -qi fedora
           echo "SBAT de grubx64.efi:"; objcopy -O binary --only-section=.sbat /tmp/efi-iso/grubx64.efi /dev/stdout | tr -d '\0'
-          objcopy -O binary --only-section=.sbat /tmp/efi-iso/grubx64.efi /dev/stdout | grep -q '^grub,6,' 
-          for k in /tmp/k-iso/vmlinuz-*; do sbverify --cert /etc/noras-sb/usb.crt "$k"; done
+          cat /tmp/efi-iso/grub.cfg
+          echo "Kernel Fedora del USB:"; sbverify --list /tmp/k-iso/vmlinuz-fedora | grep -i "subject\|issuer"
+          sbverify --list /tmp/k-iso/vmlinuz-fedora | grep -qi fedora
+          ls -la /tmp/k-iso/initramfs-fedora.img
+          for k in /tmp/k-iso/vmlinuz-linux*; do sbverify --cert /etc/noras-sb/usb.crt "$k"; done
 
       - name: Probar arranque con Secure Boot (máquina virtual con llaves de Microsoft)
         run: |
@@ -110,7 +117,8 @@ jobs:
             pip install --break-system-packages -q virt-firmware; }
           ls -la /dev/kvm || true
           ISO=$(ls /trabajo/noras/out/desktop/*.iso | head -1)
-          bash cachyos/secureboot/probar-arranque.sh "$ISO" /etc/noras-sb/usb.crt
+          # Solo llaves de fábrica (Microsoft): sin registrar ninguna llave de Nora's Build
+          bash cachyos/secureboot/probar-arranque.sh "$ISO"
 
       - name: Revisar tamaño
         run: |
@@ -140,3 +148,12 @@ jobs:
           done
           [ "${OK:-0}" = 1 ] || { echo "No se pudo subir a SourceForge"; exit 1; }
           echo "Descarga: https://sourceforge.net/projects/$SF_PROJECT/files/$ISO/download" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Dejar solo la ISO nueva en SourceForge
+          lista() { SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b - "$SF_USER@frs.sourceforge.net" <<< "ls -1 /home/frs/project/$SF_PROJECT"; }
+          lista > sf.txt || true
+          for f in $(grep -oE 'noras-build[^ /]*\.iso(\.sha256)?' sf.txt | sort -u); do
+            [ "$f" = "$ISO" ] || [ "$f" = "$ISO.sha256" ] || echo "rm /home/frs/project/$SF_PROJECT/$f"
+          done > borrar.txt
+          cat borrar.txt
+          if [ -s borrar.txt ]; then SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b borrar.txt "$SF_USER@frs.sourceforge.net" || true; fi
+          lista | tee -a "$GITHUB_STEP_SUMMARY" || true

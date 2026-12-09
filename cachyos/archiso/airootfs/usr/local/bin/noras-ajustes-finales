@@ -12,4 +12,16 @@ if [[ -f /etc/default/grub ]]; then
     echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
     grub-mkconfig -o /boot/grub/grub.cfg
 fi
+# 3) Teclado elegido en el instalador (p. ej. latam) también en el escritorio Plasma (Wayland usa kxkbrc).
+K=/etc/X11/xorg.conf.d/00-keyboard.conf
+lay=$(sed -n 's/.*"XkbLayout"[[:space:]]*"\([^"]*\)".*/\1/p' "$K" 2>/dev/null | head -1)
+var=$(sed -n 's/.*"XkbVariant"[[:space:]]*"\([^"]*\)".*/\1/p' "$K" 2>/dev/null | head -1)
+if [[ -n "$lay" ]]; then
+    for h in /etc/skel /home/*; do
+        [[ -d "$h" ]] || continue
+        mkdir -p "$h/.config"
+        printf '[Layout]\nLayoutList=%s\nVariantList=%s\nUse=true\nResetOldOptions=true\n' "$lay" "$var" > "$h/.config/kxkbrc"
+        [[ "$h" == /home/* ]] && chown -R --reference="$h" "$h/.config"
+    done
+fi
 exit 0

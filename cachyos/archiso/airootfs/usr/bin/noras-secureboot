@@ -6,7 +6,7 @@
 #
 #   noras-secureboot instalar   (lo usa el instalador)
 #   noras-secureboot firmar     (lo usa pacman al actualizar kernels o GRUB)
-#   noras-secureboot fortnite   (prepara la entrada del anticheat, la usa preparar-fortnite)
+#   noras-secureboot fortnite   (arranque por defecto compatible con el anticheat; lo llama instalar)
 #   noras-secureboot estado
 set -u
 D=/etc/noras-build/secureboot
@@ -29,10 +29,48 @@ firmar() {
         sbsign --key "$D/MOK.key" --cert "$D/MOK.crt" --output "$f" "$f" >/dev/null && log "firmado $f"
     done
     # Kernel del anticheat actualizado: se copia de nuevo a la partición EFI
-    if [[ -d "$ESP/noras-eac" && -f /boot/vmlinuz-linux-cachyos-eac ]]; then
-        install -m644 /boot/vmlinuz-linux-cachyos-eac "$ESP/noras-eac/vmlinuz"
-        [[ -f /boot/initramfs-linux-cachyos-eac.img ]] && install -m644 /boot/initramfs-linux-cachyos-eac.img "$ESP/noras-eac/initramfs.img"
+    [[ -d "$ESP/noras-eac" ]] && copiar_eac; return 0
+}
+
+K_EAC=/boot/vmlinuz-linux-cachyos-eac
+I_EAC=/boot/initramfs-linux-cachyos-eac.img
+copiar_eac() { # copia kernel + initramfs del anticheat a la partición EFI (systemd-boot solo lee FAT)
+    [[ -f "$K_EAC" ]] || return 1
+    [[ -f "$I_EAC" ]] || mkinitcpio -p linux-cachyos-eac >/dev/null 2>&1
+    local img="$I_EAC" chico=/tmp/noras-eac-initramfs.img
+    local libre=$(( $(df --output=avail -k "$ESP" | tail -1) / 1024 ))
+    local previo=$(du -sm "$ESP/noras-eac" 2>/dev/null | cut -f1); libre=$(( libre + ${previo:-0} ))
+    local nec=$(( ( $(stat -c %s "$K_EAC") + $(stat -c %s "$img") ) / 1048576 + 4 ))
+    if (( libre < nec )); then
+        # Partición EFI chica (p. ej. la de Windows, 100 MB): initramfs sin drivers de video
+        # (se cargan después desde el disco) para que quepa.
+        mkinitcpio -k "$K_EAC" -S kms -g "$chico" >/dev/null 2>&1 && img="$chico"
+        nec=$(( ( $(stat -c %s "$K_EAC") + $(stat -c %s "$img") ) / 1048576 + 4 ))
     fi
+    if (( libre < nec )); then
+        log "La partición EFI tiene $libre MB libres y el kernel del anticheat necesita $nec MB."
+        rm -f "$chico"; return 2
+    fi
+    mkdir -p "$ESP/noras-eac"
+    install -m644 "$K_EAC" "$ESP/noras-eac/vmlinuz"
+    install -m644 "$img" "$ESP/noras-eac/initramfs.img"
+    rm -f "$chico"
+}
+
+opciones_kernel() { # root y opciones del sistema instalado (no las del USB)
+    local o u sv
+    u=$(findmnt -no UUID /); o="root=UUID=$u rw"
+    sv=$(findmnt -no OPTIONS / | tr ',' '\n' | sed -n 's#^subvol=/*##p' | head -1)
+    [[ -n "$sv" ]] && o="$o rootflags=subvol=$sv"
+    if [[ -f /etc/default/grub ]]; then
+        local L="" LD=""
+        L=$(. /etc/default/grub 2>/dev/null; echo "${GRUB_CMDLINE_LINUX:-}")
+        LD=$(. /etc/default/grub 2>/dev/null; echo "${GRUB_CMDLINE_LINUX_DEFAULT:-quiet splash}")
+        o="$o $L $LD"
+    else
+        o="$o quiet splash"
+    fi
+    echo "$o"
 }
 
 esp_disco() { # imprime "disco particion" de la partición EFI
@@ -82,7 +120,7 @@ instalar() {
     install -m644 "$SHIM/mmx64.efi" "$ESP/EFI/$ID/mmx64.efi"
     firmar
     borrar_entradas "$ID"     # la que dejó el instalador apuntando a GRUB sin shim
-    entrada_efi "Nora's Build" "\\EFI\\$ID\\shimx64.efi" primera && log "entrada de arranque creada"
+    entrada_efi "Nora's Build (GRUB)" "\\EFI\\$ID\\shimx64.efi" primera && log "entrada GRUB creada"
     # Registrar la llave (y la de CachyOS para el anticheat) en la próxima pantalla azul
     local certs=("$D/MOK.cer")
     if [[ -f "$EAC_CA" ]]; then
@@ -99,42 +137,42 @@ instalar() {
         log "mokutil no pudo dejar la solicitud; usar Enroll key from disk con EFI/$ID/NORAS_EQUIPO.cer"
     fi
     rm -f "$D/clave.hash"
+    # Arranque por defecto compatible con Fortnite/anticheat
+    fortnite; local r=$?
+    (( r == 0 )) || log "sin arranque del anticheat (código $r): queda GRUB como arranque"
+    return 0
 }
 
 fortnite() {
-    # shim (Microsoft) -> systemd-boot firmado por CachyOS -> kernel EAC firmado por CachyOS.
-    # Las tres firmas las reconoce el anticheat; la llave de CachyOS va en MOK, no en la BIOS.
-    local SD=/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed E="$ESP/EFI/noras-eac" K=/boot/vmlinuz-linux-cachyos-eac I=/boot/initramfs-linux-cachyos-eac.img
-    [[ -f "$SD" && -f "$K" ]] || { log "faltan systemd-boot-cachyos-signed o linux-cachyos-eac"; return 1; }
-    [[ -f "$I" ]] || mkinitcpio -p linux-cachyos-eac >/dev/null 2>&1
-    local nec=$(( ( $(stat -c %s "$K") + $(stat -c %s "$I") ) / 1048576 + 4 ))
-    local libre=$(( $(df --output=avail -k "$ESP" | tail -1) / 1024 ))
-    local previo=$(du -sm "$ESP/noras-eac" 2>/dev/null | cut -f1); libre=$(( libre + ${previo:-0} ))
-    if (( libre < nec )); then
-        log "La partición EFI tiene $libre MB libres y el kernel del anticheat necesita $nec MB."
-        return 2
-    fi
-    mkdir -p "$E" "$ESP/noras-eac" "$ESP/loader/entries"
+    # Arranque por defecto (como en Bazzite): shim (Microsoft) -> systemd-boot firmado por CachyOS
+    # -> kernel EAC firmado por CachyOS. No pasa por GRUB (lleva la llave del equipo, y el
+    # anticheat revisa cada paso). La llave de CachyOS va en MOK, no en la BIOS.
+    local SD=/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed E="$ESP/EFI/noras-eac"
+    [[ -f "$SD" && -f "$K_EAC" ]] || { log "faltan systemd-boot-cachyos-signed o linux-cachyos-eac"; return 1; }
+    copiar_eac || return $?
+    mkdir -p "$E" "$ESP/loader/entries"
     install -m644 "$SHIM/shimx64.efi" "$E/shimx64.efi"
     install -m644 "$SHIM/mmx64.efi" "$E/mmx64.efi"
     install -m644 "$SD" "$E/grubx64.efi"         # shim carga grubx64.efi: aquí es systemd-boot de CachyOS
-    install -m644 "$K" "$ESP/noras-eac/vmlinuz"
-    install -m644 "$I" "$ESP/noras-eac/initramfs.img"
-    local opts; opts=$(sed -E 's/(^| )(BOOT_IMAGE|initrd)=[^ ]*//g' /proc/cmdline)
-    opts="$opts lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on amd_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1"
+    [[ -f "$D/cachyos-eac-ca.cer" ]] && install -m644 "$D/cachyos-eac-ca.cer" "$E/CACHYOS_EAC.cer"
+    local opts; opts="$(opciones_kernel) lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on amd_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1"
     cat > "$ESP/loader/entries/noras-eac.conf" <<CONF
-title   Nora's Build (Fortnite)
+title   Nora's Build
 linux   /noras-eac/vmlinuz
 initrd  /noras-eac/initramfs.img
 options $opts
 CONF
-    printf 'default noras-eac.conf\ntimeout 0\n' > "$ESP/loader/loader.conf"
-    # Como en Bazzite: al prender entra directo aquí (shim -> systemd-boot CachyOS -> kernel EAC).
-    # No pasa por GRUB: GRUB lleva la llave del equipo y el anticheat revisa cada paso del arranque.
-    # Windows y "Nora's Build" normal quedan detrás en el orden (F9 / menú de arranque del equipo).
-    entrada_efi "Nora's Build Fortnite" "\\EFI\\noras-eac\\shimx64.efi" primera && log "entrada Fortnite creada (arranque por defecto)"
+    # Si Windows comparte esta partición EFI, systemd-boot lo muestra solo: 3 s para elegirlo.
+    if [[ -f "$ESP/EFI/Microsoft/Boot/bootmgfw.efi" ]]; then
+        printf 'default noras-eac.conf\ntimeout 3\n' > "$ESP/loader/loader.conf"
+    else
+        printf 'default noras-eac.conf\ntimeout 0\n' > "$ESP/loader/loader.conf"
+    fi
+    borrar_entradas "Nora's Build Fortnite"
+    entrada_efi "Nora's Build" "\\EFI\\noras-eac\\shimx64.efi" primera && log "arranque por defecto: Nora's Build (compatible con el anticheat)"
     rm -f /etc/grub.d/41_noras_fortnite
     grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
+    return 0
 }
 
 estado() {
