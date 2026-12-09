@@ -75,6 +75,8 @@ c.sort(key=lambda m:m["refreshRate"]); print(c[-1]["id"] if c else "")')
 
 aplicar() {
     local r="$1" ok=1
+    # Ancho múltiplo de 8 (las tarjetas descartan 1650, 1154, 1366...): 1650x1080 -> 1648x1080, se ve igual
+    if [[ "$r" =~ ^([0-9]+)x([0-9]+)$ ]]; then r="$(( BASH_REMATCH[1] / 8 * 8 ))x${BASH_REMATCH[2]}"; fi
     if [[ "${XDG_SESSION_TYPE:-}" == x11 ]]; then aplicar_x11 "$r" && ok=0
     else aplicar_wayland "$r" && ok=0; fi
     if (( ok == 0 )); then

@@ -87,7 +87,8 @@ def crear(arg):
     for r in arg.split(","):
         m = re.fullmatch(r"(\d{3,4})x(\d{3,4})", r.strip())
         if m:
-            lista.append((int(m.group(1)), int(m.group(2))))
+            # El ancho tiene que ser múltiplo de 8 (si no, la tarjeta descarta el modo): 1650 -> 1648
+            lista.append((int(m.group(1)) // 8 * 8, int(m.group(2))))
     lista = lista[:edid.MAX_CUSTOM_MODES]
     if not lista:
         sys.exit("sin resoluciones válidas")
