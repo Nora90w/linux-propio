@@ -7,7 +7,17 @@
 #   noras-estirada aplicar    -> reaplica la guardada (al iniciar sesión)
 set -u
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/estirada"
-RES=(Normal 1680x1080 1650x1080 1600x1080 1600x900 1440x1080 1280x1080 1080x1080 1680x1050 1440x900 1280x1024 1280x960 1280x800 1280x720 1154x864 1024x768 800x600)
+RES=(Normal
+  # 1080p (monitores 1920x1080): estiradas de 1080 de alto
+  1840x1080 1800x1080 1750x1080 1728x1080 1700x1080 1680x1080 1650x1080 1600x1080 1568x1080 1550x1080
+  1500x1080 1480x1080 1440x1080 1400x1080 1350x1080 1300x1080 1280x1080 1200x1080 1152x1080 1080x1080
+  # 4:3, 5:4, 16:10 y 16:9 bajas (gama baja / más FPS)
+  1680x1050 1600x1024 1600x900 1440x900 1400x1050 1366x768 1360x768 1280x1024 1280x960 1280x800
+  1280x720 1176x664 1154x864 1152x864 1024x768 1024x576 960x720 800x600 720x480 640x480
+  # 1440p (monitores 2560x1440)
+  2304x1440 2160x1440 2048x1440 1920x1440 1880x1440 1760x1440 1600x1200 1920x1200 2048x1152
+  # 4K (3840x2160)
+  3200x2160 2880x2160 2560x2160 2880x1800 2560x1600 3200x1800)
 if [[ "${LANG:-en}" == es* ]]; then ES=1; else ES=0; fi
 t() { if (( ES )); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 aviso() { yad --title="Nora's Build" --window-icon=noras-build-logo --image=dialog-information --text="$1" --button=OK:0 --width=460 2>/dev/null || echo "$1"; }
@@ -112,7 +122,19 @@ case "${1:-}" in
     quitar) pkexec /usr/lib/noras-build/noras-edid quitar; rm -f "$CONF"; exit 0 ;;
     [0-9]*x[0-9]*) aplicar "$1"; exit $? ;;
 esac
-lista=(); for r in "${RES[@]}"; do lista+=("$r"); done
+nat=$(kscreen-doctor -j 2>/dev/null | python3 -c 'import json,sys
+d=json.load(sys.stdin); o=[x for x in d["outputs"] if x.get("connected") and x.get("enabled")]
+o.sort(key=lambda x: x["name"].startswith("eDP"))
+m=max(o[0]["modes"], key=lambda m:m["size"]["width"]*m["size"]["height"]) if o else None
+print("%dx%d"%(m["size"]["width"],m["size"]["height"]) if m else "")' 2>/dev/null)
+nw=${nat%x*}; nh=${nat#*x}; [[ "$nat" == *x* ]] || { nw=99999; nh=99999; }
+lista=()
+for r in "${RES[@]}"; do
+  [[ "$r" == Normal ]] && { lista+=("$r"); continue; }
+  w=${r%x*}; h=${r#*x}
+  (( w <= nw && h <= nh )) && [[ "$r" != "$nat" ]] && lista+=("$r")
+done
+lista+=("$(t 'Otra (escribir)...' 'Other (type it)...')")
 [[ -n "$(ls /usr/lib/firmware/edid/noras-*.bin 2>/dev/null)" ]] && lista+=("$(t 'Quitar resoluciones agregadas' 'Remove added resolutions')")
 sel=$(yad --title="$(t 'Resolución estirada' 'Stretched resolution')" --window-icon=noras-build-logo \
     --text="$(t "Elige la resolución. La imagen se estira a toda la pantalla (sin barras negras).
@@ -124,5 +146,11 @@ In Fortnite use <b>Windowed fullscreen</b>. Normal = not stretched.")" \
 if [[ "$sel" == Quitar* || "$sel" == Remove* ]]; then
     pkexec /usr/lib/noras-build/noras-edid quitar && rm -f "$CONF" && aviso "$(t 'Listo. Reinicia el equipo.' 'Done. Reboot your PC.')"
     exit 0
+fi
+if [[ "$sel" == Otra* || "$sel" == Other* ]]; then
+    sel=$(yad --entry --title="$(t 'Resolución estirada' 'Stretched resolution')" --window-icon=noras-build-logo \
+        --text="$(t 'Escribe la resolución (ancho x alto), por ejemplo 1650x1080:' 'Type the resolution (width x height), e.g. 1650x1080:')" 2>/dev/null) || exit 0
+    sel=${sel// /}; sel=${sel//X/x}
+    [[ "$sel" =~ ^[0-9]{3,4}x[0-9]{3,4}$ ]] || { aviso "$(t 'Formato no válido. Ejemplo: 1650x1080' 'Invalid format. Example: 1650x1080')"; exit 1; }
 fi
 if [[ "$sel" == Normal ]]; then aplicar nativa; rm -f "$CONF"; else aplicar "$sel"; fi
