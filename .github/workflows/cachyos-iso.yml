@@ -54,6 +54,12 @@ jobs:
           pacman -Syu --noconfirm --needed archiso cachyos-keyring mkinitcpio-archiso squashfs-tools grub git rsync openssh sshpass libisoburn sbsigntools openssl mtools
           df -h /trabajo /
 
+      - name: Paquetes opcionales (solo los que existen)
+        run: |
+          for p in $(grep -v '^#' cachyos/archiso/packages_opcionales.x86_64); do
+            if pacman -Si "$p" >/dev/null 2>&1; then echo "$p" >> cachyos/archiso/packages_desktop.x86_64; echo "+ $p"; else echo "- $p (no está)"; fi
+          done
+
       - name: Drivers NVIDIA para tarjetas anteriores (GTX 900/10, sin internet)
         run: |
           R=cachyos/archiso/airootfs/opt/noras-repo

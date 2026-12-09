@@ -1,0 +1,4 @@
+# Paquetes que se agregan solo si existen en los repos (si no, la ISO se arma igual)
+intel-media-driver
+libva-nvidia-driver
+obs-vkcapture
