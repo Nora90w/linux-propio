@@ -69,9 +69,9 @@ en gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 
 # Marca: Nora's Build por fuera; ID=ubuntu por dentro (anticheat, drivers y actualizaciones)
 cp "$CH/usr/lib/os-release" "$CH/usr/lib/os-release.distrib"; en dpkg-divert --local --no-rename --divert /usr/lib/os-release.distrib --add /usr/lib/os-release
-sed -e 's/^NAME=.*/NAME="Nora'"'"'s Build"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Nora'"'"'s Build 26.04 LTS"/' \
+sed -e 's/^NAME=.*/NAME="Nora'"'"'s Build Lite"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Nora'"'"'s Build Lite 26.04 LTS"/' \
     "$CH/usr/lib/os-release.distrib" > "$CH/usr/lib/os-release"
-echo "Nora's Build 26.04 LTS \\n \\l" > "$CH/etc/issue"
+echo "Nora's Build Lite 26.04 LTS \\n \\l" > "$CH/etc/issue"
 
 # Idioma y teclado por defecto: español latinoamericano (el instalador deja elegir)
 printf 'es_CL.UTF-8 UTF-8\nes_ES.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\nen_GB.UTF-8 UTF-8\n' > "$CH/etc/locale.gen"
@@ -98,18 +98,18 @@ mksquashfs "$CH" "$ISO/casper/filesystem.squashfs" -noappend -comp xz -b 1M -Xbc
 du -sx --block-size=1 "$CH" | cut -f1 > "$ISO/casper/filesystem.size"
 
 # Arranque del USB: shim (Microsoft) -> GRUB -> kernel firmados por Canonical (Secure Boot sin tocar llaves)
-echo "Nora's Build 26.04 LTS \"$FECHA\" - amd64 ($FECHA)" > "$ISO/.disk/info"
+echo "Nora's Build Lite 26.04 LTS \"$FECHA\" - amd64 ($FECHA)" > "$ISO/.disk/info"
 cat > "$ISO/boot/grub/grub.cfg" <<F
 set timeout=5
 set default=0
 loadfont unicode
 set menu_color_normal=white/black
 set menu_color_highlight=black/light-gray
-menuentry "Probar o instalar Nora's Build" {
+menuentry "Probar o instalar Nora's Build Lite" {
   linux /casper/vmlinuz boot=casper quiet splash console=ttyS0,115200 console=tty0 ---
   initrd /casper/initrd
 }
-menuentry "Nora's Build (modo seguro de video)" {
+menuentry "Nora's Build Lite (modo seguro de video)" {
   linux /casper/vmlinuz boot=casper nomodeset quiet splash ---
   initrd /casper/initrd
 }
@@ -127,8 +127,8 @@ grub-mkstandalone -O i386-pc --output="$W/core.img" --install-modules="linux nor
   --modules="linux normal iso9660 biosdisk search" --locales="" --fonts="" "boot/grub/grub.cfg=$W/bios.cfg"
 cat /usr/lib/grub/i386-pc/cdboot.img "$W/core.img" > "$ISO/boot/grub/bios.img"
 
-OUT=$W/noras-build-ubuntu-$FECHA.iso
-xorriso -as mkisofs -r -V "NORAS_BUILD" -J -joliet-long -l -iso-level 3 \
+OUT=$W/noras-build-lite-$FECHA.iso
+xorriso -as mkisofs -r -V "NORAS_LITE" -J -joliet-long -l -iso-level 3 \
   -partition_offset 16 --grub2-mbr /usr/lib/grub/i386-pc/boot_hybrid.img \
   --mbr-force-bootable -append_partition 2 0xEF "$EFIIMG" -appended_part_as_gpt \
   -c boot.catalog -b boot/grub/bios.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \

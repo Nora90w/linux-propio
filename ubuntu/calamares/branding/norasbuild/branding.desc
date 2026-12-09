@@ -8,13 +8,13 @@ windowPlacement: center
 sidebar: qml,bottom
 navigation: widget
 strings:
-    productName:         "Nora's Build"
-    shortProductName:    "Nora's Build"
+    productName:         "Nora's Build Lite"
+    shortProductName:    "Nora's Build Lite"
     version:             "26.04 LTS"
     shortVersion:        "26.04"
-    versionedName:       "Nora's Build"
-    shortVersionedName:  "Nora's Build"
-    bootloaderEntryName: "Nora's Build"
+    versionedName:       "Nora's Build Lite"
+    shortVersionedName:  "Nora's Build Lite"
+    bootloaderEntryName: "Nora's Build Lite"
 images:
     productLogo:         "logo.png"
     productIcon:         "icon.png"
