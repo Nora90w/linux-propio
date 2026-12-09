@@ -88,8 +88,8 @@ en otras marcas) y elige Windows Boot Manager.
 
 Consejos para que no se caliente:
   - En Fortnite limita los FPS a la frecuencia de tu monitor.
-  - La GPU viene limitada al 85 % y la CPU al 90 % (modo equilibrado).
-    Menú > \"Modo fresco\" lo baja más; \"Modo rendimiento\" quita los límites.
+  - Viene en Modo Competitivo (sin límites, máximo FPS). Si se calienta,
+    menú > \"Modo Equilibrado\" (CPU 90 %, GPU 85 %), con un clic.
   - Con NVIDIA usa Video > Modo de renderizado: DirectX 12, con DLSS y Reflex." \
 "Done. Reboot: from now on the PC boots straight into Fortnite-compatible mode.
 For Windows, press your boot menu key at power-on (F9 on HP, F12/F8/F11 on
@@ -97,8 +97,8 @@ other brands) and pick Windows Boot Manager.
 
 Tips to keep it cool:
   - In Fortnite, cap FPS to your monitor's refresh rate.
-  - GPU is limited to 85% and CPU to 90% (balanced mode).
-    Menu > \"Cool mode\" lowers it; \"Performance mode\" removes the limits.
+  - It ships in Competitive mode (no limits). If it runs hot,
+    menu > \"Modo Equilibrado\" (CPU 90%, GPU 85%), one click.
   - With NVIDIA use Video > Rendering Mode: DirectX 12, with DLSS and Reflex."
 echo
 if pregunta "$(t '¿Reiniciar ahora?' 'Reboot now?')"; then systemctl reboot; fi
