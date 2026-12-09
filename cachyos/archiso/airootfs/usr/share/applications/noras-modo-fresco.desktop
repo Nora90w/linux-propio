@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Cool mode
+Name=Modo fresco
 Name[es]=Modo fresco
 Comment[es]=CPU 75%, GPU 70%: lo más fresco y silencioso
 Exec=/usr/bin/noras-modo fresco
