@@ -113,7 +113,16 @@ case "$modo" in
         aplicar_cpu "$(pct_gpu "$modo")"
         case "$modo" in
             fresco) aplicar_frecuencia 75 ;;
-            equilibrado) aplicar_frecuencia 90 ;;
+            equilibrado)
+                # En notebooks el tope de potencia (PL2) ya enfría la CPU; recortar además
+                # la frecuencia hace que los cuadros salgan disparejos. En PC de escritorio
+                # (sin tope de potencia) se usa el 90 % de frecuencia.
+                if ls /sys/class/power_supply/BAT* >/dev/null 2>&1 \
+                   && [[ -w /sys/class/powercap/intel-rapl:0/constraint_1_power_limit_uw ]]; then
+                    aplicar_frecuencia 100
+                else
+                    aplicar_frecuencia 90
+                fi ;;
             competitivo) aplicar_frecuencia 100 ;;
         esac
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"

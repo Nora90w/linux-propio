@@ -19,7 +19,7 @@ grep -l "^$MARCA" "$DEST"/*.desktop 2>/dev/null | xargs -r rm -f
 (( nv && otra )) || exit 0
 ENV='env __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia'
 shopt -s nullglob
-for f in /usr/share/applications/{steam,heroic,com.heroicgameslauncher.hgl,com.obsproject.Studio,net.lutris.Lutris,lutris}.desktop; do
+for f in /usr/share/applications/{steam,heroic,com.heroicgameslauncher.hgl,com.obsproject.Studio,net.lutris.Lutris,lutris}.desktop /usr/share/applications/*[Ee]pic*.desktop; do
     out="$DEST/$(basename "$f")"
     sed -E "s|^Exec=(env [^ ]+ )*|Exec=$ENV |; /^\[Desktop Entry\]/a $MARCA" "$f" > "$out"
 done
