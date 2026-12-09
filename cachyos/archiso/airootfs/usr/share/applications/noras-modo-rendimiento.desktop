@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Performance mode
-Name[es]=Modo rendimiento
-Comment[es]=Sin límites: más FPS, más temperatura
-Exec=konsole --hold -e /usr/bin/noras-modo rendimiento
-Icon=noras-build-logo
-Categories=System;Settings;
-Terminal=false

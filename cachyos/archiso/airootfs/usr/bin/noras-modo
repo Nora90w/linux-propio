@@ -2,20 +2,22 @@
 # Modos de energía de Nora's Build. Controla CPU y GPU para que el equipo no se caliente.
 #   noras-modo fresco       -> CPU en ahorro y al 75% de frecuencia, GPU al 70%
 #   noras-modo equilibrado  -> CPU al 90% de frecuencia, GPU al 85% (por defecto: nunca al 100%)
-#   noras-modo rendimiento  -> todo al máximo
+#   noras-modo competitivo  -> sin límites, máximo FPS (por defecto; "rendimiento" es el nombre antiguo)
 #   noras-modo aplicar      -> aplica el modo guardado (lo usa el servicio al arrancar)
 #   noras-modo estado       -> muestra el modo y los límites actuales
 set -u
 CONF=/etc/noras-build/modo
 
 modo="${1:-estado}"
+[[ "$modo" == rendimiento ]] && modo=competitivo
 if [[ "$modo" == aplicar ]]; then
-    modo=$(cat "$CONF" 2>/dev/null || echo equilibrado)
+    modo=$(cat "$CONF" 2>/dev/null || echo competitivo)
+    [[ "$modo" == rendimiento ]] && modo=competitivo
 fi
 # Al iniciar sesión Plasma puede volver a "Equilibrado": se reaplica el perfil del modo guardado
 # (sin pedir contraseña; los límites de CPU/GPU ya los puso el servicio al arrancar).
 if [[ "$modo" == perfil ]]; then
-    case "$(cat "$CONF" 2>/dev/null || echo equilibrado)" in
+    case "$(cat "$CONF" 2>/dev/null || echo competitivo)" in
         fresco) p=power-saver ;; *) p=performance ;;
     esac
     sleep 3
@@ -27,7 +29,7 @@ pct_gpu() {
     case "$1" in
         fresco) echo 70 ;;
         equilibrado) echo 85 ;;
-        rendimiento) echo 100 ;;
+        competitivo) echo 100 ;;
     esac
 }
 
@@ -77,7 +79,9 @@ aplicar_cpu() {
     case "$pct" in
         70) tope=45000000 ;;
         85) tope=65000000 ;;
-        *) return 0 ;;
+        *)  # competitivo: devolver los picos al máximo de fábrica
+            tope=$(cat "$rapl/constraint_1_max_power_uw" 2>/dev/null) || return 0
+            [[ "$tope" =~ ^[1-9][0-9]*$ ]] || return 0 ;;
     esac
     echo "$tope" > "$rapl/constraint_1_power_limit_uw" 2>/dev/null \
         && echo "CPU: picos limitados a $((tope/1000000)) W"
@@ -96,12 +100,12 @@ aplicar_frecuencia() {
 }
 
 case "$modo" in
-    fresco|equilibrado|rendimiento)
+    fresco|equilibrado|competitivo)
         if (( EUID != 0 )); then exec pkexec "$0" "$modo"; fi
         case "$modo" in
             fresco) perfil=power-saver ;;
             equilibrado) perfil=performance ;;  # la GPU queda limitada al 85 % (más FPS sin ir al 100 %)
-            rendimiento) perfil=performance ;;
+            competitivo) perfil=performance ;;
         esac
         if command -v powerprofilesctl >/dev/null 2>&1; then powerprofilesctl set "$perfil" 2>/dev/null && echo "CPU: perfil $perfil"
         else busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s "$perfil" 2>/dev/null && echo "CPU: perfil $perfil"; fi
@@ -110,13 +114,18 @@ case "$modo" in
         case "$modo" in
             fresco) aplicar_frecuencia 75 ;;
             equilibrado) aplicar_frecuencia 90 ;;
-            rendimiento) aplicar_frecuencia 100 ;;
+            competitivo) aplicar_frecuencia 100 ;;
         esac
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
         echo "Modo $modo activado y guardado para los próximos arranques."
+        u=${PKEXEC_UID:-}
+        if [[ -n "$u" ]] && command -v notify-send >/dev/null; then
+            runuser -u "$(id -nu "$u")" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$u/bus" \
+                notify-send -a "Nora's Build" -i noras-build-logo "Modo ${modo^} activado" "Queda guardado para los próximos arranques." 2>/dev/null || true
+        fi
         ;;
     estado)
-        echo "Modo guardado: $(cat "$CONF" 2>/dev/null || echo equilibrado)"
+        echo "Modo guardado: $(cat "$CONF" 2>/dev/null || echo competitivo)"
         echo "Frecuencia máx. CPU: $(( $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null || echo 0) / 1000 )) MHz de $(( $(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null || echo 0) / 1000 ))"
         echo "Perfil CPU: $(busctl --system get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null | cut -d'"' -f2)"
         for hw in /sys/class/drm/card*/device/hwmon/hwmon*; do
@@ -125,5 +134,5 @@ case "$modo" in
         command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,power.limit,temperature.gpu --format=csv,noheader 2>/dev/null
         sensors 2>/dev/null | grep -Ei 'tctl|package|edge|junction' || true
         ;;
-    *) echo "Uso: noras-modo fresco|equilibrado|rendimiento|estado"; exit 1 ;;
+    *) echo "Uso: noras-modo competitivo|equilibrado|fresco|estado"; exit 1 ;;
 esac
