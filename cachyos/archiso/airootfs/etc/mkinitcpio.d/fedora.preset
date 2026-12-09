@@ -2,5 +2,5 @@
 # en cualquier PC sin registrar llaves). El instalador lo borra del sistema instalado.
 PRESETS=('archiso')
 ALL_kver='/boot/vmlinuz-fedora'
-archiso_config='/etc/mkinitcpio.conf.d/archiso.conf'
+archiso_config='/etc/noras-build/mkinitcpio-fedora.conf'
 archiso_image="/boot/initramfs-fedora.img"

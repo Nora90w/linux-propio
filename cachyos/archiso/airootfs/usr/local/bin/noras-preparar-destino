@@ -9,7 +9,7 @@ if [[ -f /etc/noras-build/fedora-kver ]]; then
     rm -rf "/usr/lib/modules/$(cat /etc/noras-build/fedora-kver)"
     rm -f /etc/noras-build/fedora-kver
 fi
-rm -f /boot/vmlinuz-fedora /boot/initramfs-fedora*.img /etc/mkinitcpio.d/fedora.preset
+rm -f /boot/vmlinuz-fedora /boot/initramfs-fedora*.img /etc/mkinitcpio.d/fedora.preset /etc/noras-build/mkinitcpio-fedora.conf
 
 # 1. Kernels: la ISO guarda los kernels fuera del sistema; se copian a /boot.
 for d in /usr/lib/modules/*/; do

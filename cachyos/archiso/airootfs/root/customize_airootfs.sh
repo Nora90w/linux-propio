@@ -8,6 +8,7 @@ rm -f /boot/vmlinuz-linux-cachyos-eac /boot/initramfs-linux-cachyos-eac*.img
 # Kernel de Fedora para el USB (Secure Boot sin registrar llaves): módulos + initramfs del USB
 if [[ -f /etc/noras-build/fedora-kver && -f /boot/vmlinuz-fedora ]]; then
     depmod "$(cat /etc/noras-build/fedora-kver)"
-    mkinitcpio -p fedora
+    mkinitcpio -p fedora || echo "mkinitcpio fedora terminó con avisos"
+    test -s /boot/initramfs-fedora.img
     ls -la /boot/vmlinuz-fedora /boot/initramfs-fedora.img
 fi
