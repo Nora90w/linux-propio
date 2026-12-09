@@ -71,24 +71,49 @@ aplicar() {
         mkdir -p "$(dirname "$CONF")"; echo "$r" > "$CONF"
         return 0
     fi
-    aviso "$(t "Tu tarjeta de video no acepta esa resolución por esta salida.
+    [[ "$r" == nativa ]] && return 1
+    # La tarjeta solo acepta los modos que anuncia el monitor (NVIDIA por HDMI, por ejemplo):
+    # se agregan al monitor con un EDID propio (una vez, y reiniciar). No usa gamescope.
+    local extra=() x
+    for x in "$r" 1650x1080 1440x1080 1680x1050 1280x960 1080x1080 1600x1080; do
+        [[ " ${extra[*]} " == *" $x "* ]] || extra+=("$x")
+    done
+    extra=("${extra[@]:0:6}")
+    if yad --title="Nora's Build" --window-icon=noras-build-logo --image=dialog-question --width=480 \
+        --text="$(t "Tu tarjeta de video solo acepta las resoluciones que anuncia el monitor.
 
-En notebooks con NVIDIA, la salida HDMI suele ir directo a la NVIDIA, que no acepta
-resoluciones personalizadas. Conecta el monitor por <b>USB-C / DisplayPort</b>
-(va por la gráfica Intel/AMD; el juego lo sigue dibujando la NVIDIA) y vuelve a intentarlo." "Your graphics card doesn't accept that resolution on this output.
+Nora's Build puede agregarle estas resoluciones (sin tocar el monitor):
+<b>${extra[*]}</b>
 
-On laptops with NVIDIA, HDMI usually goes straight to the NVIDIA card, which doesn't accept
-custom resolutions. Connect the monitor via <b>USB-C / DisplayPort</b> (driven by the Intel/AMD
-graphics; the game is still rendered by the NVIDIA card) and try again.")"
+Hay que reiniciar una vez. Después se aplica sola la que elegiste ($r)." "Your graphics card only accepts the resolutions the monitor reports.
+
+Nora's Build can add these resolutions (without touching the monitor):
+<b>${extra[*]}</b>
+
+A reboot is needed once. After that your choice ($r) is applied automatically.")" \
+        --button="$(t 'Agregar' 'Add')":0 --button="$(t 'Cancelar' 'Cancel')":1 2>/dev/null; then
+        local lista; lista=$(IFS=,; echo "${extra[*]}")
+        if pkexec /usr/lib/noras-build/noras-edid crear "$lista"; then
+            mkdir -p "$(dirname "$CONF")"; echo "$r" > "$CONF"
+            aviso "$(t "Listo. Reinicia el equipo para usar $r.
+Recuerda: en el menú del monitor, formato de imagen \"Completa\" / \"Full\" para que se estire." "Done. Reboot to use $r.
+Tip: set the monitor's aspect ratio to \"Full\" so the image is stretched.")"
+            return 0
+        fi
+        aviso "$(t "No se pudo agregar las resoluciones." "Could not add the resolutions.")"
+    fi
     return 1
 }
 
 case "${1:-}" in
-    aplicar) [[ -f "$CONF" ]] && aplicar "$(cat "$CONF")" >/dev/null 2>&1; exit 0 ;;
+    aplicar) [[ -f "$CONF" ]] || exit 0; sleep 8; r=$(cat "$CONF")
+             if [[ "${XDG_SESSION_TYPE:-}" == x11 ]]; then aplicar_x11 "$r"; else aplicar_wayland "$r"; fi >/dev/null 2>&1; exit 0 ;;
     nativa) aplicar nativa; rm -f "$CONF"; exit 0 ;;
+    quitar) pkexec /usr/lib/noras-build/noras-edid quitar; rm -f "$CONF"; exit 0 ;;
     [0-9]*x[0-9]*) aplicar "$1"; exit $? ;;
 esac
 lista=(); for r in "${RES[@]}"; do lista+=("$r"); done
+[[ -n "$(ls /usr/lib/firmware/edid/noras-*.bin 2>/dev/null)" ]] && lista+=("$(t 'Quitar resoluciones agregadas' 'Remove added resolutions')")
 sel=$(yad --title="$(t 'Resolución estirada' 'Stretched resolution')" --window-icon=noras-build-logo \
     --text="$(t "Elige la resolución. La imagen se estira a toda la pantalla (sin barras negras).
 En Fortnite usa <b>Pantalla completa en ventana</b>. Normal = sin estirar." "Pick a resolution. The image is stretched to the full screen.
@@ -96,4 +121,8 @@ In Fortnite use <b>Windowed fullscreen</b>. Normal = not stretched.")" \
     --list --column="$(t 'Resolución' 'Resolution')" "${lista[@]}" --width=420 --height=520 \
     --button="$(t 'Aplicar' 'Apply')":0 --button="$(t 'Cancelar' 'Cancel')":1 2>/dev/null | cut -d'|' -f1) || exit 0
 [[ -n "$sel" ]] || exit 0
+if [[ "$sel" == Quitar* || "$sel" == Remove* ]]; then
+    pkexec /usr/lib/noras-build/noras-edid quitar && rm -f "$CONF" && aviso "$(t 'Listo. Reinicia el equipo.' 'Done. Reboot your PC.')"
+    exit 0
+fi
 if [[ "$sel" == Normal ]]; then aplicar nativa; rm -f "$CONF"; else aplicar "$sel"; fi
