@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Últimos ajustes del sistema instalado (corre en el chroot del instalador).
+# 1) Generar todos los idiomas que usa /etc/locale.conf (si falta uno, la terminal avisa "setlocale").
+for l in $(grep -ohE '[a-z]{2,3}_[A-Z]{2}\.UTF-8' /etc/locale.conf 2>/dev/null | sort -u); do
+    sed -i "s/^#\s*${l} UTF-8/${l} UTF-8/" /etc/locale.gen
+    grep -q "^${l} UTF-8" /etc/locale.gen || echo "${l} UTF-8" >> /etc/locale.gen
+done
+locale-gen
+# 2) Que Windows aparezca en el menú de arranque.
+if [[ -f /etc/default/grub ]]; then
+    sed -i '/^#\?GRUB_DISABLE_OS_PROBER=/d' /etc/default/grub
+    echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
+    grub-mkconfig -o /boot/grub/grub.cfg
+fi
+# 3) Teclado elegido en el instalador (p. ej. latam) también en el escritorio Plasma (Wayland usa kxkbrc).
+K=/etc/X11/xorg.conf.d/00-keyboard.conf
+lay=$(sed -n 's/.*"XkbLayout"[[:space:]]*"\([^"]*\)".*/\1/p' "$K" 2>/dev/null | head -1)
+var=$(sed -n 's/.*"XkbVariant"[[:space:]]*"\([^"]*\)".*/\1/p' "$K" 2>/dev/null | head -1)
+if [[ -n "$lay" ]]; then
+    for h in /etc/skel /home/*; do
+        [[ -d "$h" ]] || continue
+        mkdir -p "$h/.config"
+        printf '[Layout]\nLayoutList=%s\nVariantList=%s\nUse=true\nResetOldOptions=true\n' "$lay" "$var" > "$h/.config/kxkbrc"
+        [[ "$h" == /home/* ]] && chown -R --reference="$h" "$h/.config"
+    done
+fi
+exit 0

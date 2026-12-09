@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 # Nora's Build: envoltorio de grub-mkstandalone para el USB con Secure Boot.
-# mkarchiso lo llama para crear EFI/BOOT/BOOTx64.EFI. Aquí:
-#   - GRUB se arma CON verificación de shim (sin --disable-shim-lock) y se firma
-#     con la llave del USB (grubx64.efi),
-#   - BOOTx64.EFI pasa a ser shim (firmado por Microsoft) + MokManager,
-#   - se firman los kernels del USB y se deja el certificado para MokManager.
-#   - SBAT propio (grub,6, el nivel con que se compila GRUB 2.16): shim 16 rechaza GRUB con generación menor (error 0x1A).
+# mkarchiso lo llama para crear EFI/BOOT/BOOTx64.EFI. Para x86_64 no arma GRUB: deja
+# shim (Microsoft) + GRUB de Fedora (firmado por Fedora) + MokManager, y firma los kernels
+# de CachyOS del USB con la llave de esta ISO. Otros destinos (IA32) pasan sin cambios.
 set -euo pipefail
 REAL=/usr/bin/grub-mkstandalone.real
 SB=/etc/noras-sb   # lo prepara el workflow (llave nueva en cada ISO)
@@ -24,21 +21,27 @@ if [[ "$target" != x86_64-efi || "$out" != */BOOTx64.EFI ]]; then
   exec "$REAL" --disable-shim-lock "${args[@]}"
 fi
 dir=$(dirname "$out")
-args2=(); skip=0
-for a in "${args[@]}"; do
-  if (( skip )); then args2+=("$dir/grubx64.efi"); skip=0; continue; fi
-  [[ "$a" == -o ]] && skip=1
-  args2+=("$a")
-done
-"$REAL" "${args2[@]}"
-sbsign --key "$SB/usb.key" --cert "$SB/usb.crt" --output "$dir/grubx64.efi" "$dir/grubx64.efi"
+iso=$(cd "$dir/../.." && pwd)
+# USB: shim (Microsoft) -> GRUB firmado por Fedora -> kernel firmado por Fedora (vmlinuz-fedora).
+# Arranca con Secure Boot en cualquier PC sin registrar llaves. El GRUB de Fedora busca su
+# configuración junto a sí mismo (EFI/BOOT/grub.cfg); esa configuración salta al menú de la ISO.
 install -m644 "$SB/shim/shimx64.efi" "$out"
 install -m644 "$SB/shim/mmx64.efi" "$dir/mmx64.efi"
+install -m644 "$SB/fedora/grubx64.efi" "$dir/grubx64.efi"
+mkdir -p "$dir/../fedora"
+for c in "$dir/grub.cfg" "$dir/../fedora/grub.cfg"; do
+  cat > "$c" <<'CFG'
+search --no-floppy --set=root --file /arch/boot/x86_64/vmlinuz-fedora
+set prefix=($root)/boot/grub
+configfile ($root)/boot/grub/grub.cfg
+CFG
+done
+# Kernels de CachyOS del USB: firmados con la llave de esta ISO (solo para quien la registre;
+# con Secure Boot desactivado arrancan igual). El de Fedora conserva su firma original.
 install -m644 "$SB/usb.cer" "$dir/NORAS_BUILD_LLAVE.cer"
-iso=$(cd "$dir/../.." && pwd)
 install -m644 "$SB/usb.cer" "$iso/NORAS_BUILD_LLAVE.cer"
 for k in "$iso"/arch/boot/x86_64/vmlinuz-*; do
-  [[ -f "$k" ]] || continue
+  [[ -f "$k" && "$k" != *-fedora ]] || continue
   sbsign --key "$SB/usb.key" --cert "$SB/usb.crt" --output "$k" "$k"
   echo "firmado: $k"
 done
