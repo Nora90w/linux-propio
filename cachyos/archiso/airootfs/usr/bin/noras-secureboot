@@ -63,6 +63,10 @@ instalar() {
     [[ -d /sys/firmware/efi ]] || { log "equipo BIOS: sin Secure Boot"; return 0; }
     mountpoint -q "$ESP" || { log "no hay $ESP"; return 0; }
     mkdir -p "$D"; chmod 700 "$D"
+    # Dentro del chroot del instalador a veces no están montadas las variables EFI:
+    # sin ellas mokutil y efibootmgr no pueden dejar nada para la pantalla azul.
+    [[ -e /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d0-aa39-00e098032b8c ]] \
+        || mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
     if [[ ! -f "$D/MOK.key" ]]; then
         openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 36500 \
             -subj "/CN=Nora's Build $(cat /etc/hostname 2>/dev/null) $(date +%Y%m%d)/" \
@@ -84,8 +88,16 @@ instalar() {
     if [[ -f "$EAC_CA" ]]; then
         openssl x509 -in "$EAC_CA" -outform DER -out "$D/cachyos-eac-ca.cer" && certs+=("$D/cachyos-eac-ca.cer")
     fi
+    # Copia en la partición EFI (FAT): si la solicitud no queda, en la pantalla azul se puede
+    # usar "Enroll key from disk" > EFI > noras-build > NORAS_EQUIPO.cer
+    install -m644 "$D/MOK.cer" "$ESP/EFI/$ID/NORAS_EQUIPO.cer"
+    [[ -f "$D/cachyos-eac-ca.cer" ]] && install -m644 "$D/cachyos-eac-ca.cer" "$ESP/EFI/$ID/CACHYOS_EAC.cer"
     mokutil --generate-hash="$CLAVE" > "$D/clave.hash"
-    mokutil --import "${certs[@]}" --hash-file "$D/clave.hash" && log "llaves en espera de MokManager"
+    if mokutil --import "${certs[@]}" --hash-file "$D/clave.hash"; then
+        log "llaves en espera de MokManager"
+    else
+        log "mokutil no pudo dejar la solicitud; usar Enroll key from disk con EFI/$ID/NORAS_EQUIPO.cer"
+    fi
     rm -f "$D/clave.hash"
 }
 
