@@ -82,16 +82,18 @@ instala Fortnite desde ahí." "The Epic Games Launcher is already installed (men
 Sign in and install Fortnite from there."
 echo
 echo
-t "Listo. Para jugar, reinicia y elige \"Nora's Build (Fortnite / anticheat)\" en el menú
-de arranque. Para el uso normal elige \"Nora's Build\". Windows sigue en el menú.
+t "Listo. Reinicia: desde ahora el equipo entra solo en modo compatible con Fortnite.
+Para Windows, al prender aprieta la tecla del menú de arranque (F9 en HP, F12/F8/F11
+en otras marcas) y elige Windows Boot Manager.
 
 Consejos para que no se caliente:
   - En Fortnite limita los FPS a la frecuencia de tu monitor.
   - La GPU viene limitada al 85 % y la CPU al 90 % (modo equilibrado).
     Menú > \"Modo fresco\" lo baja más; \"Modo rendimiento\" quita los límites.
   - Con NVIDIA usa Video > Modo de renderizado: DirectX 12, con DLSS y Reflex." \
-"Done. To play, reboot and pick \"Nora's Build (Fortnite / anticheat)\" in the boot
-menu. For normal use pick \"Nora's Build\". Windows stays in the menu.
+"Done. Reboot: from now on the PC boots straight into Fortnite-compatible mode.
+For Windows, press your boot menu key at power-on (F9 on HP, F12/F8/F11 on
+other brands) and pick Windows Boot Manager.
 
 Tips to keep it cool:
   - In Fortnite, cap FPS to your monitor's refresh rate.

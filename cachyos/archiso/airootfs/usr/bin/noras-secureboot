@@ -129,19 +129,11 @@ initrd  /noras-eac/initramfs.img
 options $opts
 CONF
     printf 'default noras-eac.conf\ntimeout 0\n' > "$ESP/loader/loader.conf"
-    entrada_efi "Nora's Build Fortnite" "\\EFI\\noras-eac\\shimx64.efi" ultima && log "entrada Fortnite creada"
-    # Opción en el menú de GRUB
-    cat > /etc/grub.d/41_noras_fortnite <<'G'
-#!/bin/sh
-cat <<'M'
-menuentry "Nora's Build (Fortnite / anticheat)" --class gnu-linux {
-    # directo a systemd-boot (firmado por CachyOS, en MOK): cargar otro shim desde GRUB no funciona
-    search --no-floppy --file --set=root /EFI/noras-eac/grubx64.efi
-    chainloader /EFI/noras-eac/grubx64.efi
-}
-M
-G
-    chmod 755 /etc/grub.d/41_noras_fortnite
+    # Como en Bazzite: al prender entra directo aquí (shim -> systemd-boot CachyOS -> kernel EAC).
+    # No pasa por GRUB: GRUB lleva la llave del equipo y el anticheat revisa cada paso del arranque.
+    # Windows y "Nora's Build" normal quedan detrás en el orden (F9 / menú de arranque del equipo).
+    entrada_efi "Nora's Build Fortnite" "\\EFI\\noras-eac\\shimx64.efi" primera && log "entrada Fortnite creada (arranque por defecto)"
+    rm -f /etc/grub.d/41_noras_fortnite
     grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
 }
 
