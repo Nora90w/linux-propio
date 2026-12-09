@@ -10,4 +10,4 @@ ExecStart=/usr/bin/noras-modo aplicar
 RemainAfterExit=yes
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=graphical.target
