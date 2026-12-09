@@ -20,3 +20,4 @@ greybird-gtk-theme
 elementary-xfce-icon-theme
 xdg-desktop-portal-gtk
 gvfs
+xfce-polkit
