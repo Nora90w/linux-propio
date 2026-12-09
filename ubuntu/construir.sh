@@ -49,7 +49,7 @@ rm -rf "$CH/tmp/debs"
 fi
 
 # Drivers NVIDIA cerrados (GTX 900/10) guardados para el instalador, sin internet
-KV=$(ls "$CH"/lib/modules | sort -V | tail -1)
+KV=$(ls "$CH"/boot/vmlinuz-* | sed "s|.*/vmlinuz-||" | sort -V | tail -1)
 mkdir -p "$CH/usr/share/noras-build/nvidia-cerrado"
 en bash -c "cd /usr/share/noras-build/nvidia-cerrado && apt-get download linux-modules-nvidia-580-generic linux-modules-nvidia-580-$KV linux-objects-nvidia-580-$KV"
 
@@ -66,7 +66,7 @@ cp "$R"/../files/system/usr/share/plymouth/themes/spinner/watermark.png "$CH/usr
 en gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 
 # Marca: Nora's Build por fuera; ID=ubuntu por dentro (anticheat, drivers y actualizaciones)
-en dpkg-divert --local --rename --add /usr/lib/os-release
+cp "$CH/usr/lib/os-release" "$CH/usr/lib/os-release.distrib"; en dpkg-divert --local --no-rename --divert /usr/lib/os-release.distrib --add /usr/lib/os-release
 sed -e 's/^NAME=.*/NAME="Nora'"'"'s Build"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Nora'"'"'s Build 26.04 LTS"/' \
     "$CH/usr/lib/os-release.distrib" > "$CH/usr/lib/os-release"
 echo "Nora's Build 26.04 LTS \\n \\l" > "$CH/etc/issue"
@@ -81,7 +81,7 @@ ln -sf /usr/share/zoneinfo/America/Santiago "$CH/etc/localtime"
 en systemctl enable noras-modo.service noras-gpu-dedicada.service
 en systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer motd-news.timer 2>/dev/null || true
 en systemctl mask ModemManager.service 2>/dev/null || true
-en plymouth-set-default-theme spinner || true
+
 
 # Limpieza y kernel del USB
 rm -f "$CH/usr/sbin/policy-rc.d"

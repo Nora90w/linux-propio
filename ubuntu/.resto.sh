@@ -1,0 +1,96 @@
+#!/bin/bash
+# Arma la ISO de Nora's Build sobre Ubuntu 26.04 LTS. Corre como root en un contenedor ubuntu:26.04.
+#   $1 = carpeta de trabajo (mucho espacio)   $2 = carpeta con .deb de terceros (Epic, Discord...)
+set -euxo pipefail
+R=$(cd "$(dirname "$0")" && pwd); W=$1; DEBS=$2
+CH=$W/chroot; ISO=$W/iso; FECHA=$(date -u +%Y%m%d)
+export DEBIAN_FRONTEND=noninteractive
+mkdir -p "$ISO"/{casper,.disk,boot/grub,EFI/boot}
+for d in proc sys dev dev/pts run; do mount --bind /$d "$CH/$d"; done
+trap 'for d in run dev/pts dev sys proc; do umount -lf "$CH/$d" 2>/dev/null || true; done' EXIT
+en() { chroot "$CH" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 "$@"; }
+# Drivers NVIDIA cerrados (GTX 900/10) guardados para el instalador, sin internet
+KV=$(ls "$CH"/boot/vmlinuz-* | sed "s|.*/vmlinuz-||" | sort -V | tail -1)
+mkdir -p "$CH/usr/share/noras-build/nvidia-cerrado"
+en bash -c "cd /usr/share/noras-build/nvidia-cerrado && apt-get download linux-modules-nvidia-580-generic linux-modules-nvidia-580-$KV linux-objects-nvidia-580-$KV"
+
+# Archivos de Nora's Build
+cp -a "$R"/sistema/. "$CH/"
+cp "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt "$CH/usr/share/noras-build/"
+mkdir -p "$CH/usr/share/backgrounds/noras-build" "$CH/etc/calamares/modules" "$CH/usr/share/calamares/branding"
+cp "$R"/marca/fondo-*.png "$CH/usr/share/backgrounds/noras-build/"
+cp "$R"/calamares/settings.conf "$CH/etc/calamares/"; cp "$R"/calamares/modules/*.conf "$CH/etc/calamares/modules/"
+cp -r "$R"/calamares/branding/norasbuild "$CH/usr/share/calamares/branding/"
+cp -r "$R"/../files/system/usr/share/icons "$CH/usr/share/"
+en dpkg-divert --local --rename --add /usr/share/plymouth/themes/spinner/watermark.png
+cp "$R"/../files/system/usr/share/plymouth/themes/spinner/watermark.png "$CH/usr/share/plymouth/themes/spinner/watermark.png"
+en gtk-update-icon-cache -f /usr/share/icons/hicolor || true
+
+# Marca: Nora's Build por fuera; ID=ubuntu por dentro (anticheat, drivers y actualizaciones)
+en dpkg-divert --local --rename --add /usr/lib/os-release
+sed -e 's/^NAME=.*/NAME="Nora'"'"'s Build"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Nora'"'"'s Build 26.04 LTS"/' \
+    "$CH/usr/lib/os-release.distrib" > "$CH/usr/lib/os-release"
+echo "Nora's Build 26.04 LTS \\n \\l" > "$CH/etc/issue"
+
+# Idioma y teclado por defecto: español latinoamericano (el instalador deja elegir)
+printf 'es_CL.UTF-8 UTF-8\nes_ES.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\nen_GB.UTF-8 UTF-8\n' > "$CH/etc/locale.gen"
+en locale-gen; echo 'LANG=es_CL.UTF-8' > "$CH/etc/default/locale"
+printf 'XKBMODEL="pc105"\nXKBLAYOUT="latam"\nXKBVARIANT=""\nXKBOPTIONS=""\n' > "$CH/etc/default/keyboard"
+ln -sf /usr/share/zoneinfo/America/Santiago "$CH/etc/localtime"
+
+# Servicios: modos de energía y GPU dedicada; fuera lo que gasta RAM/CPU sin aportar
+en systemctl enable noras-modo.service noras-gpu-dedicada.service
+en systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer motd-news.timer 2>/dev/null || true
+en systemctl mask ModemManager.service 2>/dev/null || true
+en plymouth-set-default-theme spinner || true
+
+# Limpieza y kernel del USB
+rm -f "$CH/usr/sbin/policy-rc.d"
+en apt-get clean; rm -rf "$CH"/var/lib/apt/lists/* "$CH"/var/cache/apt/*.bin "$CH"/var/log/*.log "$CH"/tmp/*
+rm -f "$CH/usr/sbin/update-initramfs"; en dpkg-divert --local --rename --remove /usr/sbin/update-initramfs
+en update-initramfs -c -k "$KV"
+cp "$CH/boot/vmlinuz-$KV" "$ISO/casper/vmlinuz"; cp "$CH/boot/initrd.img-$KV" "$ISO/casper/initrd"
+en dpkg-query -W --showformat='${Package} ${Version}\n' > "$ISO/casper/filesystem.manifest"
+for d in run dev/pts dev sys proc; do umount -lf "$CH/$d"; done; trap - EXIT
+rm -f "$CH"/etc/machine-id; touch "$CH/etc/machine-id"
+mksquashfs "$CH" "$ISO/casper/filesystem.squashfs" -noappend -comp xz -b 1M -Xbcj x86 -Xdict-size 100% -e boot/efi
+du -sx --block-size=1 "$CH" | cut -f1 > "$ISO/casper/filesystem.size"
+
+# Arranque del USB: shim (Microsoft) -> GRUB -> kernel firmados por Canonical (Secure Boot sin tocar llaves)
+echo "Nora's Build 26.04 LTS \"$FECHA\" - amd64 ($FECHA)" > "$ISO/.disk/info"
+cat > "$ISO/boot/grub/grub.cfg" <<F
+set timeout=5
+set default=0
+loadfont unicode
+set menu_color_normal=white/black
+set menu_color_highlight=black/light-gray
+menuentry "Probar o instalar Nora's Build" {
+  linux /casper/vmlinuz boot=casper quiet splash console=ttyS0,115200 console=tty0 ---
+  initrd /casper/initrd
+}
+menuentry "Nora's Build (modo seguro de video)" {
+  linux /casper/vmlinuz boot=casper nomodeset quiet splash ---
+  initrd /casper/initrd
+}
+F
+cp /usr/lib/shim/shimx64.efi.dualsigned "$ISO/EFI/boot/bootx64.efi" 2>/dev/null || cp /usr/lib/shim/shimx64.efi.signed.latest "$ISO/EFI/boot/bootx64.efi"
+cp /usr/lib/shim/mmx64.efi "$ISO/EFI/boot/mmx64.efi"
+cp /usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed "$ISO/EFI/boot/grubx64.efi"
+cp "$ISO/boot/grub/grub.cfg" "$ISO/EFI/boot/grub.cfg"
+EFIIMG=$W/efi.img; rm -f "$EFIIMG"; mkfs.msdos -C "$EFIIMG" 10240 >/dev/null
+mmd -i "$EFIIMG" ::/EFI ::/EFI/boot; mcopy -i "$EFIIMG" "$ISO"/EFI/boot/* ::/EFI/boot/
+cp "$EFIIMG" "$ISO/boot/grub/efi.img"
+# BIOS antiguo (sin Fortnite, pero el sistema funciona)
+printf 'search --file --set=root /.disk/info\nset prefix=($root)/boot/grub\nconfigfile /boot/grub/grub.cfg\n' > "$W/bios.cfg"
+grub-mkstandalone -O i386-pc --output="$W/core.img" --install-modules="linux normal iso9660 biosdisk search search_fs_file configfile echo all_video font gfxterm" \
+  --modules="linux normal iso9660 biosdisk search" --locales="" --fonts="" "boot/grub/grub.cfg=$W/bios.cfg"
+cat /usr/lib/grub/i386-pc/cdboot.img "$W/core.img" > "$ISO/boot/grub/bios.img"
+
+OUT=$W/noras-build-ubuntu-$FECHA.iso
+xorriso -as mkisofs -r -V "NORAS_BUILD" -J -joliet-long -l -iso-level 3 \
+  -partition_offset 16 --grub2-mbr /usr/lib/grub/i386-pc/boot_hybrid.img \
+  --mbr-force-bootable -append_partition 2 0xEF "$EFIIMG" -appended_part_as_gpt \
+  -c boot.catalog -b boot/grub/bios.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
+  -eltorito-alt-boot -e '--interval:appended_partition_2:all::' -no-emul-boot \
+  -o "$OUT" "$ISO"
+ls -la "$OUT"; echo "$OUT" > "$W/iso-salida"
