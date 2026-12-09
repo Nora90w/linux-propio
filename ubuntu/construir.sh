@@ -38,12 +38,14 @@ if [[ -z "${SALTAR_TERCEROS:-}" ]]; then
 # Apps de terceros: Brave y Spotify con su repositorio (se actualizan solas); Epic y Discord .deb
 install -d "$CH/etc/apt/keyrings"
 cp "$DEBS"/brave.gpg "$CH/usr/share/keyrings/brave-browser-archive-keyring.gpg"
-cp "$DEBS"/spotify.gpg "$CH/etc/apt/keyrings/spotify.gpg"
 echo "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" > "$CH/etc/apt/sources.list.d/brave-browser-release.list"
-echo "deb [signed-by=/etc/apt/keyrings/spotify.gpg] https://repository.spotify.com stable non-free" > "$CH/etc/apt/sources.list.d/spotify.list"
+SP=""; if [[ -s "$DEBS/spotify.gpg" ]]; then
+  cp "$DEBS"/spotify.gpg "$CH/etc/apt/keyrings/spotify.gpg"; SP=spotify-client
+  echo "deb [signed-by=/etc/apt/keyrings/spotify.gpg] https://repository.spotify.com stable non-free" > "$CH/etc/apt/sources.list.d/spotify.list"
+fi
 mkdir -p "$CH/tmp/debs"; cp "$DEBS"/*.deb "$CH/tmp/debs/"
 en apt-get update
-en bash -c 'apt-get install -y brave-browser spotify-client /tmp/debs/*.deb'
+en bash -c "apt-get install -y brave-browser $SP /tmp/debs/*.deb"
 rm -rf "$CH/tmp/debs"
 
 fi

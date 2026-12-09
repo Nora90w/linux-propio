@@ -29,8 +29,12 @@ jobs:
           c epic-games-launcher.deb "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.deb"
           c discord.deb "https://discord.com/api/download?platform=linux&format=deb"
           c brave.gpg "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg"
-          K=$(curl -fsL -A "Mozilla/5.0" https://www.spotify.com/us/download/linux/ | grep -oE 'pubkey_[0-9A-F]+\.gpg' | head -1)
-          curl -fsL "https://download.spotify.com/debian/${K:-pubkey_C85668DF69375001.gpg}" | gpg --dearmor > spotify.gpg
+          # Llave de Spotify: la que firma hoy su repositorio (se saca de la firma y del keyserver de Ubuntu)
+          curl -fsL https://repository.spotify.com/dists/stable/InRelease -o sp.InRelease
+          KID=$(gpg --list-packets sp.InRelease 2>/dev/null | grep -oE 'keyid [0-9A-F]+' | awk '{print $2}' | head -1)
+          curl -fsL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$KID" | gpg --dearmor > spotify.gpg || true
+          gpgv --keyring ./spotify.gpg sp.InRelease || { echo "::warning::Spotify sin llave válida, se omite"; rm -f spotify.gpg; }
+          rm -f sp.InRelease
           for f in *.deb; do dpkg-deb -f "$f" Package Version; done; ls -la
       - name: Armar la ISO (contenedor Ubuntu 26.04)
         run: |
