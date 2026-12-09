@@ -99,7 +99,7 @@ jobs:
           sbverify --list /tmp/efi-iso/BOOTx64.EFI | grep -i issuer
           sbverify --cert /etc/noras-sb/usb.crt /tmp/efi-iso/grubx64.efi
           echo "SBAT de grubx64.efi:"; objcopy -O binary --only-section=.sbat /tmp/efi-iso/grubx64.efi /dev/stdout | tr -d '\0'
-          objcopy -O binary --only-section=.sbat /tmp/efi-iso/grubx64.efi /dev/stdout | grep -q '^grub,5,' 
+          objcopy -O binary --only-section=.sbat /tmp/efi-iso/grubx64.efi /dev/stdout | grep -q '^grub,6,' 
           for k in /tmp/k-iso/vmlinuz-*; do sbverify --cert /etc/noras-sb/usb.crt "$k"; done
 
       - name: Probar arranque con Secure Boot (máquina virtual con llaves de Microsoft)

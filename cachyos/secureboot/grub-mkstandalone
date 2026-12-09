@@ -5,7 +5,7 @@
 #     con la llave del USB (grubx64.efi),
 #   - BOOTx64.EFI pasa a ser shim (firmado por Microsoft) + MokManager,
 #   - se firman los kernels del USB y se deja el certificado para MokManager.
-#   - SBAT propio (grub,5): shim 16 rechaza GRUB con generación menor (error 0x1A).
+#   - SBAT propio (grub,6, el nivel con que se compila GRUB 2.16): shim 16 rechaza GRUB con generación menor (error 0x1A).
 set -euo pipefail
 REAL=/usr/bin/grub-mkstandalone.real
 SB=/etc/noras-sb   # lo prepara el workflow (llave nueva en cada ISO)
