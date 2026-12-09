@@ -30,7 +30,7 @@ jobs:
           c discord.deb "https://discord.com/api/download?platform=linux&format=deb"
           c brave.gpg "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg"
           # Llave de Spotify: la que firma hoy su repositorio (se saca de la firma y del keyserver de Ubuntu)
-          curl -fsL https://repository.spotify.com/dists/stable/InRelease -o sp.InRelease
+          curl -fsL -A "Mozilla/5.0" https://repository.spotify.com/dists/stable/InRelease -o sp.InRelease || curl -fsL -A "Mozilla/5.0" http://repository.spotify.com/dists/stable/InRelease -o sp.InRelease; ls -la sp.InRelease || true
           KID=$(gpg --list-packets sp.InRelease 2>/dev/null | grep -oE 'keyid [0-9A-F]+' | awk '{print $2}' | head -1)
           { curl -fsL "https://download.spotify.com/debian/pubkey_$KID.gpg" || curl -fsL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$KID"; } | gpg --dearmor > spotify.gpg || true
           echo "Spotify firma con $KID"
@@ -68,7 +68,7 @@ jobs:
         if: github.event_name == 'push' || inputs.subir
         run: |
           sudo apt-get install -y -qq sshpass >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq sshpass >/dev/null; }
-          cd "$(dirname "$ISO")"; N=$(basename "$ISO"); sha256sum "$N" > "$N.sha256"
+          sudo chown -R $USER "$(dirname "$ISO")"; cd "$(dirname "$ISO")"; N=$(basename "$ISO"); sha256sum "$N" > "$N.sha256"
           DEST="$SF_USER@frs.sourceforge.net:/home/frs/project/$SF_PROJECT/"
           for i in 1 2 3 4; do SSHPASS="$SF_PASSWORD" sshpass -e rsync -av --partial -e "ssh -o StrictHostKeyChecking=accept-new" "$N" "$N.sha256" "$DEST" && { OK=1; break; }; sleep $((i*30)); done
           [ "${OK:-0}" = 1 ]
