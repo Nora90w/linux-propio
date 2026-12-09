@@ -137,7 +137,7 @@ networkmanager
 nfs-utils
 nilfs-utils
 nmap
-nodejs
+extra/nodejs
 noto-fonts
 noto-fonts-cjk
 noto-fonts-emoji
