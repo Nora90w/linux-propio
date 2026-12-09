@@ -1,0 +1,22 @@
+#!/bin/bash
+# Nora's Build: impide borrar un disco cuando el equipo tiene Windows.
+# Lo llama el instalador antes de tocar los discos, con la opción elegida
+# (erase = borrar disco, alongside = junto a Windows, replace = reemplazar partición, manual).
+eleccion="${1:-}"
+[[ "$eleccion" == erase ]] || exit 0
+
+hay_windows=0
+command -v os-prober >/dev/null && os-prober 2>/dev/null | grep -qi windows && hay_windows=1
+lsblk -rno FSTYPE 2>/dev/null | grep -qx ntfs && hay_windows=1
+for esp in $(lsblk -rno PATH,PARTTYPE 2>/dev/null | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1}'); do
+    m=$(mktemp -d); mount -o ro "$esp" "$m" 2>/dev/null && { [[ -d "$m/EFI/Microsoft" ]] && hay_windows=1; umount "$m"; }; rmdir "$m"
+done
+
+if (( hay_windows )); then
+    echo "Nora's Build detuvo la instalación para proteger Windows: no se cambió nada."
+    echo "Elegiste 'Borrar disco' y en este equipo hay Windows."
+    echo "Vuelve atrás y elige 'Instalar junto a' o 'Reemplazar una partición'."
+    echo "Si de verdad quieres borrar todo, usa 'Particionado manual'."
+    exit 1
+fi
+exit 0

@@ -1,0 +1,10 @@
+[Unit]
+Description=Nora's Build: volver a detectar el monitor con resoluciones estiradas
+After=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/noras-build/noras-edid detectar
+
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,5 @@
+#!/usr/bin/bash
+# Abre un programa en la terminal del escritorio que haya (Konsole en Plasma, xfce4-terminal en XFCE).
+if command -v konsole >/dev/null; then exec konsole --hide-menubar -e "$@"; fi
+if command -v xfce4-terminal >/dev/null; then exec xfce4-terminal --hide-menubar --geometry=100x34 -x "$@"; fi
+exec x-terminal-emulator -e "$@"

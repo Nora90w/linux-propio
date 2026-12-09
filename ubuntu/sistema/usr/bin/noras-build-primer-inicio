@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# Al primer inicio de sesión después de instalar, abre solo el asistente de Fortnite (una vez).
+[[ -d /run/casper || -d /cdrom/casper ]] && exit 0   # no en el USB
+D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"
+[[ -e "$D/fortnite-listo" || -e "$D/asistente-visto" ]] && exit 0
+mkdir -p "$D"; touch "$D/asistente-visto"
+sleep 6
+exec /usr/bin/noras-terminal /usr/bin/preparar-fortnite

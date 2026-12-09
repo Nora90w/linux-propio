@@ -1,0 +1,12 @@
+#!/bin/bash
+# Nora's Build: instalador sin internet (copia el sistema del USB al disco).
+if sudo os-prober 2>/dev/null | grep -qi windows || lsblk -rno FSTYPE | grep -qx ntfs; then
+  yad --title="Nora's Build" --window-icon=noras-build-logo --image=noras-build-logo --width=600 --center \
+    --button="Entendido, continuar:0" --button="Cancelar:1" --text="<b>Tu equipo tiene Windows. Para no perder nada:</b>
+
+• Elige <b>Instalar junto a</b> o <b>Reemplazar una partición</b> que puedas vaciar.
+• <b>Borrar disco</b> está bloqueado mientras haya Windows.
+• Para entrar a Windows: tecla del menú de arranque al prender (F9 en HP).
+• Guarda tu clave de BitLocker (aka.ms/myrecoverykey) por si Windows la pide." || exit 0
+fi
+exec sudo -E calamares -d > /tmp/noras-instalacion.log 2>&1

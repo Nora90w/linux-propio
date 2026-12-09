@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Resolución estirada
+Name[en]=Stretched resolution
+Comment=Elegir resolución estirada para juegos (1650x1080, 1440x1080...)
+Comment[en]=Pick a stretched resolution for games
+Exec=/usr/bin/noras-estirada
+Icon=video-display
+Categories=Game;Settings;

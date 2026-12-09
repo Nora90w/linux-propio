@@ -1,0 +1,15 @@
+plasma-desktop
+plasma-workspace
+kwin-wayland
+plasma-nm
+plasma-pa
+powerdevil
+kscreen
+konsole
+dolphin
+systemsettings
+polkit-kde-agent-1
+bluedevil
+breeze
+xdg-desktop-portal-kde
+kde-config-gtk-style

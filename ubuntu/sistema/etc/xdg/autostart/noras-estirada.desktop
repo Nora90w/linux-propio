@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: resolución estirada guardada
+Exec=/usr/bin/noras-estirada aplicar
+NoDisplay=true
+

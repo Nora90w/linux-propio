@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: micrófono
+Exec=/usr/bin/noras-microfono
+NoDisplay=true

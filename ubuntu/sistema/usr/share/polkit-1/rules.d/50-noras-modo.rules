@@ -1,0 +1,9 @@
+/* Nora's Build: cambiar de modo de energía con un clic, sin pedir contraseña
+ * (solo noras-modo, solo usuarios administradores de la sesión activa). */
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/bin/noras-modo" &&
+        subject.isInGroup("sudo") && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

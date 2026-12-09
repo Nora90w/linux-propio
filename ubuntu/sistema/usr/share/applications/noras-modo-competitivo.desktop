@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Modo Competitivo
+Name[es]=Modo Competitivo
+Comment=No limits: maximum FPS
+Comment[es]=Sin límites: máximo FPS (más temperatura)
+Exec=/usr/bin/noras-modo competitivo
+Icon=noras-build-logo
+Categories=System;Settings;
+Terminal=false

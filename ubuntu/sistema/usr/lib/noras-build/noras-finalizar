@@ -1,0 +1,48 @@
+#!/bin/bash
+# Nora's Build: último paso del instalador (dentro del sistema nuevo, sin internet).
+#   $1 = escritorio elegido (xfce | plasma)
+set -x
+export DEBIAN_FRONTEND=noninteractive
+P=/usr/share/noras-build
+ESC="${1:-xfce}"; [[ "$ESC" == plasma ]] || ESC=xfce
+apt() { apt-get -y -o Dpkg::Options::=--force-confold --no-download "$@"; }
+
+# 1) Escritorio: se quita el que no se eligió
+if [[ "$ESC" == plasma ]]; then
+  apt purge $(cat $P/xfce.txt) lightdm-gtk-greeter-settings 2>/dev/null || apt purge $(cat $P/xfce.txt)
+  S=plasma; [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || S=plasmax11
+else
+  apt purge $(cat $P/plasma.txt); S=xfce
+fi
+sed -i "s/^user-session=.*/user-session=$S/" /etc/lightdm/lightdm.conf.d/50-noras.conf
+
+# 2) Lo del USB ya no hace falta
+apt purge casper calamares calamares-data
+rm -rf /etc/calamares /usr/local/bin/noras-instalar /usr/share/applications/noras-instalar.desktop /etc/xdg/autostart/noras-instalador.desktop
+
+# 3) NVIDIA: driver firmado por Canonical según la tarjeta (sin compilar nada: así pasa el anticheat)
+ids=$(lspci -nmm -d 10de: 2>/dev/null | awk -F'"' '$2 ~ /^03/ {print "0x" $6}')
+nv=0; for id in $ids; do (( id >= 0x1e00 )) && nv=2; (( nv < 2 && id >= 0x1340 )) && nv=1; done
+if (( nv == 1 )); then      # GTX 900/10: driver cerrado 580 (las open no sirven)
+  apt purge 'linux-modules-nvidia-580-open-*'
+  dpkg -i $P/nvidia-cerrado/*.deb
+elif (( nv == 0 )); then    # sin NVIDIA (o muy antigua): fuera todo lo de NVIDIA
+  apt purge 'nvidia-*' 'libnvidia-*' 'linux-modules-nvidia-*' 'xserver-xorg-video-nvidia-*'
+fi
+rm -rf $P/nvidia-cerrado
+apt autoremove --purge
+
+# 4) Arranque: shim (Microsoft) -> GRUB -> kernel firmados por Canonical, como pide el anticheat.
+#    Sin tocar llaves ni el arranque de Windows. Entrada "Nora's Build" primera.
+if [[ -d /sys/firmware/efi ]]; then
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --no-nvram
+  src=$(findmnt -no SOURCE /boot/efi); disk=/dev/$(lsblk -no PKNAME "$src"); part=$(cat /sys/class/block/$(basename "$src")/partition)
+  for n in $(efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})\*? (ubuntu|Nora.s Build).*/\1/Ip'); do efibootmgr -q -b "$n" -B; done
+  efibootmgr -q -c -d "$disk" -p "$part" -L "Nora's Build" -l '\EFI\ubuntu\shimx64.efi'
+else
+  grub-install --target=i386-pc "/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")"
+fi
+update-initramfs -u -k all
+update-grub
+systemctl enable noras-modo.service noras-gpu-dedicada.service
+exit 0

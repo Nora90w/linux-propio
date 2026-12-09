@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Prepare Fortnite
+Name[es]=Preparar Fortnite
+Comment[es]=Revisa Secure Boot, TPM y el anticheat para jugar Fortnite
+Exec=/usr/bin/noras-terminal /usr/bin/preparar-fortnite
+Icon=noras-build-logo
+Categories=Game;System;

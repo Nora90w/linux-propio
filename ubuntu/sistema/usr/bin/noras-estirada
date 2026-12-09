@@ -1,0 +1,161 @@
+#!/usr/bin/bash
+# Nora's Build: resolución estirada (como "escalado por GPU, pantalla completa" del panel de NVIDIA en Windows).
+# Sin gamescope (compatible con el anticheat). La imagen se estira a toda la pantalla.
+#   noras-estirada            -> ventana para elegir
+#   noras-estirada 1650x1080  -> aplica esa resolución
+#   noras-estirada nativa     -> vuelve a la normal
+#   noras-estirada aplicar    -> reaplica la guardada (al iniciar sesión)
+set -u
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/estirada"
+RES=(Normal
+  # 1080p (monitores 1920x1080): estiradas de 1080 de alto
+  1840x1080 1800x1080 1750x1080 1728x1080 1700x1080 1680x1080 1650x1080 1600x1080 1568x1080 1550x1080
+  1500x1080 1480x1080 1440x1080 1400x1080 1350x1080 1300x1080 1280x1080 1200x1080 1152x1080 1080x1080
+  # 4:3, 5:4, 16:10 y 16:9 bajas (gama baja / más FPS)
+  1680x1050 1600x1024 1600x900 1440x900 1400x1050 1366x768 1360x768 1280x1024 1280x960 1280x800
+  1280x720 1176x664 1154x864 1152x864 1024x768 1024x576 960x720 800x600 720x480 640x480
+  # 1440p (monitores 2560x1440)
+  2304x1440 2160x1440 2048x1440 1920x1440 1880x1440 1760x1440 1600x1200 1920x1200 2048x1152
+  # 4K (3840x2160)
+  3200x2160 2880x2160 2560x2160 2880x1800 2560x1600 3200x1800)
+if [[ "${LANG:-en}" == es* ]]; then ES=1; else ES=0; fi
+t() { if (( ES )); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+aviso() { yad --title="Nora's Build" --window-icon=noras-build-logo --image=dialog-information --text="$1" --button=OK:0 --width=460 2>/dev/null || echo "$1"; }
+
+aplicar_x11() { # $1 = WxH o nativa
+    local out modo w h; out=$(xrandr --query | awk '/ connected/ && $1 !~ /^(eDP|LVDS)/ {print $1; exit}')
+    [[ -n "$out" ]] || out=$(xrandr --query | awk '/ connected/ {print $1; exit}')
+    # Modo y frecuencia más altos que anuncia el monitor
+    modo=$(xrandr --query | awk -v o="$out" '$1==o {f=1; next} f && /^[^ ]/ {f=0} f && /^ +[0-9]+x[0-9]+/ {print $1; exit}')
+    local hz; hz=$(xrandr --query | awk -v o="$out" '$1==o {f=1; next} f && /^[^ ]/ {f=0} f && /^ +[0-9]+x[0-9]+/ {for(i=2;i<=NF;i++){g=$i; gsub(/[*+]/,"",g); if (g+0>m) m=g+0}; print m; exit}')
+    if command -v nvidia-settings >/dev/null && nvidia-settings -q CurrentMetaMode -t 2>/dev/null | grep -q "$out\|HDMI\|DP"; then
+        # NVIDIA: escalado por GPU (igual que en Windows)
+        local nvout; nvout=$(nvidia-settings -q CurrentMetaMode -t 2>/dev/null | grep -oE '(HDMI|DP|DVI)-[0-9]+' | head -1)
+        local hzr; hzr=$(printf '%.0f' "${hz:-60}")
+        if [[ "$1" == nativa ]]; then
+            nvidia-settings --assign CurrentMetaMode="$nvout: ${modo}_${hzr} +0+0" && return 0
+        else
+            nvidia-settings --assign CurrentMetaMode="$nvout: ${modo}_${hzr} +0+0 {ViewPortIn=$1, ViewPortOut=${modo}+0+0}" && return 0
+        fi
+    fi
+    # Intel / AMD: escalado con xrandr (también por GPU)
+    if [[ "$1" == nativa ]]; then
+        xrandr --output "$out" --mode "$modo" --rate "$hz" --scale 1x1
+    else
+        xrandr --output "$out" --mode "$modo" --rate "$hz" --scale-from "$1"
+    fi
+}
+
+aplicar_wayland() { # Intel / AMD aceptan modos propios; el monitor estira la imagen
+    local out w h hz
+    out=$(kscreen-doctor -j 2>/dev/null | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+o=[x for x in d["outputs"] if x.get("connected") and x.get("enabled")]
+o.sort(key=lambda x: x["name"].startswith("eDP"))
+print(o[0]["name"] if o else "")' 2>/dev/null)
+    [[ -n "$out" ]] || return 1
+    if [[ "$1" == nativa ]]; then
+        kscreen-doctor "output.$out.mode.$(kscreen-doctor -j | python3 -c 'import json,sys
+d=json.load(sys.stdin); o=[x for x in d["outputs"] if x["name"]=="'"$out"'"][0]
+m=max(o["modes"], key=lambda m:(m["size"]["width"]*m["size"]["height"], m["refreshRate"])); print(m["id"])')" && return 0
+        return 1
+    fi
+    w=${1%x*}; h=${1#*x}
+    hz=$(kscreen-doctor -j | python3 -c 'import json,sys
+d=json.load(sys.stdin); o=[x for x in d["outputs"] if x["name"]=="'"$out"'"][0]
+print(int(max(m["refreshRate"] for m in o["modes"])*1000))')
+    kscreen-doctor "output.$out.addCustomMode.$w.$h.$hz.reduced" >/dev/null 2>&1
+    local id; id=$(kscreen-doctor -j | python3 -c 'import json,sys
+d=json.load(sys.stdin); o=[x for x in d["outputs"] if x["name"]=="'"$out"'"][0]
+c=[m for m in o["modes"] if m["size"]["width"]=='"$w"' and m["size"]["height"]=='"$h"']
+c.sort(key=lambda m:m["refreshRate"]); print(c[-1]["id"] if c else "")')
+    [[ -n "$id" ]] && kscreen-doctor "output.$out.mode.$id" 2>&1 | grep -qi reject && return 1
+    [[ -n "$id" ]]
+}
+
+aplicar() {
+    local r="$1" ok=1
+    # Ancho múltiplo de 8 (las tarjetas descartan 1650, 1154, 1366...): 1650x1080 -> 1648x1080, se ve igual
+    if [[ "$r" =~ ^([0-9]+)x([0-9]+)$ ]]; then r="$(( BASH_REMATCH[1] / 8 * 8 ))x${BASH_REMATCH[2]}"; fi
+    if [[ "${XDG_SESSION_TYPE:-}" == x11 ]]; then aplicar_x11 "$r" && ok=0
+    else aplicar_wayland "$r" && ok=0; fi
+    if (( ok == 0 )); then
+        mkdir -p "$(dirname "$CONF")"; echo "$r" > "$CONF"
+        return 0
+    fi
+    [[ "$r" == nativa ]] && return 1
+    # La tarjeta solo acepta los modos que anuncia el monitor (NVIDIA por HDMI, por ejemplo):
+    # se agregan al monitor con un EDID propio (una vez, y reiniciar). No usa gamescope.
+    local extra=() x
+    for x in "$r" 1650x1080 1440x1080 1680x1050 1280x960 1080x1080 1600x1080; do
+        [[ " ${extra[*]} " == *" $x "* ]] || extra+=("$x")
+    done
+    extra=("${extra[@]:0:6}")
+    if yad --title="Nora's Build" --window-icon=noras-build-logo --image=dialog-question --width=480 \
+        --text="$(t "Tu tarjeta de video solo acepta las resoluciones que anuncia el monitor.
+
+Nora's Build puede agregarle estas resoluciones (sin tocar el monitor):
+<b>${extra[*]}</b>
+
+Hay que reiniciar una vez. Después se aplica sola la que elegiste ($r)." "Your graphics card only accepts the resolutions the monitor reports.
+
+Nora's Build can add these resolutions (without touching the monitor):
+<b>${extra[*]}</b>
+
+A reboot is needed once. After that your choice ($r) is applied automatically.")" \
+        --button="$(t 'Agregar' 'Add')":0 --button="$(t 'Cancelar' 'Cancel')":1 2>/dev/null; then
+        local lista; lista=$(IFS=,; echo "${extra[*]}")
+        if pkexec /usr/lib/noras-build/noras-edid crear "$lista"; then
+            mkdir -p "$(dirname "$CONF")"; echo "$r" > "$CONF"
+            aviso "$(t "Listo. Reinicia el equipo para usar $r.
+Recuerda: en el menú del monitor, formato de imagen \"Completa\" / \"Full\" para que se estire." "Done. Reboot to use $r.
+Tip: set the monitor's aspect ratio to \"Full\" so the image is stretched.")"
+            return 0
+        fi
+        aviso "$(t "No se pudo agregar las resoluciones." "Could not add the resolutions.")"
+    fi
+    return 1
+}
+
+case "${1:-}" in
+    aplicar) [[ -f "$CONF" ]] || exit 0; sleep 8; r=$(cat "$CONF")
+             if [[ "${XDG_SESSION_TYPE:-}" == x11 ]]; then aplicar_x11 "$r"; else aplicar_wayland "$r"; fi >/dev/null 2>&1; exit 0 ;;
+    nativa) aplicar nativa; rm -f "$CONF"; exit 0 ;;
+    quitar) pkexec /usr/lib/noras-build/noras-edid quitar; rm -f "$CONF"; exit 0 ;;
+    [0-9]*x[0-9]*) aplicar "$1"; exit $? ;;
+esac
+nat=$(kscreen-doctor -j 2>/dev/null | python3 -c 'import json,sys
+d=json.load(sys.stdin); o=[x for x in d["outputs"] if x.get("connected") and x.get("enabled")]
+o.sort(key=lambda x: x["name"].startswith("eDP"))
+m=max(o[0]["modes"], key=lambda m:m["size"]["width"]*m["size"]["height"]) if o else None
+print("%dx%d"%(m["size"]["width"],m["size"]["height"]) if m else "")' 2>/dev/null)
+# XFCE (sin kscreen-doctor): resolución nativa con xrandr
+[[ -n "$nat" ]] || nat=$(xrandr --query 2>/dev/null | awk '/ connected/ && $1 !~ /^(eDP|LVDS)/ {f=1; next} f && /^ +[0-9]+x[0-9]+/ {print $1; exit}')
+[[ -n "$nat" ]] || nat=$(xrandr --query 2>/dev/null | awk '/ connected/ {f=1; next} f && /^ +[0-9]+x[0-9]+/ {print $1; exit}')
+nw=${nat%x*}; nh=${nat#*x}; [[ "$nat" == *x* ]] || { nw=99999; nh=99999; }
+lista=()
+for r in "${RES[@]}"; do
+  [[ "$r" == Normal ]] && { lista+=("$r"); continue; }
+  w=${r%x*}; h=${r#*x}
+  (( w <= nw && h <= nh )) && [[ "$r" != "$nat" ]] && lista+=("$r")
+done
+lista+=("$(t 'Otra (escribir)...' 'Other (type it)...')")
+[[ -n "$(ls /usr/lib/firmware/edid/noras-*.bin 2>/dev/null)" ]] && lista+=("$(t 'Quitar resoluciones agregadas' 'Remove added resolutions')")
+sel=$(yad --title="$(t 'Resolución estirada' 'Stretched resolution')" --window-icon=noras-build-logo \
+    --text="$(t "Elige la resolución. La imagen se estira a toda la pantalla (sin barras negras).
+En Fortnite usa <b>Pantalla completa en ventana</b>. Normal = sin estirar." "Pick a resolution. The image is stretched to the full screen.
+In Fortnite use <b>Windowed fullscreen</b>. Normal = not stretched.")" \
+    --list --column="$(t 'Resolución' 'Resolution')" "${lista[@]}" --width=420 --height=520 \
+    --button="$(t 'Aplicar' 'Apply')":0 --button="$(t 'Cancelar' 'Cancel')":1 2>/dev/null | cut -d'|' -f1) || exit 0
+[[ -n "$sel" ]] || exit 0
+if [[ "$sel" == Quitar* || "$sel" == Remove* ]]; then
+    pkexec /usr/lib/noras-build/noras-edid quitar && rm -f "$CONF" && aviso "$(t 'Listo. Reinicia el equipo.' 'Done. Reboot your PC.')"
+    exit 0
+fi
+if [[ "$sel" == Otra* || "$sel" == Other* ]]; then
+    sel=$(yad --entry --title="$(t 'Resolución estirada' 'Stretched resolution')" --window-icon=noras-build-logo \
+        --text="$(t 'Escribe la resolución (ancho x alto), por ejemplo 1650x1080:' 'Type the resolution (width x height), e.g. 1650x1080:')" 2>/dev/null) || exit 0
+    sel=${sel// /}; sel=${sel//X/x}
+    [[ "$sel" =~ ^[0-9]{3,4}x[0-9]{3,4}$ ]] || { aviso "$(t 'Formato no válido. Ejemplo: 1650x1080' 'Invalid format. Example: 1650x1080')"; exit 1; }
+fi
+if [[ "$sel" == Normal ]]; then aplicar nativa; rm -f "$CONF"; else aplicar "$sel"; fi
