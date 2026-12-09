@@ -1,5 +1,5 @@
 name: Quitar ISOs viejas de SourceForge
-# Borra de SourceForge las ISOs de la base Bazzite (noras-build*.iso), que ya no se ofrecen.
+# Deja en SourceForge solo la ISO más nueva (noras-build-AAAAMMDD.iso + .sha256) y borra las demás.
 # Se ejecuta sola al cambiar este archivo, o a mano desde Actions. (-b activa BatchMode; se desactiva para que sshpass pueda dar la clave.)
 on:
   push:
@@ -16,14 +16,17 @@ jobs:
       SF_PASSWORD: ${{ secrets.SF_PASSWORD }}
       SF_PROJECT: ${{ secrets.SF_PROJECT || vars.SF_PROJECT || 'norasbuild' }}
     steps:
-      - name: Borrar ISOs Bazzite
+      - name: Borrar ISOs anteriores (deja solo la más nueva)
         run: |
           sudo apt-get install -y -qq sshpass >/dev/null
           DIR="/home/frs/project/$SF_PROJECT"
           lista() { SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b - "$SF_USER@frs.sourceforge.net" <<< "ls -1 $DIR"; }
           echo "Antes:"; lista | tee antes.txt
+          NUEVA=$(grep -oE 'noras-build-[0-9]{8}\.iso' antes.txt | sort -u | tail -1)
+          [ -n "$NUEVA" ] || { echo "No hay ISO nueva; no borro nada"; exit 1; }
+          echo "Se conserva: $NUEVA"
           for f in $(grep -oE 'noras-build[^ /]*\.iso(\.sha256)?' antes.txt | sort -u); do
-            echo "rm $DIR/$f"
+            [ "$f" = "$NUEVA" ] || [ "$f" = "$NUEVA.sha256" ] || echo "rm $DIR/$f"
           done > borrar.txt
           cat borrar.txt
           [ -s borrar.txt ] && SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b borrar.txt "$SF_USER@frs.sourceforge.net"
