@@ -58,6 +58,9 @@ en bash -c "cd /usr/share/noras-build/nvidia-cerrado && apt-get download linux-m
 
 # Archivos de Nora's Build
 cp -a "$R"/sistema/. "$CH/"; chmod 600 "$CH"/etc/netplan/*.yaml
+# Tecla Windows: abre el menú; Win+Tab cambia de ventana (como Windows)
+K="$CH/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
+[[ -f $K ]] && { sed -i '/name="Super_L"/d;/name="&lt;Super&gt;Tab"/d' "$K"; awk '/name="commands"/{s="c"} /name="xfwm4"/{s="w"} {print} /name="custom"/{if(s=="c")print "      <property name=\"Super_L\" type=\"string\" value=\"xfce4-popup-whiskermenu\"/>"; if(s=="w")print "      <property name=\"&lt;Super&gt;Tab\" type=\"string\" value=\"cycle_windows_key\"/>"; s=""}' "$K" > "$K.n" && mv "$K.n" "$K"; }
 cp "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt "$CH/usr/share/noras-build/"
 mkdir -p "$CH/usr/share/backgrounds/noras-build" "$CH/etc/calamares/modules" "$CH/usr/share/calamares/branding"
 cp "$R"/marca/fondo-*.png "$CH/usr/share/backgrounds/noras-build/"
