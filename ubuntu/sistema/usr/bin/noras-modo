@@ -28,7 +28,7 @@ if [[ "$modo" == perfil ]]; then
         fresco) p=power-saver ;; *) p=performance ;;
     esac
     sleep 3
-    powerprofilesctl set "$p" 2>/dev/null || busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s "$p"
+    [ "$(powerprofilesctl get 2>/dev/null)" = "$p" ] || powerprofilesctl set "$p" 2>/dev/null || busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s "$p"
     pkexec "$0" aplicar-silencio >/dev/null 2>&1
     noras_nvidia_mizer
     exit 0
@@ -127,8 +127,8 @@ case "$modo" in
             equilibrado) (( NB )) && aplicar_frecuencia 85 || aplicar_frecuencia 90 ;;   # notebook: CPU 85 %, PL2 55 W, GPU 75 %
             competitivo) (( NB )) && aplicar_frecuencia 91 || aplicar_frecuencia 100 ;;
         esac
-        # Energía por núcleo (EPP): competitivo responde al instante, equilibrado ahorra calor
-        case "$modo" in competitivo) e=performance ;; equilibrado) e=balance_performance ;; *) e=power ;; esac
+        # EPP: balance_performance en competitivo y equilibrado (con performance la CPU llegaba a 95-100 °C y frenaba más)
+        case "$modo" in competitivo|equilibrado) e=balance_performance ;; *) e=power ;; esac
         for f in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do echo $e > "$f" 2>/dev/null; done
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
         echo "Modo $modo activado y guardado para los próximos arranques."
