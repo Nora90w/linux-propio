@@ -95,3 +95,4 @@ openrgb
 solaar
 obs-plugins
 obs-pipewire-audio-capture
+vlc
