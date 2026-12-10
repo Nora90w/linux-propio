@@ -14,3 +14,4 @@ breeze
 xdg-desktop-portal-kde
 kde-config-gtk-style
 plasma-systemmonitor
+plasma-session-wayland

@@ -73,7 +73,9 @@ aplicar_gpu() {
                 nvidia-smi -i "$idx" -rgc >/dev/null 2>&1 && echo "GPU NVIDIA $idx: frecuencia sin límite"
             else
                 nuevo=$(( maxclk * pct / 100 ))
-                nvidia-smi -i "$idx" -lgc "0,$nuevo" >/dev/null 2>&1 \
+                # Competitivo en notebook: piso de MHz para que no caiga a 550-900 en partida (sirve en X11 y Wayland)
+                min=0; (( pct == 81 )) && min=$(( maxclk * 55 / 100 ))
+                nvidia-smi -i "$idx" -lgc "$min,$nuevo" >/dev/null 2>&1 \
                     && echo "GPU NVIDIA $idx: frecuencia máxima ${nuevo} MHz (${pct}%)"
             fi
         done
