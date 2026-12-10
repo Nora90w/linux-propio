@@ -107,6 +107,8 @@ aplicar_frecuencia() {
         max=$(cat "$c/cpuinfo_max_freq") || continue
         echo $(( max * pct / 100 )) > "$c/scaling_max_freq" 2>/dev/null && n=$((n+1))
     done
+    # Intel: tope global que no se pierde al cambiar perfil o sesión
+    [[ -w /sys/devices/system/cpu/intel_pstate/max_perf_pct ]] && echo "$pct" > /sys/devices/system/cpu/intel_pstate/max_perf_pct
     (( n )) && echo "CPU: frecuencia máxima al ${pct}% en $n núcleos"
 }
 
