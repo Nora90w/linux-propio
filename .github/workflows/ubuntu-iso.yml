@@ -66,12 +66,13 @@ jobs:
           if [ $r = 0 ]; then
             # Prueba dentro del live: pantalla principal, audio y Secure Boot
             printf 'nora\n' >&3; sleep 15; printf '\n' >&3
-            printf '%s\n' 'for i in $(seq 60); do pgrep -x xfce4-panel >/dev/null && break; sleep 5; done; sleep 30; export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority; echo "== PANTALLAS"; xrandr --listmonitors; echo "== AUDIO"; systemctl --user is-active pipewire pipewire-pulse wireplumber; wpctl status | sed -n "/Sinks/,/Sources/p"; echo "== SB"; mokutil --sb-state; cat /sys/kernel/security/lockdown; echo "== F""IN"' >&3
+            printf '%s\n' 'for i in $(seq 60); do pgrep -x xfce4-panel >/dev/null && break; sleep 5; done; sleep 30; export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority; echo "== PANTALLAS"; xrandr --listmonitors; echo "== AUDIO"; systemctl --user is-active pipewire pipewire-pulse wireplumber; wpctl status | sed -n "/Sinks/,/Sources/p"; echo "== SB"; mokutil --sb-state; cat /sys/kernel/security/lockdown; grep VKD3D /etc/environment; echo "== F""IN"' >&3
             for i in $(seq 90); do sleep 10; grep -aq "== FIN" /tmp/serie.log && break; done
             tr -d '\r' < /tmp/serie.log | sed -n '/== PANTALLAS/,/== FIN/p' | tee prueba.txt
             grep -qE 'Monitors: [1-9]' prueba.txt && grep -q '+\*' prueba.txt || { echo "FALLA: no hay pantalla principal"; r=3; }
             [ "$(grep -c '^active' prueba.txt)" -ge 3 ] || { echo "FALLA: audio (PipeWire) no está activo"; r=4; }
             grep -q 'SecureBoot enabled' prueba.txt || { echo "FALLA: Secure Boot"; r=5; }
+            grep -q '^VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains' prueba.txt || { echo "FALLA: falta VKD3D en /etc/environment"; r=6; }
           fi
           kill %1 2>/dev/null || true
           tr -d '\r' < /tmp/serie.log | grep -aiE "lockdown|secure|Linux version|login|error|panic" | head -30
