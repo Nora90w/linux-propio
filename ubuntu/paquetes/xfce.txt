@@ -21,4 +21,4 @@ elementary-xfce-icon-theme
 xdg-desktop-portal-gtk
 gvfs
 xfce-polkit
-xfce4-taskmanager
+resources
