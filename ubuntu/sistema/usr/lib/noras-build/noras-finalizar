@@ -33,6 +33,7 @@ rm -rf $P/nvidia-cerrado
 # Con NVIDIA: todo el escritorio y los juegos en la NVIDIA (HDMI/DP fluido en notebooks híbridos)
 if (( nv )); then prime-select nvidia || true
   mkdir -p /etc/X11/xorg.conf.d; printf 'Section "OutputClass"\n  Identifier "nvidia"\n  MatchDriver "nvidia-drm"\n  Driver "nvidia"\n  Option "PrimaryGPU" "yes"\nEndSection\n' > /etc/X11/xorg.conf.d/10-nvidia-primary.conf  # X corre en la NVIDIA (sin copia NVIDIA→Intel→HDMI)
+  /usr/lib/noras-build/noras-nvfbc  # captura NvFBC para OBS
   grep -q VKD3D_DISABLE_EXTENSIONS /etc/environment || echo VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains >> /etc/environment  # Fortnite DX12 sin tirones (solo NVIDIA)
 fi
 apt autoremove --purge

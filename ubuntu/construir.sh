@@ -56,6 +56,19 @@ KV=$(ls "$CH"/boot/vmlinuz-* | sed "s|.*/vmlinuz-||" | sort -V | tail -1)
 mkdir -p "$CH/usr/share/noras-build/nvidia-cerrado"
 en bash -c "cd /usr/share/noras-build/nvidia-cerrado && apt-get download linux-modules-nvidia-580-generic linux-modules-nvidia-580-$KV linux-objects-nvidia-580-$KV"
 
+# OBS + NVIDIA: captura NvFBC (plugin obs-nvfbc + parche keylase que se aplica al instalar si hay NVIDIA).
+# No toca el juego (no se inyecta como obs-vkcapture): el anticheat no lo ve.
+if en bash -c 'set -e; apt-get install -y cmake gcc make libc6-dev libobs-dev libvulkan-dev libxcb-randr0-dev libegl-dev git >/dev/null
+  cd /tmp && rm -rf obs-nvfbc && git clone -q --depth 1 https://github.com/PancakeTAS/obs-nvfbc-v30 obs-nvfbc && cd obs-nvfbc
+  L=$(ls /usr/lib/x86_64-linux-gnu/libnvidia-fbc.so.1 | head -1); ln -sf "$L" /usr/lib/x86_64-linux-gnu/libnvidia-fbc.so
+  cmake -B build -DCMAKE_BUILD_TYPE=Release >/dev/null && make -C build >/dev/null
+  install -Dm644 build/libobs-nvfbc.so /usr/lib/x86_64-linux-gnu/obs-plugins/obs-nvfbc.so
+  install -Dm644 build/libobs-nvfbc-pre.so /usr/lib/noras-build/libobs-nvfbc-pre.so
+  curl -fsSL https://raw.githubusercontent.com/keylase/nvidia-patch/master/patch-fbc.sh -o /usr/lib/noras-build/patch-fbc.sh; chmod 755 /usr/lib/noras-build/patch-fbc.sh
+  rm -rf /tmp/obs-nvfbc /usr/lib/x86_64-linux-gnu/libnvidia-fbc.so'; then echo "NvFBC: listo"; else echo "AVISO: NvFBC no se pudo armar, se sigue sin él"; fi
+en apt-get purge -y cmake gcc make libc6-dev libobs-dev libvulkan-dev libxcb-randr0-dev libegl-dev git >/dev/null 2>&1 || true
+en apt-get autoremove -y --purge >/dev/null 2>&1 || true
+
 # Archivos de Nora's Build
 cp -a "$R"/sistema/. "$CH/"; chmod 600 "$CH"/etc/netplan/*.yaml
 # Tecla Windows: abre el menú; Win+Tab cambia de ventana (como Windows)
