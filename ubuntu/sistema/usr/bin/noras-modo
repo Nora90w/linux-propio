@@ -8,7 +8,14 @@
 set -u
 CONF=/etc/noras-build/modo
 
+noras_nvidia_mizer() {
+    command -v nvidia-settings >/dev/null && [[ -n "${DISPLAY:-}" ]] || return 0
+    local m=0; [[ "$(cat "$CONF" 2>/dev/null || echo competitivo)" == competitivo ]] && m=1
+    nvidia-settings -a "[gpu:0]/GpuPowerMizerMode=$m" >/dev/null 2>&1 || true
+}
+
 modo="${1:-estado}"
+SIL=0; [[ "$modo" == aplicar-silencio ]] && { modo=aplicar; SIL=1; }
 [[ "$modo" == rendimiento ]] && modo=competitivo
 if [[ "$modo" == aplicar ]]; then
     modo=$(cat "$CONF" 2>/dev/null || echo competitivo)
@@ -22,6 +29,8 @@ if [[ "$modo" == perfil ]]; then
     esac
     sleep 3
     powerprofilesctl set "$p" 2>/dev/null || busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s "$p"
+    pkexec "$0" aplicar-silencio >/dev/null 2>&1
+    noras_nvidia_mizer
     exit 0
 fi
 
@@ -79,9 +88,7 @@ aplicar_cpu() {
     case "$pct" in
         70) tope=45000000 ;;
         85) tope=65000000 ;;
-        *)  # competitivo: devolver los picos al máximo de fábrica
-            tope=$(cat "$rapl/constraint_1_max_power_uw" 2>/dev/null) || return 0
-            [[ "$tope" =~ ^[1-9][0-9]*$ ]] || return 0 ;;
+        *)  tope=80000000 ;;  # competitivo: 80 W (el máximo de fábrica, ~115 W, lleva la CPU a 100 °C y la frena)
     esac
     echo "$tope" > "$rapl/constraint_1_power_limit_uw" 2>/dev/null \
         && echo "CPU: picos limitados a $((tope/1000000)) W"
@@ -114,15 +121,17 @@ case "$modo" in
         case "$modo" in
             fresco) aplicar_frecuencia 75 ;;
             equilibrado) aplicar_frecuencia 90 ;;   # CPU 90 %, PL2 65 W, GPU 85 %: más fresco y silencioso
-            competitivo) aplicar_frecuencia 100 ;;
+            competitivo) if ls /sys/class/power_supply/BAT* >/dev/null 2>&1; then aplicar_frecuencia 91; else aplicar_frecuencia 100; fi ;;
         esac
         # Energía por núcleo (EPP): competitivo responde al instante, equilibrado ahorra calor
         case "$modo" in competitivo) e=performance ;; equilibrado) e=balance_performance ;; *) e=power ;; esac
         for f in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do echo $e > "$f" 2>/dev/null; done
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
         echo "Modo $modo activado y guardado para los próximos arranques."
-        u=${PKEXEC_UID:-}
+        u=${PKEXEC_UID:-}; (( SIL )) && u=
         if [[ -n "$u" ]] && command -v notify-send >/dev/null; then
+            runuser -u "$(id -nu "$u")" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$u/bus" \
+                sh -c 'DISPLAY=:0 XAUTHORITY=$(getent passwd $(id -u) | cut -d: -f6)/.Xauthority nvidia-settings -a "[gpu:0]/GpuPowerMizerMode='"$([[ $modo == competitivo ]] && echo 1 || echo 0)"'" >/dev/null 2>&1; true' 2>/dev/null || true
             runuser -u "$(id -nu "$u")" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$u/bus" \
                 notify-send -a "Nora's Build" -i noras-build-logo "Modo ${modo^} activado" "Queda guardado para los próximos arranques." 2>/dev/null || true
         fi

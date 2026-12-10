@@ -1,0 +1,2 @@
+# Nora's Build: variables de juegos (VKD3D sin trabones, Reflex, caché de shaders) también en la sesión gráfica
+set -a; . /usr/lib/environment.d/90-noras-juegos.conf; set +a
