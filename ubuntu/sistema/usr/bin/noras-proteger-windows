@@ -1,22 +1,31 @@
 #!/bin/bash
-# Nora's Build: impide borrar un disco cuando el equipo tiene Windows.
-# Lo llama el instalador antes de tocar los discos, con la opción elegida
+# Nora's Build: protege Windows al elegir "Borrar disco". Lo llama el instalador antes de tocar los discos
 # (erase = borrar disco, alongside = junto a Windows, replace = reemplazar partición, manual).
+# - Si TODOS los discos tienen Windows: se bloquea (el disco borrado tendría Windows).
+# - Si hay otro disco sin Windows (p. ej. un disco de 300 GB aparte): pide confirmar que se eligió ese.
 eleccion="${1:-}"
 [[ "$eleccion" == erase ]] || exit 0
-
-hay_windows=0
-command -v os-prober >/dev/null && os-prober 2>/dev/null | grep -qi windows && hay_windows=1
-lsblk -rno FSTYPE 2>/dev/null | grep -qx ntfs && hay_windows=1
-for esp in $(lsblk -rno PATH,PARTTYPE 2>/dev/null | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1}'); do
-    m=$(mktemp -d); mount -o ro "$esp" "$m" 2>/dev/null && { [[ -d "$m/EFI/Microsoft" ]] && hay_windows=1; umount "$m"; }; rmdir "$m"
+LSBLK=${LSBLK:-lsblk}
+declare -A win
+for p in $($LSBLK -rnpo NAME,FSTYPE,TYPE 2>/dev/null | awk '$3=="part" && $2=="ntfs"{print $1}'); do win[$($LSBLK -nrpo PKNAME "$p")]=1; done
+for esp in $($LSBLK -rnpo NAME,PARTTYPE 2>/dev/null | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1}'); do
+    m=$(mktemp -d); mount -o ro "$esp" "$m" 2>/dev/null && { [[ -d "$m/EFI/Microsoft" ]] && win[$($LSBLK -nrpo PKNAME "$esp")]=1; umount "$m"; }; rmdir "$m"
 done
-
-if (( hay_windows )); then
+(( ${#win[@]} )) || exit 0
+desc() { $LSBLK -dnro SIZE,MODEL "$1" 2>/dev/null | tr '\n' ' '; }
+libres=(); for d in $($LSBLK -dnrpo NAME,TYPE,RM 2>/dev/null | awk '$2=="disk" && $3=="0"{print $1}'); do [[ -n "${win[$d]:-}" ]] || libres+=("$d"); done
+if (( ${#libres[@]} == 0 )); then
     echo "Nora's Build detuvo la instalación para proteger Windows: no se cambió nada."
-    echo "Elegiste 'Borrar disco' y en este equipo hay Windows."
+    echo "Elegiste 'Borrar disco' y el disco tiene Windows."
     echo "Vuelve atrás y elige 'Instalar junto a' o 'Reemplazar una partición'."
-    echo "Si de verdad quieres borrar todo, usa 'Particionado manual'."
     exit 1
 fi
-exit 0
+w=""; for d in "${!win[@]}"; do w+="  • $d  $(desc "$d")\n"; done
+l=""; for d in "${libres[@]}"; do l+="  • $d  $(desc "$d")\n"; done
+txt="<b>Windows está en:</b>\n$w\n<b>Discos sin Windows:</b>\n$l\n'Borrar disco' borra TODO el disco que elegiste arriba en el instalador.\nContinúa solo si elegiste un disco <b>sin Windows</b>."
+if command -v yad >/dev/null && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    yad --title="Nora's Build" --window-icon=noras-build-logo --image=dialog-warning --width=560 --center --on-top \
+        --button="Elegí un disco sin Windows, continuar:0" --button="Volver atrás:1" --text="$(printf "%b" "$txt")" && exit 0
+    echo "Instalación cancelada: no se cambió nada. Vuelve atrás y revisa el disco elegido."; exit 1
+fi
+printf "%b\n" "$txt" | sed 's/<[^>]*>//g'; exit 0
