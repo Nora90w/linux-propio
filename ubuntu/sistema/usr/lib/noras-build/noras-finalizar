@@ -7,13 +7,8 @@ P=/usr/share/noras-build
 ESC="${1:-xfce}"; [[ "$ESC" == plasma ]] || ESC=xfce
 apt() { apt-get -y -o Dpkg::Options::=--force-confold --no-download "$@"; }
 
-# 1) Escritorio: se quita el que no se eligió
-if [[ "$ESC" == plasma ]]; then
-  apt purge $(cat $P/xfce.txt) lightdm-gtk-greeter-settings 2>/dev/null || apt purge $(cat $P/xfce.txt)
-  S=plasma; [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || S=plasmax11
-else
-  apt purge $(cat $P/plasma.txt); S=xfce
-fi
+# 1) Escritorio: quedan los dos instalados (se cambia en la pantalla de inicio de sesión); el elegido es el de inicio
+if [[ "$ESC" == plasma ]]; then S=plasma; [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || S=plasmax11; else S=xfce; fi
 sed -i "s/^user-session=.*/user-session=$S/" /etc/lightdm/lightdm.conf.d/50-noras.conf
 
 # 2) Lo del USB ya no hace falta
