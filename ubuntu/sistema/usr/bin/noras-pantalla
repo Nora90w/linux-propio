@@ -2,6 +2,8 @@
 # Nora's Build: todas las pantallas encendidas; la externa (HDMI/DP/USB-C) principal a su máxima frecuencia y el resto extendido a la derecha.
 [[ "${XDG_SESSION_TYPE:-x11}" == x11 ]] || exit 0
 [[ $EUID -eq 0 ]] || sleep 3
+# NVIDIA como GPU principal (notebooks híbridos): la pantalla interna (Intel) recibe la imagen de la NVIDIA
+xrandr --listproviders | grep -q 'name:NVIDIA-0' && xrandr --listproviders | grep -q 'name:modesetting' && { xrandr --setprovideroutputsource modesetting NVIDIA-0; xrandr --auto; }
 mapfile -t S < <(xrandr | awk '/ connected/{print ($1~/^(eDP|LVDS|DSI)/?"1 ":"0 ") $1}' | sort -s -k1,1 | cut -d' ' -f2)
 ((${#S[@]})) || exit 0
 X=(); P=
