@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Nora's Build: monitor externo principal
-Exec=/usr/bin/noras-pantalla
+Exec=/usr/bin/noras-pantalla vigilar
 OnlyShowIn=XFCE;
 NoDisplay=true

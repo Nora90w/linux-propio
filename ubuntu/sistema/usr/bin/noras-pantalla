@@ -1,14 +1,25 @@
 #!/usr/bin/bash
-# Nora's Build: todas las pantallas encendidas; la externa (HDMI/DP/USB-C) principal a su máxima frecuencia y la del notebook extendida a la derecha.
+# Nora's Build: todas las pantallas encendidas; la externa (HDMI/DP/USB-C) principal a su máxima frecuencia y la del notebook
+# extendida a la derecha. Con "vigilar" (inicio de sesión) se reaplica al conectar o desconectar un monitor.
 [[ "${XDG_SESSION_TYPE:-x11}" == x11 ]] || exit 0
+aplicar() {
+ # NVIDIA como GPU principal (notebooks híbridos): la pantalla interna (Intel) recibe la imagen de la NVIDIA
+ xrandr --listproviders | grep -q 'name:NVIDIA-0' && xrandr --listproviders | grep -q 'name:modesetting' && { xrandr --setprovideroutputsource modesetting NVIDIA-0; xrandr --auto; }
+ local S X=() P= O M R
+ mapfile -t S < <(xrandr | awk '/ connected/{print ($1~/^(eDP|LVDS|DSI)/?"1 ":"0 ") $1}' | sort -s -k1,1 | cut -d' ' -f2)
+ ((${#S[@]})) || return 0
+ for O in "${S[@]}"; do
+  read -r M R < <(xrandr --current | awk -v o="$O" '$1==o{f=1;next} f&&/^[^ ]/{exit} f&&/^ +[0-9]+x/{m=$1; for(i=2;i<=NF;i++){g=$i; gsub(/[*+]/,"",g); if(g+0>r)r=g+0} print m, r; exit}')
+  X+=(--output "$O" --mode "$M" --rate "$R" ${P:+--right-of "$P"}); [[ -n $P ]] || X+=(--primary); P=$O
+ done
+ xrandr "${X[@]}"
+}
 [[ $EUID -eq 0 ]] || sleep 3
-# NVIDIA como GPU principal (notebooks híbridos): la pantalla interna (Intel) recibe la imagen de la NVIDIA
-xrandr --listproviders | grep -q 'name:NVIDIA-0' && xrandr --listproviders | grep -q 'name:modesetting' && { xrandr --setprovideroutputsource modesetting NVIDIA-0; xrandr --auto; }
-mapfile -t S < <(xrandr | awk '/ connected/{print ($1~/^(eDP|LVDS|DSI)/?"1 ":"0 ") $1}' | sort -s -k1,1 | cut -d' ' -f2)
-((${#S[@]})) || exit 0
-X=(); P=
-for O in "${S[@]}"; do
- read -r M R < <(xrandr | awk -v o="$O" '$1==o{f=1;next} f&&/^[^ ]/{exit} f&&/^ +[0-9]+x/{m=$1; for(i=2;i<=NF;i++){g=$i; gsub(/[*+]/,"",g); if(g+0>r)r=g+0} print m, r; exit}')
- X+=(--output "$O" --mode "$M" --rate "$R" ${P:+--right-of "$P"}); [[ -n $P ]] || X+=(--primary); P=$O
+aplicar
+[[ "${1:-}" == vigilar ]] || exit 0
+# Sin sondear los puertos (xrandr --current no lee EDID: no provoca tirones en juegos)
+A=$(xrandr --current | awk '/ connected/{print $1}')
+while sleep 3; do
+ B=$(xrandr --current | awk '/ connected/{print $1}')
+ [[ "$B" != "$A" ]] && { sleep 2; aplicar; A=$(xrandr --current | awk '/ connected/{print $1}'); }
 done
-xrandr "${X[@]}"
