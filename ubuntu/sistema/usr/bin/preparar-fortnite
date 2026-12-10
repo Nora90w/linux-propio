@@ -25,7 +25,7 @@ if ls /sys/class/iommu/ 2>/dev/null | grep -q .; then ok "IOMMU"
 else mal "$(t 'IOMMU apagado: activa VT-d (Intel) o AMD-Vi/IOMMU en la BIOS.' 'IOMMU off: enable VT-d (Intel) or AMD-Vi/IOMMU in the BIOS.')"; fi
 if mokutil --list-enrolled 2>/dev/null | grep -q .; then
   mal "$(t 'Hay llaves MOK enroladas (de otro Linux) y Fortnite las rechaza.' 'MOK keys are enrolled (from another Linux) and Fortnite rejects them.')"
-  read -r -p "$(t '¿Borrarlas ahora? Al reiniciar, en la pantalla azul: Reset MOK > Continue > Yes > clave nora > Reboot [S/n] ' 'Remove them now? On reboot, blue screen: Reset MOK > Continue > Yes > password nora > Reboot [Y/n] ')" r
+  read -r -p "$(t '¿Borrarlas ahora? Al reiniciar, en la pantalla azul: Reset MOK > Continue > Yes > tu clave nueva > Reboot [S/n] ' 'Remove them now? On reboot, blue screen: Reset MOK > Continue > Yes > your new password > Reboot [Y/n] ')" r
   [[ "$r" =~ ^[nN] ]] || { printf 'nora\nnora\n' | sudo mokutil --reset && t '  Listo: reinicia y sigue los pasos de la pantalla azul.' '  Done: reboot and follow the blue screen steps.'; echo; }
 else ok "$(t 'Sin llaves MOK' 'No MOK keys')"; fi
 if lspci -n 2>/dev/null | grep -q ' 10de:'; then
