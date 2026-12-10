@@ -1,8 +1,8 @@
 #!/usr/bin/bash
-# Nora's Build: EasyEffects en segundo plano con el perfil "Voz Nora" en el micrófono
+# Nora's Build: EasyEffects en segundo plano con el perfil "Voz Nora" en el micrófono y "Audio Nora" en la salida
 # (quita ruido de fondo, nivela la voz y evita que sature). La primera vez lo deja cargado.
 D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; mkdir -p "$D"
 easyeffects -w &
 sleep 6
-[[ -e "$D/microfono-listo" ]] || { easyeffects -l "Voz Nora" && touch "$D/microfono-listo"; }
+[[ -e "$D/microfono-listo" ]] || { easyeffects -l "Voz Nora"; easyeffects -l "Audio Nora"; touch "$D/microfono-listo"; }
 wait
