@@ -81,7 +81,7 @@ printf 'XKBMODEL="pc105"\nXKBLAYOUT="latam"\nXKBVARIANT=""\nXKBOPTIONS=""\n' > "
 ln -sf /usr/share/zoneinfo/America/Santiago "$CH/etc/localtime"
 
 # Servicios: modos de energía y GPU dedicada; fuera lo que gasta RAM/CPU sin aportar
-en systemctl enable noras-modo.service noras-gpu-dedicada.service
+en systemctl enable noras-modo.service noras-gpu-dedicada.service noras-apt-listas.service
 en systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer motd-news.timer 2>/dev/null || true
 en update-alternatives --set x-terminal-emulator /usr/bin/xfce4-terminal.wrapper 2>/dev/null || true
 
