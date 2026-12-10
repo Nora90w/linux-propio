@@ -78,13 +78,24 @@ aplicar_gpu() {
             fi
         done
     fi
-    # Intel integrada: comparte potencia con la CPU, la controla el perfil de energía.
+    # Intel integrada/Arc: tope de frecuencia (i915: gt_max_freq_mhz, xe: freq0/max_freq)
+    local g rp0 dst
+    for g in /sys/class/drm/card[0-9]*; do
+        if [[ -w "$g/gt_max_freq_mhz" ]]; then rp0=$(cat "$g/gt_RP0_freq_mhz" 2>/dev/null); dst=$g/gt_max_freq_mhz
+        else
+            dst=$(ls -d "$g"/device/tile*/gt*/freq0 2>/dev/null | head -1); [[ -n "$dst" && -w "$dst/max_freq" ]] || continue
+            rp0=$(cat "$dst/rp0_freq" 2>/dev/null); dst=$dst/max_freq
+        fi
+        [[ "$rp0" =~ ^[0-9]+$ ]] || continue
+        nuevo=$(( rp0 * pct / 100 ))
+        echo "$nuevo" > "$dst" 2>/dev/null && echo "GPU Intel: frecuencia máxima ${nuevo} MHz (${pct}%)"
+    done
 }
 
 aplicar_cpu() {
     # Solo notebooks (con batería): recorta los picos de potencia de la CPU (PL2 de
     # Intel), que suben mucho la temperatura y casi no dan FPS en juegos.
-    local pct=$1 rapl=/sys/class/powercap/intel-rapl:0 tope
+    local pct=$1 rapl=/sys/class/powercap/intel-rapl:0 tope  # AMD Zen también lo expone si el kernel lo permite
     ls /sys/class/power_supply/BAT* >/dev/null 2>&1 || return 0
     [[ -w "$rapl/constraint_1_power_limit_uw" ]] || return 0
     case "$pct" in
@@ -129,7 +140,14 @@ case "$modo" in
         esac
         # EPP: balance_performance en competitivo y equilibrado (con performance la CPU llegaba a 95-100 °C y frenaba más)
         case "$modo" in competitivo|equilibrado) e=balance_performance ;; *) e=power ;; esac
-        for f in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do [ -w "$f" ] && echo $e > "$f" 2>/dev/null; done  # Intel HWP y AMD amd-pstate-epp; sin EPP se salta
+        for f in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do [ -w "$f" ] && echo $e > "$f" 2>/dev/null; done  # Intel HWP y AMD amd-pstate-epp
+        # CPUs sin EPP (antiguas, acpi-cpufreq, amd-pstate pasivo): gobernador equivalente
+        for c in /sys/devices/system/cpu/cpu[0-9]*/cpufreq; do
+            [[ -e "$c/energy_performance_preference" || ! -w "$c/scaling_governor" ]] && continue
+            av=$(cat "$c/scaling_available_governors" 2>/dev/null)
+            [[ "$modo" == fresco ]] && g="conservative schedutil ondemand" || g="schedutil ondemand"
+            for x in $g; do [[ " $av " == *" $x "* ]] && { echo "$x" > "$c/scaling_governor" 2>/dev/null; break; }; done
+        done
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
         echo "Modo $modo activado y guardado para los próximos arranques."
         u=${PKEXEC_UID:-}; (( SIL )) && u=
