@@ -5,7 +5,7 @@ After=network-online.target
 ConditionPathExists=!/var/lib/apt/periodic/noras-listas
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/sh -c 'until apt-get -q update; do sleep 60; done; mkdir -p /var/lib/apt/periodic; touch /var/lib/apt/periodic/noras-listas'
+ExecStart=/usr/bin/sh -c 'until apt-get -q update; ls /var/lib/apt/lists/*resolute_main*Packages* >/dev/null 2>&1; do sleep 60; done; mkdir -p /var/lib/apt/periodic; touch /var/lib/apt/periodic/noras-listas'
 TimeoutStartSec=infinity
 [Install]
 WantedBy=multi-user.target
