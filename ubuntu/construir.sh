@@ -78,13 +78,13 @@ if [[ -f $K ]]; then en python3 - /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce
 import sys,re
 k=sys.argv[1]; s=open(k).read()
 C={"Super_L":"xfce4-popup-whiskermenu","&lt;Super&gt;e":"thunar","&lt;Super&gt;l":"xflock4","&lt;Super&gt;&lt;Shift&gt;s":"xfce4-screenshooter -r -c",
-   "Print":"xfce4-screenshooter -f","&lt;Primary&gt;&lt;Shift&gt;Escape":"resources","&lt;Super&gt;i":"xfce4-settings-manager","&lt;Super&gt;r":"xfce4-appfinder --collapsed"}
+   "Print":"xfce4-screenshooter -f","&lt;Primary&gt;&lt;Shift&gt;Escape":"resources","&lt;Super&gt;i":"xfce4-settings-manager"}
 W={"&lt;Super&gt;Tab":"cycle_windows_key","&lt;Super&gt;d":"show_desktop_key","&lt;Super&gt;Up":"maximize_window_key","&lt;Super&gt;Down":"hide_window_key",
    "&lt;Super&gt;Left":"tile_left_key","&lt;Super&gt;Right":"tile_right_key","&lt;Alt&gt;F4":"close_window_key"}
-for n in list(C)+list(W): s=re.sub(r'\n\s*<property name="%s" type="string" value="[^"]*"/>'%re.escape(n),'',s)
+for n in list(C)+list(W): s=re.sub(r'\n\s*<property name="%s" type="string" value="[^"]*"(/>|>.*?</property>)'%re.escape(n),'',s,flags=re.S)
 def add(sec,d):
     global s
-    m=re.search(r'(<property name="%s" type="empty">.*?<property name="custom" type="empty">)'%sec,s,re.S)
+    m=re.search(r'(<property name="%s" type="empty">.*?<property name="default" type="empty">)'%sec,s,re.S)
     s=s[:m.end()]+''.join('\n      <property name="%s" type="string" value="%s"/>'%(a,b) for a,b in d.items())+s[m.end():]
 add("commands",C); add("xfwm4",W); open(k,'w').write(s)
 PY
