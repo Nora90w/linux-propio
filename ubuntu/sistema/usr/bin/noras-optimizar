@@ -13,6 +13,8 @@ if (( EUID != 0 )); then
     elif (( t > 0 && t < 75 && ! subio )); then subio=1; pkexec "$0" "$f" >/dev/null
     else ok=1; break; fi
   done
+  # Si sigue caliente tras 4 rondas, igual deja aplicado el ajuste más estable posible con este resultado
+  (( ${ok:-0} )) || pkexec "$0" "$f" >/dev/null
   . /etc/noras-build/ajuste 2>/dev/null
   if (( ${ok:-0} )); then v="<b>Optimización correcta</b>\n\nCPU máx. ${t} °C · GPU máx. ${g} °C · frenadas térmicas: ${fr}\nAjuste: potencia ${PL2_DELTA:-0} W, frecuencia ${FREQ_DELTA:-0} % respecto al modo."
   else v="<b>Hay un problema</b>: aun con los límites más bajos llega a ${t} °C (GPU ${g} °C).\nRevisa la ventilación: polvo, pasta térmica o una base con ventilador para notebook."; fi
