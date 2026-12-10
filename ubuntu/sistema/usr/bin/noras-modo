@@ -34,11 +34,13 @@ if [[ "$modo" == perfil ]]; then
     exit 0
 fi
 
+NB=0; ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && NB=1   # notebook
+# Notebooks (benchmark HP Victus): Competitivo = GPU 81 %, CPU 91 %, PL2 65 W: mismos FPS, ~10 °C menos.
 pct_gpu() {
     case "$1" in
         fresco) echo 70 ;;
-        equilibrado) echo 85 ;;
-        competitivo) echo 100 ;;
+        equilibrado) (( NB )) && echo 75 || echo 85 ;;
+        competitivo) (( NB )) && echo 81 || echo 100 ;;
     esac
 }
 
@@ -87,8 +89,8 @@ aplicar_cpu() {
     [[ -w "$rapl/constraint_1_power_limit_uw" ]] || return 0
     case "$pct" in
         70) tope=45000000 ;;
-        85) tope=65000000 ;;
-        *)  tope=80000000 ;;  # competitivo: 80 W (el máximo de fábrica, ~115 W, lleva la CPU a 100 °C y la frena)
+        75) tope=55000000 ;;  # equilibrado
+        *)  tope=65000000 ;;  # competitivo: el máximo de fábrica (~115 W) lleva la CPU a 100 °C y la frena
     esac
     echo "$tope" > "$rapl/constraint_1_power_limit_uw" 2>/dev/null \
         && echo "CPU: picos limitados a $((tope/1000000)) W"
@@ -120,8 +122,8 @@ case "$modo" in
         aplicar_cpu "$(pct_gpu "$modo")"
         case "$modo" in
             fresco) aplicar_frecuencia 75 ;;
-            equilibrado) aplicar_frecuencia 90 ;;   # CPU 90 %, PL2 65 W, GPU 85 %: más fresco y silencioso
-            competitivo) if ls /sys/class/power_supply/BAT* >/dev/null 2>&1; then aplicar_frecuencia 91; else aplicar_frecuencia 100; fi ;;
+            equilibrado) (( NB )) && aplicar_frecuencia 85 || aplicar_frecuencia 90 ;;   # notebook: CPU 85 %, PL2 55 W, GPU 75 %
+            competitivo) (( NB )) && aplicar_frecuencia 91 || aplicar_frecuencia 100 ;;
         esac
         # Energía por núcleo (EPP): competitivo responde al instante, equilibrado ahorra calor
         case "$modo" in competitivo) e=performance ;; equilibrado) e=balance_performance ;; *) e=power ;; esac
