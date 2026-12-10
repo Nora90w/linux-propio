@@ -3,7 +3,7 @@
 #   $1 = carpeta de trabajo (mucho espacio)   $2 = carpeta con .deb de terceros (Epic, Discord...)
 set -euxo pipefail
 R=$(cd "$(dirname "$0")" && pwd); W=$1; DEBS=$2
-CH=$W/chroot; ISO=$W/iso; FECHA=$(date -u +%Y%m%d)
+CH=$W/chroot; ISO=$W/iso; FECHA=${FECHA:-$(date -u +%Y%m%d)}
 export DEBIAN_FRONTEND=noninteractive
 rm -rf "$CH" "$ISO"; mkdir -p "$CH" "$ISO"/{casper,.disk,boot/grub,EFI/boot}
 

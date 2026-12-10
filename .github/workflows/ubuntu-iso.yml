@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       subir: { description: "Subir a SourceForge", type: boolean, default: true }
+      fecha: { description: "Fecha del nombre (AAAAMMDD, vacío = hoy)", type: string, default: "" }
 concurrency: { group: ubuntu-iso, cancel-in-progress: true }
 jobs:
   iso:
@@ -39,7 +40,7 @@ jobs:
           for f in *.deb; do dpkg-deb -f "$f" Package Version; done; ls -la
       - name: Armar la ISO (contenedor Ubuntu 26.04)
         run: |
-          sudo docker run --rm --privileged -v /mnt/t:/mnt/t -v $PWD:/repo ubuntu:26.04 bash -c '
+          sudo docker run --rm --privileged -e FECHA=${{ inputs.fecha }} -v /mnt/t:/mnt/t -v $PWD:/repo ubuntu:26.04 bash -c '
             set -e; export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq && apt-get install -y -qq debootstrap squashfs-tools xorriso mtools dosfstools grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed grub-common >/dev/null
             bash /repo/ubuntu/construir.sh /mnt/t/w /mnt/t/debs'
