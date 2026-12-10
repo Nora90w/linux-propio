@@ -33,6 +33,8 @@ echo "steam steam/question select I AGREE" | en debconf-set-selections
 echo "steam steam/license note ''" | en debconf-set-selections
 lista() { grep -hv '^#' "$@" | xargs; }
 en apt-get install -y $(lista "$R"/paquetes/base.txt "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt)
+# Mezclador de audio: copia de los perfiles ACP con el "Mic Boost" en cero (la voz por jack no satura)
+en bash -c 'A=/usr/share/noras-build/acp-paths; mkdir -p $A && cp -a /usr/share/alsa-card-profile/mixer/paths/. $A/ && for f in $A/analog-input*.conf; do awk "/^\[Element /{b=(\$0 ~ /Boost/)} b && /^volume *=/{\$0=\"volume = zero\"} {print}" "$f" > "$f.t" && mv "$f.t" "$f"; done; grep -l "volume = zero" $A/analog-input*.conf | wc -l'
 rm -f "$CH/etc/resolv.conf"; cp /etc/resolv.conf "$CH/etc/resolv.conf"   # DNS para seguir armando
 
 if [[ -z "${SALTAR_TERCEROS:-}" ]]; then
