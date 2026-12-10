@@ -56,7 +56,7 @@ mkdir -p "$CH/usr/share/noras-build/nvidia-cerrado"
 en bash -c "cd /usr/share/noras-build/nvidia-cerrado && apt-get download linux-modules-nvidia-580-generic linux-modules-nvidia-580-$KV linux-objects-nvidia-580-$KV"
 
 # Archivos de Nora's Build
-cp -a "$R"/sistema/. "$CH/"
+cp -a "$R"/sistema/. "$CH/"; chmod 600 "$CH"/etc/netplan/*.yaml
 cp "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt "$CH/usr/share/noras-build/"
 mkdir -p "$CH/usr/share/backgrounds/noras-build" "$CH/etc/calamares/modules" "$CH/usr/share/calamares/branding"
 cp "$R"/marca/fondo-*.png "$CH/usr/share/backgrounds/noras-build/"
