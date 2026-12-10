@@ -1,8 +1,8 @@
 #!/usr/bin/bash
 # Modos de energía de Nora's Build. Controla CPU y GPU para que el equipo no se caliente.
 #   noras-modo fresco       -> CPU en ahorro y al 75% de frecuencia, GPU al 70%
-#   noras-modo equilibrado  -> CPU al 90% de frecuencia y PL2 65 W, GPU al 85%: fresco y fluido
-#   noras-modo competitivo  -> sin límites, máximo FPS (por defecto; "rendimiento" es el nombre antiguo)
+#   noras-modo equilibrado  -> más fresco y silencioso. PC: CPU 90 %, GPU 85 %. Notebook: CPU 85 %, PL2 55 W, GPU 75 %
+#   noras-modo competitivo  -> máximo FPS (por defecto). PC: sin límites. Notebook: CPU 91 %, PL2 65 W, GPU 81 % + PowerMizer máximo (probado en HP Victus: mismos FPS, ~10 °C menos)
 #   noras-modo aplicar      -> aplica el modo guardado (lo usa el servicio al arrancar)
 #   noras-modo estado       -> muestra el modo y los límites actuales
 set -u
@@ -73,9 +73,7 @@ aplicar_gpu() {
                 nvidia-smi -i "$idx" -rgc >/dev/null 2>&1 && echo "GPU NVIDIA $idx: frecuencia sin límite"
             else
                 nuevo=$(( maxclk * pct / 100 ))
-                # Competitivo en notebook: piso de MHz para que no caiga a 550-900 en partida (sirve en X11 y Wayland)
-                min=0; (( pct == 81 )) && min=$(( maxclk * 55 / 100 ))
-                nvidia-smi -i "$idx" -lgc "$min,$nuevo" >/dev/null 2>&1 \
+                nvidia-smi -i "$idx" -lgc "0,$nuevo" >/dev/null 2>&1 \
                     && echo "GPU NVIDIA $idx: frecuencia máxima ${nuevo} MHz (${pct}%)"
             fi
         done
