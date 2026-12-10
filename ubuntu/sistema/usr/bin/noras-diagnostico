@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+# Nora's Build: junta en un archivo del escritorio todo lo necesario para saber por qué falló algo
+# (juego que se cierra, sin audio, tirones). Sin contraseña ni terminal.
+D=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Escritorio"); mkdir -p "$D"; O="$D/diagnostico-noras-$(date +%Y%m%d-%H%M).txt"
+{
+echo "== Equipo"; cat /etc/os-release | grep PRETTY; uname -r; lscpu | grep -E 'Model name|^CPU\(s\)'; free -h; lspci -nn | grep -Ei 'vga|3d|audio'
+echo "== Modo"; noras-modo estado 2>&1 | head -20
+echo "== GPU"; nvidia-smi 2>&1 | head -20
+echo "== Secure Boot"; mokutil --sb-state 2>&1; cat /sys/kernel/security/lockdown
+echo "== Audio"; cat /proc/asound/cards; wpctl status 2>&1 | sed -n '/Audio/,/Video/p'; pactl get-default-sink; pactl get-default-source
+echo "== Errores del sistema"; journalctl -b -p 3 --no-pager 2>&1 | tail -60
+echo "== Kernel (NVIDIA Xid, memoria)"; journalctl -k -b --no-pager 2>&1 | grep -iE 'nvrm|xid|oom|killed process|segfault|gpu' | tail -30
+for f in $(find ~ \( -name 'FortniteGame*.log' -o -ipath '*easyanticheat*.log' -o -name 'steam-*.log' \) -mmin -360 2>/dev/null | head -6); do echo "== $f"; tail -80 "$f"; done
+} > "$O" 2>&1
+notify-send -i document-save "Diagnóstico listo" "Se guardó en el escritorio: ${O##*/}. Envíalo a quien te ayuda." 2>/dev/null
+xdg-open "$D" >/dev/null 2>&1 &

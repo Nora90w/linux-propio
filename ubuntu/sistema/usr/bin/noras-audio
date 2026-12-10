@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # Nora's Build: al iniciar sesión revisa que el audio tenga dispositivos. Si el kernel ve tarjetas de sonido
 # pero PipeWire/WirePlumber no (estado guardado roto, permisos), limpia el estado y reinicia el audio.
-sleep 8
+R=0; [[ "${1:-}" == reparar ]] && R=1 || sleep 8
 grep -q '^ *[0-9]' /proc/asound/cards 2>/dev/null || exit 0
 # Micrófono por jack (Realtek, etc.): de fábrica el Boost viene a +30 dB y la voz suena saturada. Una vez por
 # usuario: Boost de micrófono en 0 y Capture al 70 % en todas las tarjetas (probado en ALC897: suena bien).
@@ -14,13 +14,13 @@ mic() {
   done
   mkdir -p "${F%/*}" && touch "$F"
 }
-[[ -e "$F" ]] || mic
+[[ -e "$F" ]] && (( ! R )) || mic
 hay() { pw-dump 2>/dev/null | grep -q '"media.class": "Audio/\(Sink\|Source\)"'; }
-hay && exit 0
+(( R )) || { hay && exit 0; }
 for i in 1 2; do
   systemctl --user stop wireplumber pipewire-pulse pipewire 2>/dev/null
   rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/wireplumber"
   systemctl --user start pipewire pipewire-pulse wireplumber; sleep 5
-  hay && { mic; notify-send -i audio-card "Audio" "Se reparó la detección de audio." 2>/dev/null; exit 0; }
+  hay && { mic; pkill -x easyeffects; (setsid noras-microfono >/dev/null 2>&1 &); notify-send -i audio-card "Audio" "Audio reparado: micrófono y salida detectados." 2>/dev/null; exit 0; }
 done
 id -nG | grep -qw audio || notify-send -i dialog-warning "Audio" "Sin dispositivos de audio. Ejecuta: sudo usermod -aG audio $USER y reinicia." 2>/dev/null

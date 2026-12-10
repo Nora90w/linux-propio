@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Generar diagnóstico
+Comment=Crea un archivo en el escritorio para saber por qué falló un juego, el audio o el arranque
+Exec=/usr/bin/noras-diagnostico
+Icon=document-save
+Categories=System;Settings;
+Terminal=false

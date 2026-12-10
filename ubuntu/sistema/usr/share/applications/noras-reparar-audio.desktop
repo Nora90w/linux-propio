@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Reparar audio
+Comment=Vuelve a detectar micrófono y salida de audio y los deja bien configurados
+Exec=/usr/bin/noras-audio reparar
+Icon=audio-card
+Categories=System;Settings;
+Terminal=false

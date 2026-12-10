@@ -1,0 +1,27 @@
+#!/bin/bash
+# Nora's Build: instala/repara el arranque (shim firmado -> GRUB -> kernel de Canonical) sin tocar Windows.
+# Lo usan el instalador y 'Reparar arranque'.
+if [[ -d /sys/firmware/efi ]]; then
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --no-nvram
+  src=$(findmnt -no SOURCE /boot/efi); disk=/dev/$(lsblk -no PKNAME "$src"); part=$(cat /sys/class/block/$(basename "$src")/partition)
+  for n in $(efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})\*? (ubuntu|Nora.s Build( Lite)?)(\t|  |$).*/\1/Ip'); do efibootmgr -q -b "$n" -B; done
+  efibootmgr -q -c -d "$disk" -p "$part" -L "Nora's Build" -l '\EFI\ubuntu\shimx64.efi'
+  # GRUB robusto (placas Gigabyte/ASUS, varias EFI o restos de otro Ubuntu): si el UUID no aparece, busca el archivo
+  if u=$(findmnt -no UUID /boot) && [[ -n "$u" ]]; then pre=/grub; else u=$(findmnt -no UUID /); pre=/boot/grub; fi
+  stub="if search --no-floppy --fs-uuid --set=root $u; then true; else search --no-floppy --file --set=root $pre/grub.cfg; fi
+set prefix=(\$root)$pre
+configfile \$prefix/grub.cfg"
+  echo "$stub" > /boot/efi/EFI/ubuntu/grub.cfg
+  # Otras particiones EFI con una carpeta ubuntu vieja: se apunta al sistema nuevo (no se toca lo de Windows)
+  for d in $(lsblk -nrpo NAME,PARTTYPE | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1}'); do
+    [[ "$d" == "$src" ]] && continue; m=$(mktemp -d)
+    mount "$d" "$m" 2>/dev/null && { [[ -f "$m/EFI/ubuntu/grub.cfg" ]] && echo "$stub" > "$m/EFI/ubuntu/grub.cfg"; umount "$m"; }; rmdir "$m"
+  done
+  # Respaldo para placas que ignoran la entrada de arranque: solo en una EFI sin arranque de respaldo propio
+  if [[ ! -e /boot/efi/EFI/BOOT/BOOTX64.EFI && ! -e /boot/efi/EFI/Boot/bootx64.efi && ! -d /boot/efi/EFI/Microsoft ]]; then
+    mkdir -p /boot/efi/EFI/BOOT && cp /boot/efi/EFI/ubuntu/shimx64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI
+    cp /boot/efi/EFI/ubuntu/{grubx64.efi,mmx64.efi} /boot/efi/EFI/BOOT/ 2>/dev/null; echo "$stub" > /boot/efi/EFI/BOOT/grub.cfg
+  fi
+else
+  grub-install --target=i386-pc "/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")"
+fi
