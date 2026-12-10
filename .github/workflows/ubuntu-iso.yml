@@ -51,19 +51,31 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf >/dev/null
           sudo chmod 666 /dev/kvm || true
-          cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd /tmp/vars.fd
-          timeout 1500 qemu-system-x86_64 -enable-kvm -cpu host -machine q35,smm=on -m 6144 -smp 4 \
+          cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd /tmp/vars.fd; mkfifo /tmp/s.in /tmp/s.out
+          timeout 1800 qemu-system-x86_64 -enable-kvm -cpu host -machine q35,smm=on -m 6144 -smp 4 \
             -global driver=cfi.pflash01,property=secure,value=on \
             -drive if=pflash,format=raw,unit=0,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd,readonly=on \
             -drive if=pflash,format=raw,unit=1,file=/tmp/vars.fd \
-            -cdrom "$ISO" -boot d -display none -serial file:/tmp/serie.log -no-reboot &
+            -device virtio-vga,max_outputs=2 -audiodev none,id=a -device intel-hda -device hda-duplex,audiodev=a \
+            -cdrom "$ISO" -boot d -display none -serial pipe:/tmp/s -no-reboot &
+          exec 3>/tmp/s.in; cat /tmp/s.out > /tmp/serie.log &
           r=1; for i in $(seq 150); do sleep 10
             grep -aqiE "Security Violation|Verification failed|bad shim signature|Kernel panic" /tmp/serie.log && { r=2; break; }
-            grep -aqE "login: |Lockdown: .*integrity" /tmp/serie.log && grep -aq "login: " /tmp/serie.log && { r=0; break; }
-          done; kill %1 2>/dev/null || true
+            grep -aq "login: " /tmp/serie.log && { r=0; break; }
+          done
+          if [ $r = 0 ]; then
+            # Prueba dentro del live: pantalla principal, audio y Secure Boot
+            printf 'nora\n' >&3; sleep 15; printf '\n' >&3
+            printf '%s\n' 'for i in $(seq 60); do pgrep -x xfce4-panel >/dev/null && break; sleep 5; done; sleep 30; export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority; echo "== PANTALLAS"; xrandr --listmonitors; echo "== AUDIO"; systemctl --user is-active pipewire pipewire-pulse wireplumber; wpctl status | sed -n "/Sinks/,/Sources/p"; echo "== SB"; mokutil --sb-state; cat /sys/kernel/security/lockdown; echo "== F""IN"' >&3
+            for i in $(seq 90); do sleep 10; grep -aq "== FIN" /tmp/serie.log && break; done
+            tr -d '\r' < /tmp/serie.log | sed -n '/== PANTALLAS/,/== FIN/p' | tee prueba.txt
+            grep -qE 'Monitors: [1-9]' prueba.txt && grep -q '+\*' prueba.txt || { echo "FALLA: no hay pantalla principal"; r=3; }
+            [ "$(grep -c '^active' prueba.txt)" -ge 3 ] || { echo "FALLA: audio (PipeWire) no está activo"; r=4; }
+            grep -q 'SecureBoot enabled' prueba.txt || { echo "FALLA: Secure Boot"; r=5; }
+          fi
+          kill %1 2>/dev/null || true
           tr -d '\r' < /tmp/serie.log | grep -aiE "lockdown|secure|Linux version|login|error|panic" | head -30
-          tr -d '\r' < /tmp/serie.log | tail -15
-          [ $r = 0 ] && echo "OK: arrancó con Secure Boot" | tee -a $GITHUB_STEP_SUMMARY; exit $r
+          [ $r = 0 ] && echo "OK: arrancó con Secure Boot, pantalla principal y audio" | tee -a $GITHUB_STEP_SUMMARY; exit $r
       - name: Subir a SourceForge (solo reemplaza la Lite anterior)
         if: github.event_name == 'push' || inputs.subir
         run: |
