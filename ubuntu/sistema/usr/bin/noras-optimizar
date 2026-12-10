@@ -17,7 +17,7 @@ if (( EUID != 0 )); then
   (( ${ok:-0} )) || pkexec "$0" "$f" >/dev/null
   . /etc/noras-build/ajuste 2>/dev/null
   if (( ${ok:-0} )); then v="<b>Optimización correcta</b>\n\nCPU máx. ${t} °C · GPU máx. ${g} °C · frenadas térmicas: ${fr}\nAjuste: potencia ${PL2_DELTA:-0} W, frecuencia ${FREQ_DELTA:-0} % respecto al modo."
-  else v="<b>Hay un problema</b>: aun con los límites más bajos llega a ${t} °C (GPU ${g} °C).\nRevisa la ventilación: polvo, pasta térmica o una base con ventilador para notebook."; fi
+  else v="<b>Hay un problema</b>: llega a ${t} °C (GPU ${g} °C). Igual quedó aplicada la configuración más estable posible (potencia ${PL2_DELTA:-0} W, frecuencia ${FREQ_DELTA:-0} %).\nPara más FPS revisa la ventilación: polvo, pasta térmica o una base con ventilador para notebook."; fi
   yad --title="Optimizador Nora's Build" --image=preferences-system-performance --width=480 --center --button=Cerrar:0 --text="$(printf "%b" "$v")"
   exit 0
 fi
