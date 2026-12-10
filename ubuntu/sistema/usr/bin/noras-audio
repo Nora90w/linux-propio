@@ -3,6 +3,17 @@
 # pero PipeWire/WirePlumber no (estado guardado roto, permisos), limpia el estado y reinicia el audio.
 sleep 8
 grep -q '^ *[0-9]' /proc/asound/cards 2>/dev/null || exit 0
+# Micrófono por jack (Realtek, etc.): de fábrica el Boost viene a +30 dB y la voz suena saturada. Una vez por
+# usuario: Boost de micrófono en 0 y Capture al 70 % en todas las tarjetas (probado en ALC897: suena bien).
+F="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/mic-analogico-listo"
+if [[ ! -e "$F" ]]; then
+  for c in $(awk '/^ *[0-9]+ \[/{print $1}' /proc/asound/cards); do
+    amixer -c "$c" scontrols 2>/dev/null | sed -n "s/^Simple mixer control '\(.*\)',0$/\1/p" | while read -r n; do
+      case "$n" in *"Mic Boost"*|*"Boost Mic"*) amixer -q -c "$c" sset "$n" 0 ;; Capture) amixer -q -c "$c" sset Capture 70% cap ;; esac
+    done
+  done
+  mkdir -p "${F%/*}" && touch "$F"
+fi
 hay() { pw-dump 2>/dev/null | grep -q '"media.class": "Audio/\(Sink\|Source\)"'; }
 hay && exit 0
 for i in 1 2; do
