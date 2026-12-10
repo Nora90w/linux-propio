@@ -89,3 +89,7 @@ pavucontrol
 libspa-0.2-bluetooth
 mangohud
 nvtop
+piper
+ratbagd
+openrgb
+solaar
