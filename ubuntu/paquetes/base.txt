@@ -87,3 +87,5 @@ alsa-ucm-conf
 alsa-utils
 pavucontrol
 libspa-0.2-bluetooth
+mangohud
+nvtop

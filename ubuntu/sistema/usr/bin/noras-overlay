@@ -1,0 +1,5 @@
+#!/usr/bin/bash
+# Nora's Build: activa/desactiva el overlay de rendimiento (MangoHud) en todos los juegos
+F=~/.config/environment.d/90-noras-overlay.conf
+if [[ -f $F ]]; then rm -f "$F"; M="Overlay DESACTIVADO"; else mkdir -p "${F%/*}"; echo MANGOHUD=1 > "$F"; M="Overlay ACTIVADO (Shift derecho + F12 lo muestra u oculta)"; fi
+notify-send -i utilities-system-monitor "Nora's Build" "$M. Cierra sesión y vuelve a entrar para aplicarlo."
