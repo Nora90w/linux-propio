@@ -1,0 +1,35 @@
+#!/usr/bin/bash
+# Nora's Build: Optimizador. Con el resultado del benchmark ajusta los límites de ESTE equipo (sin tocar el anticheat):
+# muy caliente -> baja potencia/frecuencia; fresco -> devuelve margen. Sin benchmark: deja el perfil de fábrica.
+if (( EUID != 0 )); then
+  f="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/benchmark.txt"
+  [[ "${1:-}" == --medir ]] || { [[ -r "$f" ]] && exec pkexec "$0" "$f"; }
+  # Ciclo: medir -> ajustar -> volver a medir, hasta que el benchmark diga que está bien (máx. 4 rondas)
+  subio=0
+  for r in 1 2 3 4; do
+    noras-benchmark --solo-medir "Ronda $r de 4" || exit 1
+    t=$(sed -n 's/^CPU_TEMP_MAX=//p' "$f"); fr=$(sed -n 's/^FRENADAS=//p' "$f"); g=$(sed -n 's/^GPU_TEMP_MAX=//p' "$f")
+    if (( t >= 88 || fr > 50 || g >= 87 )); then pkexec "$0" "$f" >/dev/null
+    elif (( t > 0 && t < 75 && ! subio )); then subio=1; pkexec "$0" "$f" >/dev/null
+    else ok=1; break; fi
+  done
+  . /etc/noras-build/ajuste 2>/dev/null
+  if (( ${ok:-0} )); then v="<b>Optimización correcta</b>\n\nCPU máx. ${t} °C · GPU máx. ${g} °C · frenadas térmicas: ${fr}\nAjuste: potencia ${PL2_DELTA:-0} W, frecuencia ${FREQ_DELTA:-0} % respecto al modo."
+  else v="<b>Hay un problema</b>: aun con los límites más bajos llega a ${t} °C (GPU ${g} °C).\nRevisa la ventilación: polvo, pasta térmica o una base con ventilador para notebook."; fi
+  yad --title="Optimizador Nora's Build" --image=preferences-system-performance --width=480 --center --button=Cerrar:0 --text="$(printf "%b" "$v")"
+  exit 0
+fi
+R="${1:-}"; A=/etc/noras-build/ajuste; PL2_DELTA=0 FREQ_DELTA=0; [[ -r $A ]] && . $A
+CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0; [[ -r "$R" ]] && eval "$(grep -E '^[A-Z_]+=[0-9_:.-]*$' "$R")"
+t=$CPU_TEMP_MAX
+(( FRENADAS > 50 || GPU_TEMP_MAX >= 87 )) && (( t < 88 )) && t=88
+if   (( t >= 95 )); then PL2_DELTA=$((PL2_DELTA-10)) FREQ_DELTA=$((FREQ_DELTA-4))
+elif (( t >= 88 )); then PL2_DELTA=$((PL2_DELTA-5))  FREQ_DELTA=$((FREQ_DELTA-2))
+elif (( t > 0 && t < 75 )); then PL2_DELTA=$((PL2_DELTA+5)) FREQ_DELTA=$((FREQ_DELTA+2)); fi
+(( PL2_DELTA > 15 )) && PL2_DELTA=15; (( PL2_DELTA < -30 )) && PL2_DELTA=-30
+(( FREQ_DELTA > 9 )) && FREQ_DELTA=9; (( FREQ_DELTA < -20 )) && FREQ_DELTA=-20
+mkdir -p /etc/noras-build; printf 'PL2_DELTA=%d\nFREQ_DELTA=%d\n' $PL2_DELTA $FREQ_DELTA > $A
+noras-modo aplicar >/dev/null 2>&1
+m="Optimizado para este equipo (CPU máx. ${t} °C): potencia ${PL2_DELTA:+$PL2_DELTA} W, frecuencia ${FREQ_DELTA} % respecto al modo."
+u=$(id -nu "${PKEXEC_UID:-0}" 2>/dev/null); [[ -n "$u" && "$u" != root ]] && runuser -u "$u" -- env DISPLAY=:0 notify-send -i utilities-system-monitor "Optimizador Nora's Build" "$m" 2>/dev/null
+echo "$m"

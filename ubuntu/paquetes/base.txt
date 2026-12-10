@@ -31,6 +31,8 @@ plymouth-theme-spinner
 systemd-zram-generator
 power-profiles-daemon
 lm-sensors
+stress-ng
+glmark2-x11
 pciutils
 usbutils
 xserver-xorg-core

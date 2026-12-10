@@ -7,6 +7,8 @@
 #   noras-modo estado       -> muestra el modo y los límites actuales
 set -u
 CONF=/etc/noras-build/modo
+# Ajuste fino del Optimizador (según el benchmark de este equipo): PL2_DELTA en W, FREQ_DELTA en %
+PL2_DELTA=0 FREQ_DELTA=0; [[ -r /etc/noras-build/ajuste ]] && . /etc/noras-build/ajuste
 
 noras_nvidia_mizer() {
     command -v nvidia-settings >/dev/null && [[ -n "${DISPLAY:-}" ]] || return 0
@@ -103,6 +105,7 @@ aplicar_cpu() {
         75) tope=55000000 ;;  # equilibrado
         *)  tope=65000000 ;;  # competitivo: el máximo de fábrica (~115 W) lleva la CPU a 100 °C y la frena
     esac
+    tope=$(( tope + PL2_DELTA * 1000000 )); (( tope < 25000000 )) && tope=25000000
     echo "$tope" > "$rapl/constraint_1_power_limit_uw" 2>/dev/null \
         && echo "CPU: picos limitados a $((tope/1000000)) W"
 }
@@ -110,7 +113,8 @@ aplicar_cpu() {
 aplicar_frecuencia() {
     # Tope de frecuencia de la CPU (todas las marcas): así nunca llega al 100 % de su
     # turbo, que es donde más calienta y menos FPS aporta.
-    local pct=$1 c max n=0
+    local pct=$(( $1 + FREQ_DELTA )) c max n=0
+    (( pct > 100 )) && pct=100; (( pct < 50 )) && pct=50
     for c in /sys/devices/system/cpu/cpu[0-9]*/cpufreq; do
         [[ -w "$c/scaling_max_freq" ]] || continue
         max=$(cat "$c/cpuinfo_max_freq") || continue

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Benchmark Nora's Build
+Comment=Prueba de 60 s de CPU y GPU: temperatura, frecuencia, potencia y frenadas
+Exec=/usr/bin/noras-benchmark
+Icon=utilities-system-monitor
+Categories=System;Settings;
+Terminal=false
