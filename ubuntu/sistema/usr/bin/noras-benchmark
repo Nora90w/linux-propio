@@ -35,6 +35,8 @@ GPU_MHZ=$gclk
 MONITOR_HZ=${hz:-0}
 MODO=$(cat /etc/noras-build/modo 2>/dev/null || echo competitivo)
 EOT
+# Historial: cada medición queda guardada; el Optimizador sigue afinando desde el último ajuste
+. /etc/noras-build/ajuste 2>/dev/null; echo "$(date +%F_%H:%M) min=$((T/60)) cpu=${tmax}C ${w}W frenadas=$fr gpu=${gmax}C ${gclk}MHz modo=$(cat /etc/noras-build/modo 2>/dev/null) ajuste=${PL2_DELTA:-0}W/${FREQ_DELTA:-0}%" >> "$D/historial.txt"
 if (( tmax>=95 )); then v="Muy caliente: conviene bajar los límites."; elif (( tmax>=88 )); then v="Caliente: se puede afinar un poco."; elif (( tmax>0 && tmax<80 )); then v="Fresco: hay margen para más rendimiento."; else v="Temperatura correcta."; fi
 txt="<b>Resultado</b>\n\nCPU: máx. <b>${tmax} °C</b> · ${CPU_MHZ:-$((n?fsum/n:0))} MHz promedio · ${w} W · frenadas térmicas: ${fr}\nGPU: máx. <b>${gmax} °C</b> · ${gclk} MHz\nMonitor: ${hz:-?} Hz → tope de FPS recomendado en el juego: <b>$(( ${hz:-0}>0 ? hz-3 : 0 ))</b>\n\n$v\n\n¿Aplicar la optimización para este equipo?"
 [[ "${1:-}" == --solo-medir ]] && exit 0
