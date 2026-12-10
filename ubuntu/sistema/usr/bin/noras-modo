@@ -138,8 +138,8 @@ case "$modo" in
             equilibrado) (( NB )) && aplicar_frecuencia 85 || aplicar_frecuencia 90 ;;   # notebook: CPU 85 %, PL2 55 W, GPU 75 %
             competitivo) (( NB )) && aplicar_frecuencia 91 || aplicar_frecuencia 100 ;;
         esac
-        # EPP: balance_performance en competitivo y equilibrado (con performance la CPU llegaba a 95-100 °C y frenaba más)
-        case "$modo" in competitivo|equilibrado) e=balance_performance ;; *) e=power ;; esac
+        # EPP: notebooks balance_performance (con performance llegaban a 95-100 °C y frenaban); escritorio competitivo = performance
+        case "$modo" in competitivo) (( NB )) && e=balance_performance || e=performance ;; equilibrado) e=balance_performance ;; *) e=power ;; esac
         for f in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do [ -w "$f" ] && echo $e > "$f" 2>/dev/null; done  # Intel HWP y AMD amd-pstate-epp
         # CPUs sin EPP (antiguas, acpi-cpufreq, amd-pstate pasivo): gobernador equivalente
         for c in /sys/devices/system/cpu/cpu[0-9]*/cpufreq; do
