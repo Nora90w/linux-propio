@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # Modos de energía de Nora's Build. Controla CPU y GPU para que el equipo no se caliente.
 #   noras-modo fresco       -> CPU en ahorro y al 75% de frecuencia, GPU al 70%
-#   noras-modo equilibrado  -> CPU al 90% de frecuencia, GPU al 85% (por defecto: nunca al 100%)
+#   noras-modo equilibrado  -> CPU al 90% de frecuencia y PL2 65 W, GPU al 85%: fresco y fluido
 #   noras-modo competitivo  -> sin límites, máximo FPS (por defecto; "rendimiento" es el nombre antiguo)
 #   noras-modo aplicar      -> aplica el modo guardado (lo usa el servicio al arrancar)
 #   noras-modo estado       -> muestra el modo y los límites actuales
@@ -113,9 +113,12 @@ case "$modo" in
         aplicar_cpu "$(pct_gpu "$modo")"
         case "$modo" in
             fresco) aplicar_frecuencia 75 ;;
-            equilibrado) aplicar_frecuencia 100 ;;  # sin recortar frecuencia: solo potencia (PL2) y GPU
+            equilibrado) aplicar_frecuencia 90 ;;   # CPU 90 %, PL2 65 W, GPU 85 %: más fresco y silencioso
             competitivo) aplicar_frecuencia 100 ;;
         esac
+        # Energía por núcleo (EPP): competitivo responde al instante, equilibrado ahorra calor
+        case "$modo" in competitivo) e=performance ;; equilibrado) e=balance_performance ;; *) e=power ;; esac
+        for f in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do echo $e > "$f" 2>/dev/null; done
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
         echo "Modo $modo activado y guardado para los próximos arranques."
         u=${PKEXEC_UID:-}
