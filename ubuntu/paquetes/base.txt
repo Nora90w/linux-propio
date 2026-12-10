@@ -80,3 +80,10 @@ rsync
 btrfs-progs
 xfsprogs
 systemd-resolved
+dbus-user-session
+rtkit
+firmware-sof-signed
+alsa-ucm-conf
+alsa-utils
+pavucontrol
+libspa-0.2-bluetooth
