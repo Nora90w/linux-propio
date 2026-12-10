@@ -31,7 +31,9 @@ elif (( nv == 0 )); then    # sin NVIDIA (o muy antigua): fuera todo lo de NVIDI
 fi
 rm -rf $P/nvidia-cerrado
 # Con NVIDIA: todo el escritorio y los juegos en la NVIDIA (HDMI/DP fluido en notebooks híbridos)
-if (( nv )); then prime-select nvidia || true; fi
+if (( nv )); then prime-select nvidia || true
+  grep -q VKD3D_DISABLE_EXTENSIONS /etc/environment || echo VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains >> /etc/environment  # Fortnite DX12 sin tirones (solo NVIDIA)
+fi
 apt autoremove --purge
 
 # 4) Arranque: shim (Microsoft) -> GRUB -> kernel firmados por Canonical, como pide el anticheat.

@@ -58,7 +58,6 @@ en bash -c "cd /usr/share/noras-build/nvidia-cerrado && apt-get download linux-m
 
 # Archivos de Nora's Build
 cp -a "$R"/sistema/. "$CH/"; chmod 600 "$CH"/etc/netplan/*.yaml
-echo VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains >> "$CH/etc/environment"  # Fortnite DX12 sin tirones en NVIDIA (XFCE y Plasma)
 # Tecla Windows: abre el menú; Win+Tab cambia de ventana (como Windows)
 K="$CH/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
 [[ -f $K ]] && { sed -i '/name="Super_L"/d;/name="&lt;Primary&gt;&lt;Shift&gt;Escape"/d;/name="&lt;Super&gt;Tab"/d' "$K"; awk '/name="commands"/{s="c"} /name="xfwm4"/{s="w"} {print} /name="custom"/{if(s=="c")print "      <property name=\"Super_L\" type=\"string\" value=\"xfce4-popup-whiskermenu\"/>\n      <property name=\"&lt;Primary&gt;&lt;Shift&gt;Escape\" type=\"string\" value=\"resources\"/>"; if(s=="w")print "      <property name=\"&lt;Super&gt;Tab\" type=\"string\" value=\"cycle_windows_key\"/>"; s=""}' "$K" > "$K.n" && mv "$K.n" "$K"; }
