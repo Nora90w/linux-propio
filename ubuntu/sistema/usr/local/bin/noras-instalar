@@ -5,7 +5,7 @@ if sudo os-prober 2>/dev/null | grep -qi windows || lsblk -rno FSTYPE | grep -qx
     --button="Entendido, continuar:0" --button="Cancelar:1" --text="<b>Tu equipo tiene Windows. Para no perder nada:</b>
 
 • Elige <b>Instalar junto a</b> o <b>Reemplazar una partición</b> que puedas vaciar.
-• <b>Borrar disco</b> está bloqueado mientras haya Windows.
+• ¿Tienes otro disco para Linux (p. ej. de 300 GB)? Elígelo arriba y marca <b>Borrar disco</b>: crea todo solo. En el disco de Windows está bloqueado.
 • Para entrar a Windows: tecla del menú de arranque al prender (F9 en HP).
 • Guarda tu clave de BitLocker (aka.ms/myrecoverykey) por si Windows la pide." || exit 0
 fi
