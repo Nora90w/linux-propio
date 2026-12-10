@@ -42,8 +42,8 @@ apt autoremove --purge
 if [[ -d /sys/firmware/efi ]]; then
   grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --no-nvram
   src=$(findmnt -no SOURCE /boot/efi); disk=/dev/$(lsblk -no PKNAME "$src"); part=$(cat /sys/class/block/$(basename "$src")/partition)
-  for n in $(efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})\*? (ubuntu|Nora.s Build Lite).*/\1/Ip'); do efibootmgr -q -b "$n" -B; done
-  efibootmgr -q -c -d "$disk" -p "$part" -L "Nora's Build Lite" -l '\EFI\ubuntu\shimx64.efi'
+  for n in $(efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})\*? (ubuntu|Nora.s Build( Lite)?)(\t|  |$).*/\1/Ip'); do efibootmgr -q -b "$n" -B; done
+  efibootmgr -q -c -d "$disk" -p "$part" -L "Nora's Build" -l '\EFI\ubuntu\shimx64.efi'
 else
   grub-install --target=i386-pc "/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")"
 fi

@@ -1,4 +1,4 @@
-name: ISO Nora's Build Lite (Ubuntu 26.04 LTS)
+name: ISO Nora's Build (Ubuntu 26.04 LTS)
 # ISO compacta, instala SIN internet, escritorio a elegir (XFCE o Plasma). Sube UN archivo a SourceForge.
 on:
   push:
@@ -76,7 +76,7 @@ jobs:
           kill %1 2>/dev/null || true
           tr -d '\r' < /tmp/serie.log | grep -aiE "lockdown|secure|Linux version|login|error|panic" | head -30
           [ $r = 0 ] && echo "OK: arrancó con Secure Boot, pantalla principal y audio" | tee -a $GITHUB_STEP_SUMMARY; exit $r
-      - name: Subir a SourceForge (solo reemplaza la Lite anterior)
+      - name: Subir a SourceForge (reemplaza la versión Ubuntu anterior; nunca toca la de CachyOS)
         if: github.event_name == 'push' || inputs.subir
         run: |
           sudo apt-get install -y -qq sshpass >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq sshpass >/dev/null; }
@@ -86,5 +86,5 @@ jobs:
           [ "${OK:-0}" = 1 ]
           echo "Descarga: https://sourceforge.net/projects/$SF_PROJECT/files/$N/download" | tee -a $GITHUB_STEP_SUMMARY
           SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b - "$SF_USER@frs.sourceforge.net" <<< "ls -1 /home/frs/project/$SF_PROJECT" > sf.txt || true
-          for f in $(grep -oE 'noras-build-lite-[0-9]+\.iso(\.sha256)?' sf.txt | sort -u); do [ "$f" = "$N" ] || [ "$f" = "$N.sha256" ] || echo "rm /home/frs/project/$SF_PROJECT/$f"; done > borrar.txt
+          for f in $(grep -oE 'noras-build-(lite|ubuntu)-[0-9]+\.iso(\.sha256)?' sf.txt | sort -u); do [ "$f" = "$N" ] || [ "$f" = "$N.sha256" ] || echo "rm /home/frs/project/$SF_PROJECT/$f"; done > borrar.txt
           [ -s borrar.txt ] && SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b borrar.txt "$SF_USER@frs.sourceforge.net" || true

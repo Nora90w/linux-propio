@@ -4,5 +4,9 @@
 D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; mkdir -p "$D"
 easyeffects -w &
 sleep 6
-[[ -e "$D/microfono-listo" ]] || { easyeffects -l "Voz Nora"; easyeffects -l "Audio Nora"; touch "$D/microfono-listo"; }
+[[ -e "$D/microfono-listo" ]] || { easyeffects -l "Voz Nora"; easyeffects -l "Audio Nora"
+  # Volúmenes probados: micrófono USB (QuadCast) al 80 % y la fuente de EasyEffects al 100 % (150 % satura)
+  for id in $(pw-dump 2>/dev/null | python3 -c 'import json,sys;[print(o["id"]) for o in json.load(sys.stdin) if o.get("info",{}).get("props",{}).get("media.class")=="Audio/Source" and "usb" in o["info"]["props"].get("node.name","")]'); do wpctl set-volume "$id" 0.8; done
+  id=$(pw-dump 2>/dev/null | python3 -c 'import json,sys;[print(o["id"]) for o in json.load(sys.stdin) if o.get("info",{}).get("props",{}).get("node.name")=="easyeffects_source"]'); [[ -n $id ]] && wpctl set-volume "$id" 1.0
+  touch "$D/microfono-listo"; }
 wait

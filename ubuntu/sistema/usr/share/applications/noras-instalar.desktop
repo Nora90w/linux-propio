@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Instalar Nora's Build Lite
+Name=Instalar Nora's Build
 Exec=/usr/local/bin/noras-instalar
 Icon=noras-build-logo
 Categories=System;

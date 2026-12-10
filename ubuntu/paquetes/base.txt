@@ -96,3 +96,7 @@ solaar
 obs-plugins
 obs-pipewire-audio-capture
 vlc
+calf-plugins
+sound-theme-freedesktop
+libcanberra-gtk3-module
+libcanberra-pulse
