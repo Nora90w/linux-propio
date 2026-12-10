@@ -1,7 +1,11 @@
 #!/usr/bin/bash
 # Nora's Build: prueba corta y segura (60 s) de CPU + GPU. Mide temperatura, frecuencia, potencia y frenadas
 # térmicas, muestra el resultado y se lo pasa al Optimizador para afinar los límites de este equipo.
-D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; mkdir -p "$D"; R="$D/benchmark.txt"; T=${NORAS_BENCH_T:-60}
+D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; mkdir -p "$D"; R="$D/benchmark.txt"
+elegir() { yad --title="Benchmark Nora's Build" --form --center --width=380 --text="¿Cuánto dura cada medición?" \
+  --field="Minutos:CB" '1!5!10!15' --button=Empezar:0 --button=Cancelar:1 | cut -d'|' -f1; }
+[[ -z "${NORAS_BENCH_T:-}" && "${1:-}" != --solo-medir ]] && { m=$(elegir) || exit 1; export NORAS_BENCH_T=$(( ${m:-1} * 60 )); }
+T=${NORAS_BENCH_T:-60}
 cpu_t() { for h in /sys/class/hwmon/hwmon*; do case "$(cat $h/name)" in coretemp|k10temp|zenpower) cat $h/temp1_input; return;; esac; done; echo 0; }
 mhz() { awk '{s+=$1;n++} END{printf "%d", n?s/n/1000:0}' /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq; }
 rapl=/sys/class/powercap/intel-rapl:0/energy_uj; e0=$(cat $rapl 2>/dev/null || echo 0)
@@ -35,4 +39,4 @@ if (( tmax>=95 )); then v="Muy caliente: conviene bajar los límites."; elif (( 
 txt="<b>Resultado</b>\n\nCPU: máx. <b>${tmax} °C</b> · ${CPU_MHZ:-$((n?fsum/n:0))} MHz promedio · ${w} W · frenadas térmicas: ${fr}\nGPU: máx. <b>${gmax} °C</b> · ${gclk} MHz\nMonitor: ${hz:-?} Hz → tope de FPS recomendado en el juego: <b>$(( ${hz:-0}>0 ? hz-3 : 0 ))</b>\n\n$v\n\n¿Aplicar la optimización para este equipo?"
 [[ "${1:-}" == --solo-medir ]] && exit 0
 yad --title="Benchmark Nora's Build" --image=utilities-system-monitor --width=480 --center \
-    --text="$(printf "%b" "$txt")" --button="Optimizar:0" --button="Cerrar:1" && pkexec /usr/bin/noras-optimizar "$R"
+    --text="$(printf "%b" "$txt")" --button="Optimizar:0" --button="Cerrar:1" && exec /usr/bin/noras-optimizar --medir --ya-medido
