@@ -8,7 +8,10 @@ aplicar() {
  local S X=() P= O M R
  mapfile -t S < <(xrandr | awk '/ connected/{print ($1~/^(eDP|LVDS|DSI)/?"1 ":"0 ") $1}' | sort -s -k1,1 | cut -d' ' -f2)
  ((${#S[@]})) || return 0
+ # Opción personal: si existe ~/.config/noras-build/solo-externo, con monitor externo se apaga la pantalla del notebook
+ local SOLO=0; [[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/solo-externo" && ! ${S[0]} =~ ^(eDP|LVDS|DSI) ]] && SOLO=1
  for O in "${S[@]}"; do
+  if (( SOLO )) && [[ $O =~ ^(eDP|LVDS|DSI) ]]; then X+=(--output "$O" --off); continue; fi
   read -r M R < <(xrandr --current | awk -v o="$O" '$1==o{f=1;next} f&&/^[^ ]/{exit} f&&/^ +[0-9]+x/{m=$1; for(i=2;i<=NF;i++){g=$i; gsub(/[*+]/,"",g); if(g+0>r)r=g+0} print m, r; exit}')
   X+=(--output "$O" --mode "$M" --rate "$R" ${P:+--right-of "$P"}); [[ -n $P ]] || X+=(--primary); P=$O
  done
