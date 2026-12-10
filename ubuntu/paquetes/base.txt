@@ -85,6 +85,10 @@ rtkit
 firmware-sof-signed
 alsa-ucm-conf
 alsa-utils
+pulseaudio-utils
+libpam-systemd
+alsa-firmware-loaders
+linux-firmware
 pavucontrol
 libspa-0.2-bluetooth
 mangohud

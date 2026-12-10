@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+# Nora's Build: al iniciar sesión revisa que el audio tenga dispositivos. Si el kernel ve tarjetas de sonido
+# pero PipeWire/WirePlumber no (estado guardado roto, permisos), limpia el estado y reinicia el audio.
+sleep 8
+grep -q '^ *[0-9]' /proc/asound/cards 2>/dev/null || exit 0
+hay() { pw-dump 2>/dev/null | grep -q '"media.class": "Audio/\(Sink\|Source\)"'; }
+hay && exit 0
+for i in 1 2; do
+  systemctl --user stop wireplumber pipewire-pulse pipewire 2>/dev/null
+  rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/wireplumber"
+  systemctl --user start pipewire pipewire-pulse wireplumber; sleep 5
+  hay && { notify-send -i audio-card "Audio" "Se reparó la detección de audio." 2>/dev/null; exit 0; }
+done
+id -nG | grep -qw audio || notify-send -i dialog-warning "Audio" "Sin dispositivos de audio. Ejecuta: sudo usermod -aG audio $USER y reinicia." 2>/dev/null

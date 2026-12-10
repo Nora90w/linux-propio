@@ -87,5 +87,5 @@ jobs:
           [ "${OK:-0}" = 1 ]
           echo "Descarga: https://sourceforge.net/projects/$SF_PROJECT/files/$N/download" | tee -a $GITHUB_STEP_SUMMARY
           SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b - "$SF_USER@frs.sourceforge.net" <<< "ls -1 /home/frs/project/$SF_PROJECT" > sf.txt || true
-          for f in $(grep -oE 'noras-build-(lite|ubuntu)-[0-9]+\.iso(\.sha256)?' sf.txt | sort -u); do [ "$f" = "$N" ] || [ "$f" = "$N.sha256" ] || echo "rm /home/frs/project/$SF_PROJECT/$f"; done > borrar.txt
+          for f in $(grep -oE 'noras-build-(lite|ubuntu)-[0-9]+(-[0-9]+)?\.iso(\.sha256)?' sf.txt | sort -u); do [ "$f" = "$N" ] || [ "$f" = "$N.sha256" ] || echo "rm /home/frs/project/$SF_PROJECT/$f"; done > borrar.txt
           [ -s borrar.txt ] && SSHPASS="$SF_PASSWORD" sshpass -e sftp -o BatchMode=no -o StrictHostKeyChecking=accept-new -b borrar.txt "$SF_USER@frs.sourceforge.net" || true

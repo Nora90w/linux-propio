@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: revisar audio
+Exec=/usr/bin/noras-audio
+NoDisplay=true
+X-GNOME-Autostart-Phase=Applications
