@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Nora's Build: con monitor externo (HDMI/DP/USB-C) se usa ese, principal y a su máxima frecuencia; la pantalla del notebook se apaga. Sin externo, la del notebook.
+# Nora's Build: todas las pantallas encendidas; la externa (HDMI/DP/USB-C) principal a su máxima frecuencia y la del notebook extendida a la derecha.
 [[ "${XDG_SESSION_TYPE:-x11}" == x11 ]] || exit 0
 [[ $EUID -eq 0 ]] || sleep 3
 # NVIDIA como GPU principal (notebooks híbridos): la pantalla interna (Intel) recibe la imagen de la NVIDIA
@@ -7,9 +7,7 @@ xrandr --listproviders | grep -q 'name:NVIDIA-0' && xrandr --listproviders | gre
 mapfile -t S < <(xrandr | awk '/ connected/{print ($1~/^(eDP|LVDS|DSI)/?"1 ":"0 ") $1}' | sort -s -k1,1 | cut -d' ' -f2)
 ((${#S[@]})) || exit 0
 X=(); P=
-E=0; [[ ${S[0]} =~ ^(eDP|LVDS|DSI) ]] || E=1
 for O in "${S[@]}"; do
- if (( E )) && [[ $O =~ ^(eDP|LVDS|DSI) ]]; then X+=(--output "$O" --off); continue; fi
  read -r M R < <(xrandr | awk -v o="$O" '$1==o{f=1;next} f&&/^[^ ]/{exit} f&&/^ +[0-9]+x/{m=$1; for(i=2;i<=NF;i++){g=$i; gsub(/[*+]/,"",g); if(g+0>r)r=g+0} print m, r; exit}')
  X+=(--output "$O" --mode "$M" --rate "$R" ${P:+--right-of "$P"}); [[ -n $P ]] || X+=(--primary); P=$O
 done
