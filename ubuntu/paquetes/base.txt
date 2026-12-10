@@ -79,3 +79,4 @@ squashfs-tools
 rsync
 btrfs-progs
 xfsprogs
+systemd-resolved

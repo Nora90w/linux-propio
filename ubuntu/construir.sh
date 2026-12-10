@@ -33,6 +33,7 @@ echo "steam steam/question select I AGREE" | en debconf-set-selections
 echo "steam steam/license note ''" | en debconf-set-selections
 lista() { grep -hv '^#' "$@" | xargs; }
 en apt-get install -y $(lista "$R"/paquetes/base.txt "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt)
+rm -f "$CH/etc/resolv.conf"; cp /etc/resolv.conf "$CH/etc/resolv.conf"   # DNS para seguir armando
 
 if [[ -z "${SALTAR_TERCEROS:-}" ]]; then
 # Apps de terceros: Brave y Spotify con su repositorio (se actualizan solas); Epic y Discord .deb
@@ -82,11 +83,12 @@ ln -sf /usr/share/zoneinfo/America/Santiago "$CH/etc/localtime"
 # Servicios: modos de energía y GPU dedicada; fuera lo que gasta RAM/CPU sin aportar
 en systemctl enable noras-modo.service noras-gpu-dedicada.service
 en systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer motd-news.timer 2>/dev/null || true
-en systemctl mask ModemManager.service 2>/dev/null || true
+en update-alternatives --set x-terminal-emulator /usr/bin/xfce4-terminal.wrapper 2>/dev/null || true
 
 
 # Limpieza y kernel del USB
 rm -f "$CH/usr/sbin/policy-rc.d"
+ln -sf ../run/systemd/resolve/stub-resolv.conf "$CH/etc/resolv.conf"   # DNS del sistema (systemd-resolved)
 en apt-get clean; rm -rf "$CH"/var/lib/apt/lists/* "$CH"/var/cache/apt/*.bin "$CH"/var/log/*.log "$CH"/tmp/*
 rm -f "$CH/usr/sbin/update-initramfs"; en dpkg-divert --local --rename --remove /usr/sbin/update-initramfs
 en update-initramfs -c -k "$KV"
