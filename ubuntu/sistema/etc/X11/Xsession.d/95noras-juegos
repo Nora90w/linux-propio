@@ -1,2 +1,4 @@
 # Nora's Build: variables de juegos (VKD3D sin trabones, Reflex, caché de shaders) también en la sesión gráfica
 set -a; . /usr/lib/environment.d/90-noras-juegos.conf; set +a
+# Con NVIDIA: Fortnite DX12 sin tirones ni "GPU timeout" (también si /etc/environment no se leyó)
+[ -e /proc/driver/nvidia/version ] && export VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains

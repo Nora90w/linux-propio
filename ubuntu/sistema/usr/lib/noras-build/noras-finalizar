@@ -63,5 +63,7 @@ fi
 for us in $(awk -F: '$3>=1000 && $3<60000{print $1}' /etc/passwd); do usermod -aG audio,video,render,input "$us"; done
 update-initramfs -u -k all
 update-grub
+# Sin cierres silenciosos: systemd-oomd mata juegos grandes por "presión de memoria" aunque quede zram libre
+systemctl mask systemd-oomd.service systemd-oomd.socket 2>/dev/null || true
 systemctl enable noras-modo.service noras-gpu-dedicada.service
 exit 0
