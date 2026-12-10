@@ -22,3 +22,5 @@ xdg-desktop-portal-gtk
 gvfs
 xfce-polkit
 resources
+xfce4-appfinder
+light-locker

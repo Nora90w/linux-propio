@@ -71,9 +71,24 @@ en apt-get autoremove -y --purge >/dev/null 2>&1 || true
 
 # Archivos de Nora's Build
 cp -a "$R"/sistema/. "$CH/"; chmod 600 "$CH"/etc/netplan/*.yaml
-# Tecla Windows: abre el menú; Win+Tab cambia de ventana (como Windows)
+# Atajos como en Windows (XFCE): Win=menú, Win+E explorador, Win+D escritorio, Win+L bloquear, Win+Shift+S recorte,
+# Ctrl+Shift+Esc administrador de tareas, Win+Tab/Alt+Tab ventanas, Win+flechas acomodar, Win+I configuración
 K="$CH/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
-[[ -f $K ]] && { sed -i '/name="Super_L"/d;/name="&lt;Primary&gt;&lt;Shift&gt;Escape"/d;/name="&lt;Super&gt;Tab"/d' "$K"; awk '/name="commands"/{s="c"} /name="xfwm4"/{s="w"} {print} /name="custom"/{if(s=="c")print "      <property name=\"Super_L\" type=\"string\" value=\"xfce4-popup-whiskermenu\"/>\n      <property name=\"&lt;Primary&gt;&lt;Shift&gt;Escape\" type=\"string\" value=\"resources\"/>"; if(s=="w")print "      <property name=\"&lt;Super&gt;Tab\" type=\"string\" value=\"cycle_windows_key\"/>"; s=""}' "$K" > "$K.n" && mv "$K.n" "$K"; }
+if [[ -f $K ]]; then en python3 - /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml <<'PY'
+import sys,re
+k=sys.argv[1]; s=open(k).read()
+C={"Super_L":"xfce4-popup-whiskermenu","&lt;Super&gt;e":"thunar","&lt;Super&gt;l":"xflock4","&lt;Super&gt;&lt;Shift&gt;s":"xfce4-screenshooter -r -c",
+   "Print":"xfce4-screenshooter -f","&lt;Primary&gt;&lt;Shift&gt;Escape":"resources","&lt;Super&gt;i":"xfce4-settings-manager","&lt;Super&gt;r":"xfce4-appfinder --collapsed"}
+W={"&lt;Super&gt;Tab":"cycle_windows_key","&lt;Super&gt;d":"show_desktop_key","&lt;Super&gt;Up":"maximize_window_key","&lt;Super&gt;Down":"hide_window_key",
+   "&lt;Super&gt;Left":"tile_left_key","&lt;Super&gt;Right":"tile_right_key","&lt;Alt&gt;F4":"close_window_key"}
+for n in list(C)+list(W): s=re.sub(r'\n\s*<property name="%s" type="string" value="[^"]*"/>'%re.escape(n),'',s)
+def add(sec,d):
+    global s
+    m=re.search(r'(<property name="%s" type="empty">.*?<property name="custom" type="empty">)'%sec,s,re.S)
+    s=s[:m.end()]+''.join('\n      <property name="%s" type="string" value="%s"/>'%(a,b) for a,b in d.items())+s[m.end():]
+add("commands",C); add("xfwm4",W); open(k,'w').write(s)
+PY
+fi
 cp "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt "$CH/usr/share/noras-build/"
 mkdir -p "$CH/usr/share/backgrounds/noras-build" "$CH/etc/calamares/modules" "$CH/usr/share/calamares/branding"
 cp "$R"/marca/fondo-*.png "$CH/usr/share/backgrounds/noras-build/"
