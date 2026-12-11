@@ -8,7 +8,9 @@ if [[ "${1:-}" != --solo-medir && "${1:-}" != --jugando ]]; then
                                  || { N=Benchmark; X=--solo-medir; TX="Prueba de CPU y GPU a fondo. No uses el equipo mientras mide."; }
   m=$(yad --title="$N Nora's Build" --form --center --width=420 --image=utilities-system-monitor --text="<b>$N</b>\n$TX" \
       --field="Minutos:CB" '5!1!10!15' --button=Empezar:0 --button=Cancelar:1 | cut -d'|' -f1) || exit 1
-  "$0" $X $((m*60)) 0 $((m*60)) | yad --title="$N Nora's Build" --progress --auto-close --no-buttons --center --width=460 --text="$N..."
+  "$0" $X $((m*60)) 0 $((m*60)) | yad --title="$N Nora's Build" --progress --auto-close --center --width=460 --text="$N..." --button="Detener:1"
+  if (( PIPESTATUS[1] )); then pkill -u "$(id -u)" -f 'noras-benchmark --(solo-medir|jugando)'; pkill -u "$(id -u)" -x stress-ng; pkill -u "$(id -u)" -x glmark2
+    yad --title="$N" --center --text="Se detuvo y se cerró por completo (no queda nada en segundo plano)." --button=OK --timeout=5; exit 0; fi
   F="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/benchmark.txt"
   if [[ $X == --jugando ]]; then . "$F"; I="${F%/*}/informe.txt"
     { echo "INFORME DE TU PARTIDA (solo con el juego en pantalla)"

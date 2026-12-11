@@ -26,7 +26,7 @@ paso() {   # un resultado (Benchmark, Medir jugando o pegado): si es el mejor lo
 # Si una prueba quedó a medias (ventana cerrada, apagado, error): al iniciar sesión vuelve solo al MEJOR ajuste
 mejor() { read -r bp bf _ < "$M" 2>/dev/null && pkexec "$0" --fijar $bp $bf; rm -f "$D/probando"; }
 [[ $1 == --restaurar ]] && { [[ -e $D/probando ]] && mejor; exit 0; }
-trap '[[ -e $D/probando ]] && { pkill -u $USER -f 'noras-benchmark --solo-medir'; pkill -u $USER -x stress-ng; pkill -u $USER -x glmark2; mejor; }' EXIT
+trap '[[ -e $D/probando ]] && { yad --title=Optimizador --center --text="Se detuvo y se cerró por completo. Quedó el mejor ajuste." --button=OK --timeout=5 & pkill -u $USER -f 'noras-benchmark --solo-medir'; pkill -u $USER -x stress-ng; pkill -u $USER -x glmark2; mejor; }' EXIT
 ult=$(tail -1 "$D/historial.txt" 2>/dev/null)
 if [[ ! -s $R && $1 != --usar ]]; then   # primero hay que medir: con eso optimiza
   Y --text="<b>Primero mide este equipo.</b>\nEl Optimizador usa los resultados para ajustar. Elige cómo medir:" --button="Medir jugando (recomendado):2" --button="Benchmark:3" --button=Cancelar:1; case $? in
