@@ -17,7 +17,7 @@ if [[ "${1:-}" != --solo-medir && "${1:-}" != --jugando ]]; then
     { echo "INFORME DE TU PARTIDA (solo con el juego en pantalla)"
       ((FPS_MUESTRAS)) && echo "FPS: mínimo $FPS_MIN · promedio $FPS_PROM · máximo $FPS_MAX · 1 % low $FPS_1LOW ($FPS_MUESTRAS lecturas)" \
                        || echo "FPS: no se pudieron leer. Activa en Fortnite: Ajustes → Pantalla → Mostrar FPS / Estadísticas de rendimiento."
-      echo "CPU: uso $CPU_USO % · $CPU_MHZ_PROM MHz · máx. $CPU_TEMP_MAX °C · frenadas por temperatura: $FRENADAS"
+      echo "CPU: uso $CPU_USO % · $CPU_MHZ_PROM MHz$( ((CPU_W_PROM)) && echo " · $CPU_W_PROM W") · máx. $CPU_TEMP_MAX °C · frenadas por temperatura: $FRENADAS"
       echo "GPU: uso $GPU_USO % · $GPU_MHZ MHz · máx. $GPU_TEMP_MAX °C · tirones: $TIRONES"
       echo "RAM: $RAM_USO %"
       ((FPS_MUESTRAS && !FPS_TOPE)) && echo "Pocas lecturas de FPS ($FPS_MUESTRAS): el tope no se cambió. Juega una partida más larga."
