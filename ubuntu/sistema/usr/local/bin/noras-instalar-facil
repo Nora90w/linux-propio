@@ -21,12 +21,12 @@ opciones() {   # una línea por destino posible: ID|Descripción
     else echo "$d|Disco completo $ti $sz $mo ($so: se borra entero)"; fi
     lsblk -nrpo NAME,TYPE,FSTYPE,SIZE,PARTTYPE,LABEL "$d" | while read -r n t f s pt lb; do
       [[ $t == part ]] || continue; case " $MS $ESP_T " in *" ${pt,,} "*) continue;; esac
-      [[ $f == ntfs ]] && { mx=$(tam_max "partirwin:$n"); (( mx >= 30720 )) && echo "partirwin:$n|Partir Windows $n ($s): le quita ~$((mx/1024)) GB de espacio LIBRE (sus archivos y Windows siguen)"; }
+      [[ $f == ntfs ]] && { mx=$(tam_max "partirwin:$n"); (( mx >= 30720 )) && echo "partirwin:$n|➕ CREAR PARTICIÓN NUEVA achicando Windows $n ($s): hasta ~$((mx/1024)) GB, tú eliges cuántos (Windows y sus archivos siguen)"; }
       case $f in ntfs|BitLocker|vfat|crypto_LUKS) continue;; esac
       (( $(lsblk -bdnro SIZE "$n") >= 30000000000 )) && echo "$n|Partición $s ${f:-vacía} ${lb//\\x20/ } $(sistemas "$n") en $ti (se borra y se usa para Nora's Build)"
-      [[ $f == ext4 ]] && { lib=$(dumpe2fs -h "$n" 2>/dev/null | awk -F: '/^Free blocks/{f=$2}/^Block size/{b=$2}END{printf "%d",f*b/1048576}'); (( lib - 5120 >= 30720 )) && echo "partir:$n|Partir $n ($s ext4 ${lb//\\x20/ }): conserva sus archivos, usa ~$(( (lib-5120)/1024 )) GB libres"; }
+      [[ $f == ext4 ]] && { lib=$(dumpe2fs -h "$n" 2>/dev/null | awk -F: '/^Free blocks/{f=$2}/^Block size/{b=$2}END{printf "%d",f*b/1048576}'); (( lib - 5120 >= 30720 )) && echo "partir:$n|➕ CREAR PARTICIÓN NUEVA achicando $n ($s ext4 ${lb//\\x20/ }): hasta ~$(( (lib-5120)/1024 )) GB, tú eliges cuántos (sus archivos siguen)"; }
     done
-    parted -sm "$d" unit B print free 2>/dev/null | awk -F: -v d="$d" '$5=="free;"{a=$2+0;b=$3+0; if(b-a>=30e9) printf "libre:%s:%d:%d|Espacio libre %.0f GB en %s\n",d,a,b,(b-a)/1e9,d}'
+    parted -sm "$d" unit B print free 2>/dev/null | awk -F: -v d="$d" '$5=="free;"{a=$2+0;b=$3+0; if(b-a>=30e9) printf "libre:%s:%d:%d|➕ CREAR PARTICIÓN NUEVA en espacio libre: %.0f GB en %s, tú eliges cuántos\n",d,a,b,(b-a)/1e9,d}'
   done
 }
 [[ $1 == --listar ]] && { opciones; exit 0; }
@@ -37,7 +37,7 @@ if [[ $1 == --auto ]]; then DEST=$2 U=$3 PW=$4 NOM=$3 EQ=noras-pc ESC=xfce TAM=$
 else
   mapfile -t OP < <(opciones)
   (( ${#OP[@]} )) || { Y --text="No hay espacio para instalar (mínimo 30 GB).\nEn Windows: Administración de discos → Reducir volumen, y vuelve a intentarlo." --button=Cerrar; exit 1; }
-  DEST=$(printf '%s\n' "${OP[@]}" | tr '|' '\n' | Y --list --width=760 --height=460 --text="<b>¿Dónde instalo Nora's Build?</b>\nWindows solo se toca si eliges «Partir Windows» o «BORRA WINDOWS».\n\n<small>$(resumen | sed 's/&/y/g')</small>" \
+  DEST=$(printf '%s\n' "${OP[@]}" | awk -F"|" '{print ($2 ~ /^➕/ ? 0 : 1) "\t" NR "\t" $0}' | sort -k1,1n -k2,2n | cut -f3- | tr '|' '\n' | Y --list --width=760 --height=460 --text="<b>¿Dónde instalo Nora's Build?</b>\nWindows solo se toca si eliges «Partir Windows» o «BORRA WINDOWS».\n\n<small>$(resumen | sed 's/&/y/g')</small>" \
          --column=ID --column=Dónde --hide-column=1 --print-column=1 --separator= --button=Siguiente:0 --button=Cancelar:1) || exit 0
   [[ -n $DEST ]] || exit 0
   MX=$(tam_max "$DEST"); TAM=$(Y --form --text="<b>¿Cuánto espacio le das a Nora's Build?</b>\nMáximo: $MX MB ($((MX/1024)) GB). Lo que sobre queda libre.\nMínimo recomendado: 30720 MB (30 GB)." \
