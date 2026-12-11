@@ -33,6 +33,8 @@ if (( nv )); then prime-select nvidia || true
 fi
 apt autoremove --purge
 
+# Con Windows en el equipo: reloj en hora local (si no, Windows y Linux se desfasan unas horas)
+lsblk -nro FSTYPE 2>/dev/null | grep -qx ntfs && printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
 # 4) Arranque: shim (Microsoft) -> GRUB -> kernel firmados por Canonical, como pide el anticheat.
 #    Sin tocar llaves ni el arranque de Windows. Entrada "Nora's Build" primera.
 /usr/lib/noras-build/noras-arranque

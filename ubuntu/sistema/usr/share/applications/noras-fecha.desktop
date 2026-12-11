@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Fecha y hora
+Comment=Cambiar la fecha, la hora y la zona horaria
+Exec=noras-fecha
+Icon=preferences-system-time
+Categories=Settings;
+Terminal=false

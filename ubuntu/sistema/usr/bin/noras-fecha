@@ -1,0 +1,13 @@
+#!/usr/bin/bash
+# Nora's Build: cambiar fecha, hora y zona horaria como en Windows (XFCE y Plasma).
+auto=$(timedatectl show -p NTP --value); z=$(timedatectl show -p Timezone --value)
+o=$(yad --title="Fecha y hora" --form --center --width=380 --image=preferences-system-time \
+  --field="Ajustar la hora automáticamente (internet):CHK" "$([[ $auto == yes ]] && echo TRUE || echo FALSE)" \
+  --field="Fecha:DT" "$(date +%d/%m/%Y)" --date-format=%d/%m/%Y --field="Hora (HH:MM):" "$(date +%H:%M)" \
+  --field="Zona horaria:CBE" "$z!$(timedatectl list-timezones | grep -E '^America/' | tr '\n' '!')Europe/Madrid!UTC" \
+  --button=Aplicar:0 --button=Cancelar:1) || exit 0
+IFS='|' read -r a f h zn <<< "$o"
+[[ -n $zn && $zn != "$z" ]] && timedatectl set-timezone "$zn"
+if [[ $a == TRUE ]]; then timedatectl set-ntp true
+else timedatectl set-ntp false; IFS=/ read -r d m y <<< "$f"; timedatectl set-time "$y-$m-$d $h:00"; fi
+notify-send -i preferences-system-time "Fecha y hora" "$(date '+%A %d/%m/%Y %H:%M')" 2>/dev/null
