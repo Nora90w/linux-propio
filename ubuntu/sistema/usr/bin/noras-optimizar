@@ -58,5 +58,5 @@ read -r ok t g fr bp bf < "$O"
 ((ok)) && v="<b>Optimización correcta</b>\n\nCPU máx. $t °C · GPU máx. $g °C · frenadas/tirones: $fr" \
        || { v="<b>Quedó el ajuste más estable posible</b>: llega a $t °C (GPU $g °C), frenadas/tirones: $fr.\nEn notebooks gamer 85-92 °C jugando es normal."
             W=0; eval "$(grep -E '^CPU_W_PROM=[0-9]+$' "$R" 2>/dev/null)"; ((t>=95 && W>0 && W<35)) && v+="\nSe calienta mucho incluso con poca potencia ($W W): podría ayudar revisar la ventilación."; }
-hz=$(xrandr --current 2>/dev/null | grep -o '[0-9.]*\*' | head -1 | cut -d. -f1); tp=$(( ${hz:-63}>3 ? ${hz:-63}-3 : 60 )); c=$((LIM==93?162:180)); ((tp>c)) && tp=$c
+hz=$(xrandr --current 2>/dev/null | grep -o '[0-9.]*\*' | head -1 | cut -d. -f1); tp=$(( ${hz:-63}>3 ? ${hz:-63}-3 : 60 )); c=$((LIM==93?160:180)); ((tp>c)) && tp=$c
 Y --button=Cerrar:0 --text="$(printf "%b" "$v\nAjuste guardado: potencia $bp W, frecuencia $bf % respecto al modo.\nTope de FPS recomendado en el juego (FPS parejos): <b>$tp</b>")"
