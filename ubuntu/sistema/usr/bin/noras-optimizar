@@ -16,8 +16,8 @@ if (( EUID == 0 )); then   # root: "--fijar P F" o "archivo-resultado" (calcula 
 fi
 D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; R=$D/benchmark.txt; M=$D/mejor; O=$D/veredicto; mkdir -p "$D"
 Y() { yad --title="Optimizador Nora's Build" --center --width=480 --image=preferences-system-performance "$@"; }
-puntos() { local CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0 CPU_MHZ_PROM=0 GPU_MHZ=0 GPU_USO=0 TIRONES=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"
-  est=$(( CPU_TEMP_MAX<LIM && FRENADAS<=50 && GPU_TEMP_MAX<87 && TIRONES<5 )); s=$(( est*100000 + GPU_USO*30 + CPU_MHZ_PROM + GPU_MHZ - TIRONES*300 - (est?0:CPU_TEMP_MAX*100) ))
+puntos() { local CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0 CPU_MHZ_PROM=0 GPU_MHZ=0 GPU_USO=0 TIRONES=0 FPS_1LOW=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"
+  est=$(( CPU_TEMP_MAX<LIM && FRENADAS<=50 && GPU_TEMP_MAX<87 && TIRONES<5 )); s=$(( est*100000 + FPS_1LOW*60 + GPU_USO*30 + CPU_MHZ_PROM + GPU_MHZ - TIRONES*300 - (est?0:CPU_TEMP_MAX*100) ))
   echo "$est $s $CPU_TEMP_MAX $GPU_TEMP_MAX $((FRENADAS+TIRONES))"; }
 paso() {   # un resultado (Benchmark, Medir jugando o pegado): si es el mejor lo guarda y prueba un paso más; si es peor vuelve al mejor
   read -r est s t g fr < <(puntos "$1"); read -r bp bf bs < "$M" 2>/dev/null || bs=-999999; PL2_DELTA=0 FREQ_DELTA=0; . $A 2>/dev/null

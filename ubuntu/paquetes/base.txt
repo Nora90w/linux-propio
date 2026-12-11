@@ -108,3 +108,6 @@ sound-theme-freedesktop
 libcanberra-gtk3-module
 libcanberra-pulse
 xclip
+tesseract-ocr
+imagemagick
+xdotool
