@@ -38,11 +38,10 @@ en bash -c 'A=/usr/share/noras-build/acp-paths; mkdir -p $A && cp -a /usr/share/
 rm -f "$CH/etc/resolv.conf"; cp /etc/resolv.conf "$CH/etc/resolv.conf"   # DNS para seguir armando
 
 if [[ -z "${SALTAR_TERCEROS:-}" ]]; then
-  # Spotify (Flatpak) incluido: se instala en el sistema del USB desde el armador, queda en el menú sin internet ni cerrar sesión
-  { command -v flatpak >/dev/null || apt-get install -y -qq flatpak >/dev/null; } && export FLATPAK_SYSTEM_DIR="$CH/var/lib/flatpak" && \
+  # Spotify: .deb (liviano). Solo si su repositorio no se pudo verificar, va por Flatpak (~0,55 GB más)
+  [[ -s "$DEBS/spotify.gpg" ]] || { { command -v flatpak >/dev/null || apt-get install -y -qq flatpak >/dev/null; } && export FLATPAK_SYSTEM_DIR="$CH/var/lib/flatpak" && \
     flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo && \
-    flatpak install --system -y --noninteractive flathub com.spotify.Client; unset FLATPAK_SYSTEM_DIR
-  ls "$CH"/var/lib/flatpak/exports/share/applications/ 2>/dev/null | grep -i spotify || echo "AVISO: Spotify no se pudo incluir"
+    flatpak install --system -y --noninteractive flathub com.spotify.Client; unset FLATPAK_SYSTEM_DIR; }
 # Apps de terceros: Brave y Spotify con su repositorio (se actualizan solas); Epic y Discord .deb
 install -d "$CH/etc/apt/keyrings"
 cp "$DEBS"/brave.gpg "$CH/usr/share/keyrings/brave-browser-archive-keyring.gpg"
