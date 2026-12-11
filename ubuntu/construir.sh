@@ -146,11 +146,11 @@ loadfont unicode
 set menu_color_normal=white/black
 set menu_color_highlight=black/light-gray
 menuentry "Probar o instalar Nora's Build" {
-  linux /casper/vmlinuz boot=casper quiet splash console=ttyS0,115200 console=tty0 ---
+  linux /casper/vmlinuz boot=casper noprompt quiet splash console=ttyS0,115200 console=tty0 ---
   initrd /casper/initrd
 }
 menuentry "Nora's Build (modo seguro de video)" {
-  linux /casper/vmlinuz boot=casper nomodeset quiet splash ---
+  linux /casper/vmlinuz boot=casper noprompt nomodeset quiet splash ---
   initrd /casper/initrd
 }
 F

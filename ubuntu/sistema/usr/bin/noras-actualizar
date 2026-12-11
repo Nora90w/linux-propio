@@ -5,3 +5,4 @@ apt-get update && DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y && apt-
 command -v flatpak >/dev/null && flatpak update -y --noninteractive
 [[ -x /usr/lib/noras-build/noras-nvfbc ]] && /usr/lib/noras-build/noras-nvfbc
 echo "Listo: todo actualizado. Si se actualizó el kernel o el driver, reinicia."
+[[ -t 0 ]] && read -rp "Aprieta Enter para cerrar"

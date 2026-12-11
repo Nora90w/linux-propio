@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Actualizar todo
-Comment=Actualiza el sistema, los drivers y las apps (necesita internet)
-Exec=noras-actualizar
+Comment=Muestra qué drivers, sistema y apps tienen actualización y los actualiza (necesita internet)
+Exec=noras-actualizaciones
 Icon=system-software-update
-Terminal=true
+Terminal=false
 Categories=System;

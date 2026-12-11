@@ -15,6 +15,7 @@ opciones() {   # una línea por destino posible: ID|Descripción
     win_disco "$d" || echo "$d|Disco completo $sz $mo (sin Windows: se borra entero)"
     lsblk -nrpo NAME,TYPE,FSTYPE,SIZE,PARTTYPE,LABEL "$d" | while read -r n t f s pt lb; do
       [[ $t == part ]] || continue; case " $MS $ESP_T " in *" ${pt,,} "*) continue;; esac
+      [[ $f == ntfs ]] && { mx=$(tam_max "partirwin:$n"); (( mx >= 30720 )) && echo "partirwin:$n|Partir Windows $n ($s): le quita ~$((mx/1024)) GB de espacio LIBRE (sus archivos y Windows siguen)"; }
       case $f in ntfs|BitLocker|vfat|crypto_LUKS) continue;; esac
       (( $(lsblk -bdnro SIZE "$n") >= 30000000000 )) && echo "$n|Partición $s ${f:-vacía} ${lb//\\x20/ } (se borra y se usa para Nora's Build)"
       [[ $f == ext4 ]] && { lib=$(dumpe2fs -h "$n" 2>/dev/null | awk -F: '/^Free blocks/{f=$2}/^Block size/{b=$2}END{printf "%d",f*b/1048576}'); (( lib - 5120 >= 30720 )) && echo "partir:$n|Partir $n ($s ext4 ${lb//\\x20/ }): conserva sus archivos, usa ~$(( (lib-5120)/1024 )) GB libres"; }
@@ -23,12 +24,14 @@ opciones() {   # una línea por destino posible: ID|Descripción
   done
 }
 [[ $1 == --listar ]] && { opciones; exit 0; }
-tam_max() { case $1 in partir:*) dumpe2fs -h "${1#partir:}" 2>/dev/null | awk -F: '/^Free blocks/{f=$2}/^Block size/{b=$2}END{printf "%d",f*b/1048576-5120}';; libre:*) IFS=: read -r _ _ a b <<< "$1"; echo $(( (b-a)/1048576 ));; *) echo $(( $(lsblk -bdnro SIZE "$1")/1048576 - 2 ));; esac; }
+tam_max() { case $1 in partirwin:*) local m t; m=$(ntfsresize --info --no-action "${1#partirwin:}" 2>/dev/null | grep -oP 'resize at \K[0-9]+' | head -1); t=$(lsblk -bdnro SIZE "${1#partirwin:}")
+    [[ -n $m ]] && echo $(( (t - m)/1048576 - 20480 )) || echo 0;;   # deja 20 GB extra libres a Windows; si Windows hiberna (Inicio rápido) no se ofrece
+   partir:*) dumpe2fs -h "${1#partir:}" 2>/dev/null | awk -F: '/^Free blocks/{f=$2}/^Block size/{b=$2}END{printf "%d",f*b/1048576-5120}';; libre:*) IFS=: read -r _ _ a b <<< "$1"; echo $(( (b-a)/1048576 ));; *) echo $(( $(lsblk -bdnro SIZE "$1")/1048576 - 2 ));; esac; }
 if [[ $1 == --auto ]]; then DEST=$2 U=$3 PW=$4 NOM=$3 EQ=noras-pc ESC=xfce TAM=${5:-0}
 else
   mapfile -t OP < <(opciones)
   (( ${#OP[@]} )) || { Y --text="No hay espacio para instalar (mínimo 30 GB).\nEn Windows: Administración de discos → Reducir volumen, y vuelve a intentarlo." --button=Cerrar; exit 1; }
-  DEST=$(printf '%s\n' "${OP[@]}" | tr '|' '\n' | Y --list --height=360 --text="<b>¿Dónde instalo Nora's Build?</b>\nWindows no aparece en la lista: no se toca." \
+  DEST=$(printf '%s\n' "${OP[@]}" | tr '|' '\n' | Y --list --height=360 --text="<b>¿Dónde instalo Nora's Build?</b>\nWindows solo se toca si eliges «Partir Windows»." \
          --column=ID --column=Dónde --hide-column=1 --print-column=1 --separator= --button=Siguiente:0 --button=Cancelar:1) || exit 0
   [[ -n $DEST ]] || exit 0
   MX=$(tam_max "$DEST"); TAM=$(Y --form --text="<b>¿Cuánto espacio le das a Nora's Build?</b>\nMáximo: $MX MB ($((MX/1024)) GB). Lo que sobre queda libre.\nMínimo recomendado: 30720 MB (30 GB)." \
@@ -37,13 +40,20 @@ else
        --field="Nombre del equipo" --field="Escritorio:CB" "" "" "" "" noras-pc 'XFCE (recomendado)!Plasma' --button=Instalar:0 --button=Cancelar:1) || exit 0
   IFS='|' read -r NOM U PW PW2 EQ ESC <<< "$F"; [[ $ESC == Plasma ]] && ESC=plasma || ESC=xfce
   U=$(echo "${U:-nora}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-'); [[ $PW == "$PW2" && -n $PW ]] || { Y --text="Las contraseñas no coinciden." --button=OK; exec "$0"; }
-  Y --image=dialog-warning --text="<b>Se va a usar:</b> $(printf '%s\n' "${OP[@]}" | grep -F "$DEST|" | cut -d'|' -f2)\nTamaño para Nora's Build: $TAM MB\n\nWindows y sus particiones no se tocan.\n¿Instalar ahora?" --button="Sí, instalar:0" --button=Cancelar:1 || exit 0
+  [[ $DEST == partirwin:* ]] && { Y --image=dialog-warning --text="<b>Vas a partir la partición de Windows.</b>\nSolo se le quita espacio libre; Windows y tus archivos quedan.\nAntes: respalda lo importante y apaga el Inicio rápido de Windows.\nWindows revisará el disco la primera vez que lo abras (es normal)." --button="Entiendo, seguir:0" --button=Cancelar:1 || exit 0; }
+  Y --image=dialog-warning --text="<b>Se va a usar:</b> $(printf '%s\n' "${OP[@]}" | grep -F "$DEST|" | cut -d'|' -f2)\nTamaño para Nora's Build: $TAM MB\n\n$([[ $DEST == partirwin:* ]] && echo "A Windows solo se le quita espacio libre." || echo "Windows y sus particiones no se tocan.")\n¿Instalar ahora?" --button="Sí, instalar:0" --button=Cancelar:1 || exit 0
 fi
 set -x
 { exec 3>&1 >>$L; p() { echo "# $1" >&3; echo $2 >&3; }
 p "Preparando el disco..." 3
 # 1) Región donde va todo
-if [[ $DEST == partir:* ]]; then P=${DEST#partir:}; D=/dev/$(lsblk -no PKNAME "$P"); N=$(cat /sys/class/block/${P##*/}/partition)
+if [[ $DEST == partirwin:* ]]; then P=${DEST#partirwin:}; D=/dev/$(lsblk -no PKNAME "$P"); N=$(cat /sys/class/block/${P##*/}/partition)
+  (( TAM > 0 )) || TAM=$(tam_max "$DEST"); umount "$P" 2>/dev/null
+  read -r A0 B < <(parted -sm "$D" unit B print | awk -F: -v n=$N '$1==n{print $2+0, $3+0}')
+  NUEVO=$(( (B - A0 + 1)/1048576 - TAM - 512 - 8 )); ntfsresize --no-action -s ${NUEVO}M "$P" && echo y | ntfsresize -s ${NUEVO}M "$P" || { p "ERROR: no se pudo partir Windows (no se cambió nada). Apaga el Inicio rápido de Windows y vuelve a intentar." 100; exit 1; }
+  echo ",$(( (NUEVO+4)*2048 ))" | sfdisk -N $N --no-reread --force "$D"; partprobe "$D"; udevadm settle
+  A=$(( (A0 + (NUEVO+4)*1048576 + 1048575)/1048576*1048576 )); TAM=0
+elif [[ $DEST == partir:* ]]; then P=${DEST#partir:}; D=/dev/$(lsblk -no PKNAME "$P"); N=$(cat /sys/class/block/${P##*/}/partition)
   (( TAM > 0 )) || TAM=$(tam_max "$DEST"); umount "$P" 2>/dev/null; e2fsck -fy "$P"
   read -r A0 B < <(parted -sm "$D" unit B print | awk -F: -v n=$N '$1==n{print $2+0, $3+0}')
   NUEVO=$(( (B - A0 + 1)/1048576 - TAM - 512 - 8 )); resize2fs "$P" ${NUEVO}M || { p "ERROR: no se pudo partir $P (sus archivos siguen intactos)" 100; exit 1; }
