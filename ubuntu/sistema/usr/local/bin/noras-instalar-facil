@@ -46,7 +46,7 @@ else
        --field="Nombre del equipo" --field="Escritorio:CB" "" "" "" "" noras-pc 'XFCE (recomendado)!Plasma' --button=Instalar:0 --button=Cancelar:1) || exit 0
   IFS='|' read -r NOM U PW PW2 EQ ESC <<< "$F"; [[ $ESC == Plasma ]] && ESC=plasma || ESC=xfce
   U=$(echo "${U:-nora}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-'); [[ $PW == "$PW2" && -n $PW ]] || { Y --text="Las contraseñas no coinciden." --button=OK; exec "$0"; }
-  [[ -b $DEST && $(lsblk -dnro TYPE "$DEST") == disk ]] && win_disco "$DEST" && { c=$(Y --entry --image=dialog-error --text="<b>Esto BORRA WINDOWS y todos los archivos de $DEST.</b>\nPara confirmar escribe BORRAR:" --button=Confirmar:0 --button=Cancelar:1) && [[ $c == BORRAR ]] || exit 0; }
+  [[ -b $DEST && $(lsblk -dnro TYPE "$DEST") == disk ]] && win_disco "$DEST" && { Y --image=dialog-error --text="<b>Esto BORRA WINDOWS y todos los archivos de $DEST.</b>\nNo se puede deshacer." --button="Cancelar:1" --button="Borrar:0" || exit 0; }
   [[ $DEST == partirwin:* ]] && { Y --image=dialog-warning --text="<b>Vas a partir la partición de Windows.</b>\nSolo se le quita espacio libre; Windows y tus archivos quedan.\nAntes: respalda lo importante y apaga el Inicio rápido de Windows.\nWindows revisará el disco la primera vez que lo abras (es normal)." --button="Entiendo, seguir:0" --button=Cancelar:1 || exit 0; }
   Y --image=dialog-warning --text="<b>Se va a usar:</b> $(printf '%s\n' "${OP[@]}" | grep -F "$DEST|" | cut -d'|' -f2)\nTamaño para Nora's Build: $TAM MB\n\n$([[ $DEST == partirwin:* ]] && echo "A Windows solo se le quita espacio libre." || echo "Windows y sus particiones no se tocan.")\n¿Instalar ahora?" --button="Sí, instalar:0" --button=Cancelar:1 || exit 0
 fi
