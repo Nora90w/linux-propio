@@ -7,6 +7,6 @@ F=$(mktemp -u); mkfifo "$F"; exec 3<>"$F"; rm -f "$F"
 ( while sleep 5; do echo "tooltip:$(M)" >&3; done ) &
 echo "tooltip:$(M)" >&3
 yad --notification --listen --image=preferences-system-power --text="$(M)" --command="" \
-  --menu="Competitivo (máx. FPS)!pkexec noras-modo competitivo!applications-games|Equilibrado (más fresco)!pkexec noras-modo equilibrado!weather-few-clouds|Fresco (silencioso)!pkexec noras-modo fresco!weather-snow|Benchmark!noras-benchmark!preferences-system-performance|Fecha y hora!noras-fecha!preferences-system-time" \
+  --menu="Competitivo (máx. FPS)!pkexec noras-modo competitivo!applications-games|Equilibrado (más fresco)!pkexec noras-modo equilibrado!weather-few-clouds|Fresco (silencioso)!pkexec noras-modo fresco!weather-snow|Benchmark!noras-benchmark!preferences-system-performance|Idioma del teclado!noras-teclado!input-keyboard|Fecha y hora!noras-fecha!preferences-system-time" \
   --class=noras-modo <&3
 kill %1 2>/dev/null

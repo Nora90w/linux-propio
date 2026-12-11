@@ -1,0 +1,15 @@
+#!/usr/bin/bash
+# Nora's Build: elegir el idioma del teclado con un clic (XFCE y Plasma). Queda guardado para todo el equipo.
+# México, Argentina, Chile y Latinoamérica usan la misma distribución "latam" (así es también en Windows: Español Latinoamérica).
+[[ $1 ]] && L=$1 || L=$(yad --title="Idioma del teclado" --list --center --width=380 --height=330 --image=input-keyboard \
+  --text="<b>Elige tu teclado</b>" --column=ID --column=Teclado --hide-column=1 --print-column=1 --separator= \
+  latam "Español (Latinoamérica)" latam "Español (México)" latam "Español (Argentina)" latam "Español (Chile)" \
+  es "Español (España)" us "Inglés (Estados Unidos)" gb "Inglés (Reino Unido)" --button=Aplicar:0 --button=Cancelar:1) || exit 0
+[[ $L =~ ^(latam|es|us|gb)$ ]] || exit 1
+pkexec /usr/bin/localectl set-x11-keymap "$L" pc105   # guarda para todo el equipo (y la pantalla de inicio)
+command -v setxkbmap >/dev/null && [[ $XDG_SESSION_TYPE != wayland ]] && setxkbmap "$L"
+command -v xfconf-query >/dev/null && xfconf-query -c keyboard-layout -p /Default/XkbDisable -n -t bool -s true 2>/dev/null
+if [[ $XDG_CURRENT_DESKTOP == *KDE* ]]; then
+  kwriteconfig6 --file kxkbrc --group Layout --key Use true; kwriteconfig6 --file kxkbrc --group Layout --key LayoutList "$L"
+  dbus-send --session --type=signal /Layouts org.kde.keyboard.reloadConfig 2>/dev/null; fi
+notify-send -i input-keyboard -a "Nora's Build" "Teclado cambiado" "Ya escribe con: $L" 2>/dev/null

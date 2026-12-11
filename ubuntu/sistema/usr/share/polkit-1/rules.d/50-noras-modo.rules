@@ -7,3 +7,7 @@ polkit.addRule(function(action, subject) {
         return polkit.Result.YES;
     }
 });
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" && action.lookup("program") == "/usr/bin/localectl" &&
+        subject.isInGroup("sudo") && subject.local && subject.active) { return polkit.Result.YES; }
+});
