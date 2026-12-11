@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: reposo silencioso fuera del juego
+Exec=/usr/bin/noras-reposo
+NoDisplay=true

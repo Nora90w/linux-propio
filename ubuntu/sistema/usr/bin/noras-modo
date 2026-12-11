@@ -18,6 +18,7 @@ noras_nvidia_mizer() {
 
 modo="${1:-estado}"
 SIL=0; [[ "$modo" == aplicar-silencio ]] && { modo=aplicar; SIL=1; }
+REP=0; [[ "$modo" == reposo ]] && { modo=fresco; REP=1; SIL=1; }   # reposo: límites de Fresco SIN guardar (al volver a jugar: aplicar-silencio)
 [[ "$modo" == rendimiento ]] && modo=competitivo
 if [[ "$modo" == aplicar ]]; then
     modo=$(cat "$CONF" 2>/dev/null || echo competitivo)
@@ -152,6 +153,7 @@ case "$modo" in
             [[ "$modo" == fresco ]] && g="conservative schedutil ondemand" || g="schedutil ondemand"
             for x in $g; do [[ " $av " == *" $x "* ]] && { echo "$x" > "$c/scaling_governor" 2>/dev/null; break; }; done
         done
+        (( REP )) && exit 0
         mkdir -p "$(dirname "$CONF")" && echo "$modo" > "$CONF"
         echo "Modo $modo activado y guardado para los próximos arranques."
         u=${PKEXEC_UID:-}; (( SIL )) && u=
@@ -172,5 +174,5 @@ case "$modo" in
         command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,power.limit,temperature.gpu --format=csv,noheader 2>/dev/null
         sensors 2>/dev/null | grep -Ei 'tctl|package|edge|junction' || true
         ;;
-    *) echo "Uso: noras-modo competitivo|equilibrado|fresco|estado"; exit 1 ;;
+    *) echo "Uso: noras-modo competitivo|equilibrado|fresco|reposo|estado"; exit 1 ;;
 esac

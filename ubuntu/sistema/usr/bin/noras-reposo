@@ -1,0 +1,12 @@
+#!/usr/bin/bash
+# Nora's Build: al cerrar el juego el PC pasa solo a reposo silencioso (límites de Fresco: menos calor y ventiladores);
+# al abrir un juego vuelve tu modo optimizado. Sin reiniciar y sin tocar el juego (solo mira si el proceso existe).
+exec 9>"/tmp/noras-reposo.$(id -u).lock"; flock -n 9 || exit 0
+juego() { pgrep -f 'FortniteClient|steam_app_' >/dev/null || pgrep -af '\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EasyAntiCheat|explorer\.exe|services\.exe|winedevice|wineserver|pgrep' ; }
+e=juego; libre=0
+while sleep 15; do
+  [[ $(cat /etc/noras-build/modo 2>/dev/null || echo competitivo) == fresco ]] && continue   # si eligió Fresco no hace falta
+  pgrep -f 'noras-benchmark --solo-medir' >/dev/null && continue
+  if juego; then libre=0; [[ $e == reposo ]] && { pkexec noras-modo aplicar-silencio >/dev/null 2>&1; e=juego; }
+  else ((libre+=15)); ((libre>=60)) && [[ $e == juego ]] && { pkexec noras-modo reposo >/dev/null 2>&1; e=reposo; }; fi
+done
