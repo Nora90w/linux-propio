@@ -36,10 +36,12 @@ case $b in
 3) P=$D/pegado.txt; Y --text-info --editable --height=320 --text="Pega aquí el resultado (Ctrl+V) y aprieta Usar:" --button=Usar:0 --button=Cancelar:1 > "$P" || exit 1
    grep -q '^CPU_TEMP_MAX=[0-9]' "$P" || { Y --text="Eso no parece un resultado de Benchmark o Medir jugando." --button=OK; exit 1; }; paso "$P";;
 0) TOT=$(( ${m:-5}*60 )) T=$(( ${m:-5}*15 ))   # los minutos elegidos son el TOTAL (hasta 4 rondas); corta antes si ya está estable
+pgrep -f 'FortniteClient|steam_app_|EpicGamesLauncher|heroic|legendary|\.exe( |$)' >/dev/null && { Y --text="<b>Cierra el juego y el launcher primero.</b>\nLa prueba exige el equipo a fondo y con un juego abierto se puede pegar.\nPara medir mientras juegas usa <b>Medir jugando</b>." --button=OK; exit 1; }
 rm -f "$O"; touch "$D/probando"; { sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/null || { . $A 2>/dev/null; bp=${PL2_DELTA:-0} bf=${FREQ_DELTA:-0} bs=-999999; }
   pkexec "$0" --fijar $bp $bf   # parte del mejor ajuste conocido
   for r in 0 1 2 3; do
     noras-benchmark --solo-medir $T $((r*T)) $TOT | sed "s/^# /# Ronda $((r+1)) de 4 · /"; . "$R"; . $A 2>/dev/null
+    [[ -e $D/juego-abierto ]] && break   # abrió un juego: se corta y queda el mejor
     read -r est s t g fr < <(puntos "$R")
     ((s>bs)) && { bp=$PL2_DELTA bf=$FREQ_DELTA bs=$s; echo "$bp $bf $bs" > "$M"; }
     if ((est)) && ! ((CPU_TEMP_MAX>0 && CPU_TEMP_MAX<75 && !sub)); then ok=1; break; fi

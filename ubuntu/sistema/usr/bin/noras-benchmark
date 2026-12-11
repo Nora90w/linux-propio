@@ -21,6 +21,8 @@ thr() { cat /sys/devices/system/cpu/cpu*/thermal_throttle/package_throttle_count
 E=/sys/class/powercap/intel-rapl:0/energy_uj
 juego() { pgrep -f 'FortniteClient|steam_app_' >/dev/null || { pgrep -f '\.exe( |$)' >/dev/null && (( $(uso) >= 50 )); }; }
 uso() { local u; u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); [[ $u =~ ^[0-9]+$ ]] || u=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | sort -n | tail -1); echo ${u:-0}; }
+abierto() { pgrep -f 'FortniteClient|steam_app_|EpicGamesLauncher|heroic|legendary|\.exe( |$)' >/dev/null; }
+rm -f "$D/juego-abierto"; ((J)) || ! abierto || { echo "# Cierra el juego primero: la prueba exige el equipo a fondo"; touch "$D/juego-abierto"; echo 100; exit 0; }
 if ((J)); then for ((k=0;k<900;k+=5)); do juego && break; echo "# Abre tu juego y juega una partida normal (esperando el juego...)"; sleep 5; done; sleep 20
 else stress-ng --cpu 0 --timeout ${T}s --quiet & glmark2 --run-forever --off-screen >/dev/null 2>&1 & G=$!; fi
 e0=$(cat $E 2>/dev/null || echo 0); th0=$(thr)
@@ -31,6 +33,7 @@ for ((i=0;i<T;i+=2)); do sleep 2
   [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; gs=$((gs+b)); }
   u=$(uso); us=$((us+u)); ((up>=80 && u<=up-40)) && ((ti++)); up=$u
   q=$(( (TOT-B-i-2)/60 )); echo $(( (B+i+2)*100/TOT ))
+  ((J)) || ! abierto || { echo "# Abriste un juego: prueba detenida para que no se pegue"; touch "$D/juego-abierto"; break; }
   ((J)) && { juego || break; echo "# Midiendo tu partida... CPU ${t} °C · GPU ${u} % · tirones $ti · quedan ~$((q<0?0:q+1)) min"; } || echo "# Midiendo... CPU ${t} °C · quedan ~$((q<0?0:q+1)) min (no uses el equipo)"
 done
 ((J)) || { kill $G 2>/dev/null; wait 2>/dev/null; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
