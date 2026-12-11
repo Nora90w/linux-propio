@@ -28,7 +28,7 @@ if [[ "${1:-}" != --solo-medir && "${1:-}" != --jugando ]]; then
       --button=Copiar:2 --button=Cerrar:0; (( $? == 2 )) && xclip -sel c < "$F"
   [[ $X == --jugando ]] && exec noras-optimizar --usar; exit 0
 fi
-J=0; [[ $1 == --jugando ]] && J=1; T=${2:-60} B=${3:-0} TOT=${4:-$T}; D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; mkdir -p "$D"; R="$D/benchmark.txt"
+trap "" PIPE; J=0; [[ $1 == --jugando ]] && J=1; T=${2:-60} B=${3:-0} TOT=${4:-$T}; D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; mkdir -p "$D"; R="$D/benchmark.txt"
 ct() { for h in /sys/class/hwmon/hwmon*; do [[ -r $h/name ]] || continue; case $(<$h/name) in coretemp|k10temp|zenpower) echo $(( $(<$h/temp1_input)/1000 )); return;; esac; done; echo 0; }
 mhz() { awk -F: '/^cpu MHz/{s+=$2;n++} END{printf "%d",n?s/n:0}' /proc/cpuinfo; }
 thr() { cat /sys/devices/system/cpu/cpu*/thermal_throttle/package_throttle_count 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
@@ -56,7 +56,7 @@ for ((i=0;i<T;i+=2)); do sleep 2
   read -r a b < <(nvidia-smi --query-gpu=temperature.gpu,clocks.gr --format=csv,noheader,nounits 2>/dev/null | tr -d , | head -1)
   [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; gs=$((gs+b)); }
   u=$(uso); us=$((us+u)); ((up>=80 && u<=up-40)) && ((ti++)); up=$u
-  q=$(( (TOT-B-i-2)/60 )); echo $(( (B+i+2)*100/TOT ))
+  q=$(( (TOT-B-i-2)/60 )); pc=$(( (B+i+2)*100/TOT )); echo $((pc>99?99:pc))   # el 100 recién al guardar el resultado
   ((J)) || ! abierto || { echo "# Abriste un juego: prueba detenida para que no se pegue"; touch "$D/juego-abierto"; break; }
   ((J)) && { juego || break; echo "# Midiendo tu partida... ${x:+$x FPS · }CPU ${t} °C ${c} % · GPU ${u} % · tirones $ti · quedan ~$((q<0?0:q+1)) min"; } || echo "# Midiendo... CPU ${t} °C · quedan ~$((q<0?0:q+1)) min (no uses el equipo)"
 done
@@ -66,3 +66,4 @@ if ((J && ${#FPS[@]} >= 6)); then tp=60; for v in 60 75 90 120 144 160 165 180 2
 e1=$(cat $E 2>/dev/null || echo 0); w=$(( (e1-e0)/1000000/T )); fr=$(( $(thr)-th0 ))
 printf 'CPU_TEMP_MAX=%d\nCPU_MHZ_PROM=%d\nCPU_W_PROM=%d\nFRENADAS=%d\nGPU_TEMP_MAX=%d\nGPU_MHZ=%d\nGPU_USO=%d\nTIRONES=%d\nJUGANDO=%d\nCPU_USO=%d\nRAM_USO=%d\nFPS_MIN=%d\nFPS_MAX=%d\nFPS_PROM=%d\nFPS_1LOW=%d\nFPS_MUESTRAS=%d\nFPS_TOPE=%d\n' $tm $((n?fs/n:0)) $((w<0?0:w)) $fr $gm ${gc:-0} $((n?us/n:0)) $ti $J $((n?cs/n:0)) $((n?rs/n:0)) $fmin $fmax $fprom $f1 ${#FPS[@]} ${tp:-0} > "$R"
 . /etc/noras-build/ajuste 2>/dev/null; echo "$(date +%F_%H:%M) min=$((T/60)) cpu=${tm}C $((n?fs/n:0))MHz ${w}W frenadas=$fr gpu=${gm}C ${gc}MHz uso=$((n?us/n:0))% tirones=$ti jugando=$J fps=${fmin}/${fprom}/${fmax} 1%low=$f1 ajuste=${PL2_DELTA:-0}W/${FREQ_DELTA:-0}%" >> "$D/historial.txt"
+echo 100 2>/dev/null
