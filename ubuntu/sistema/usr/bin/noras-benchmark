@@ -38,9 +38,9 @@ ct() { for h in /sys/class/hwmon/hwmon*; do [[ -r $h/name ]] || continue; case $
 mhz() { awk -F: '/^cpu MHz/{s+=$2;n++} END{printf "%d",n?s/n:0}' /proc/cpuinfo; }
 thr() { cat /sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 E=/sys/class/powercap/intel-rapl:0/energy_uj
-juego() { pgrep -f 'FortniteClient|steam_app_' >/dev/null || { pgrep -f '\.exe( |$)' >/dev/null && (( $(uso) >= 50 )); }; }
+juego() { pgrep -f 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope' >/dev/null || (( $(uso) >= 50 )); }   # cualquier juego: Steam (Proton o nativo), Epic/Heroic/Lutris (.exe) o lo que use la GPU a fondo
 uso() { local u; u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); [[ $u =~ ^[0-9]+$ ]] || u=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | sort -n | tail -1); echo ${u:-0}; }
-foco() { local p; p=$(DISPLAY=${DISPLAY:-:0} xdotool getactivewindow getwindowpid 2>/dev/null) || return 1; tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -qE 'FortniteClient|steam_app_|\.exe( |$)'; }
+foco() { local p; p=$(DISPLAY=${DISPLAY:-:0} xdotool getactivewindow getwindowpid 2>/dev/null) || return 1; tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -qE 'FortniteClient|steam_app_|\.exe( |$)' || (( $(uso) >= 50 )); }   # ventana activa = juego conocido, o cualquiera con la GPU a fondo
 fps_ocr() {   # lee el contador de FPS del propio juego en una captura de pantalla (no toca el juego ni el anticheat)
   command -v tesseract >/dev/null || return; local X Y WIDTH HEIGHT   # contador de Fortnite: arriba a la derecha de SU ventana ("178 FPS [↓115 ↑181]")
   eval "$(DISPLAY=${DISPLAY:-:0} xdotool getactivewindow getwindowgeometry --shell 2>/dev/null)"; [[ -n $WIDTH ]] || return
