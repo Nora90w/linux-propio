@@ -37,7 +37,7 @@ if [[ "$modo" == perfil ]]; then
     exit 0
 fi
 
-NB=0; ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && NB=1   # notebook
+NB=0; ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && NB=1; case $(cat /sys/class/dmi/id/chassis_type 2>/dev/null) in 13|35|36) NB=1;; esac   # notebook, all-in-one o mini PC (CPU de notebook, poca refrigeración)
 # Notebooks (benchmark HP Victus): Competitivo = GPU 81 %, CPU 91 %, PL2 65 W: mismos FPS, ~10 °C menos.
 pct_gpu() {
     case "$1" in
