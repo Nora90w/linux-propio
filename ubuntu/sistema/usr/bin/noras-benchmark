@@ -66,7 +66,10 @@ done
 ((J)) || { kill $G 2>/dev/null; wait 2>/dev/null; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
 read -r fmin fmax fprom f1 f5 < <(printf '%s\n' "${FPS[@]}" | sort -n | awk 'NF{v[++n]=$1;s+=$1} END{if(n) printf "%d %d %d %d %d", v[1], v[n], s/n, v[int(n*0.01)+1], v[int(n*0.25)+1]; else print "0 0 0 0 0"}')
 if ((J && ${#FPS[@]} >= 15)); then tp=60; for v in 60 75 90 120 144 160 165 180 200 240 300; do ((v<=f5+5)) && tp=$v; done
-  H="$D/topes"; echo $tp >> "$H"; m3=$(tail -3 "$H" | awk '{s+=$1;n++} END{printf "%d", s/n}'); tp=60; for v in 60 75 90 120 144 160 165 180 200 240 300; do ((v<=m3+5)) && tp=$v; done;   # promedio de las 3 últimas partidas (no salta de una a otra)
+  # Guarda cada configuración probada (tope en uso, ajuste, resultados) y aplica la MÁS FLUIDA sin sobrecalentar; empate -> la más fresca
+  PL2_DELTA=0 FREQ_DELTA=0; . /etc/noras-build/ajuste 2>/dev/null; C="$D/configuraciones"
+  echo "$TOPEJ $PL2_DELTA $FREQ_DELTA $f5 $ti $tm $(( f5*10 - ti*50 - (tm>90 ? (tm-90)*20 : 0) ))" >> "$C"   # tope pl2 freq fps_p25 tirones temp puntaje
+  (( $(wc -l < "$C") >= 3 )) && b=$(sort -k7,7nr -k6,6n "$C" | awk '$1<400{print $1; exit}') && [[ -n $b ]] && tp=$b   # con 3+ partidas: la mejor medida
   noras-fortnite-rendimiento --tope $tp; fi   # tope = lo que ESTE equipo sostiene (percentil 25: lo que sostiene casi siempre)
 e1=$(cat $E 2>/dev/null || echo 0); w=$(( (e1-e0)/1000000/T )); fr=$(( $(thr)-th0 ))
 printf 'CPU_TEMP_MAX=%d\nCPU_MHZ_PROM=%d\nCPU_W_PROM=%d\nFRENADAS=%d\nGPU_TEMP_MAX=%d\nGPU_MHZ=%d\nGPU_USO=%d\nTIRONES=%d\nJUGANDO=%d\nCPU_USO=%d\nRAM_USO=%d\nFPS_MIN=%d\nFPS_MAX=%d\nFPS_PROM=%d\nFPS_1LOW=%d\nFPS_MUESTRAS=%d\nFPS_TOPE=%d\n' $tm $((n?fs/n:0)) $((w<0?0:w)) $fr $gm ${gc:-0} $((n?us/n:0)) $ti $J $((n?cs/n:0)) $((n?rs/n:0)) $fmin $fmax $fprom $f1 ${#FPS[@]} ${tp:-0} > "$R"
