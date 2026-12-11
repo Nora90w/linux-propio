@@ -111,3 +111,4 @@ xclip
 tesseract-ocr
 imagemagick
 xdotool
+flatpak
