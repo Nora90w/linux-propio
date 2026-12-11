@@ -30,11 +30,11 @@ case $b in
 2) [[ -s $R ]] || { Y --text="Todavía no hay resultados. Abre <b>Benchmark</b> o <b>Medir jugando</b> primero." --button=OK; exit 1; }; paso "$R";;
 3) P=$D/pegado.txt; Y --text-info --editable --height=320 --text="Pega aquí el resultado (Ctrl+V) y aprieta Usar:" --button=Usar:0 --button=Cancelar:1 > "$P" || exit 1
    grep -q '^CPU_TEMP_MAX=[0-9]' "$P" || { Y --text="Eso no parece un resultado de Benchmark o Medir jugando." --button=OK; exit 1; }; paso "$P";;
-0) T=$(( ${m:-5}*60 )) TOT=$(( ${m:-5}*240 ))
-{ sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/null || { . $A 2>/dev/null; bp=${PL2_DELTA:-0} bf=${FREQ_DELTA:-0} bs=-999999; }
+0) TOT=$(( ${m:-5}*60 )) T=$(( ${m:-5}*15 ))   # los minutos elegidos son el TOTAL (hasta 4 rondas); corta antes si ya está estable
+rm -f "$O"; { sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/null || { . $A 2>/dev/null; bp=${PL2_DELTA:-0} bf=${FREQ_DELTA:-0} bs=-999999; }
   pkexec "$0" --fijar $bp $bf   # parte del mejor ajuste conocido
   for r in 0 1 2 3; do
-    noras-benchmark --solo-medir $T $((r*T)) $TOT; . "$R"; . $A 2>/dev/null
+    noras-benchmark --solo-medir $T $((r*T)) $TOT | sed "s/^# /# Ronda $((r+1)) de 4 · /"; . "$R"; . $A 2>/dev/null
     read -r est s t g fr < <(puntos "$R")
     ((s>bs)) && { bp=$PL2_DELTA bf=$FREQ_DELTA bs=$s; echo "$bp $bf $bs" > "$M"; }
     if ((est)) && ! ((CPU_TEMP_MAX>0 && CPU_TEMP_MAX<75 && !sub)); then ok=1; break; fi
@@ -42,7 +42,9 @@ case $b in
   done
   pkexec "$0" --fijar $bp $bf; echo 100   # queda el MEJOR, nunca uno peor
   echo "$ok $CPU_TEMP_MAX $GPU_TEMP_MAX $FRENADAS $bp $bf" > "$O"
-} | Y --progress --auto-close --no-buttons --text="Optimizando (hasta $((TOT/60)) min)...";;
+} | Y --progress --auto-close --text="Optimizando (máximo ${m:-5} min; termina antes si ya está estable)..." --button="Detener y guardar lo mejor:1"
+  pkill -u $USER -x stress-ng; pkill -u $USER -x glmark2   # si lo detuvo: para la prueba y deja el MEJOR medido
+  [[ -s $O ]] && [[ $O -nt $M || ! -e $M ]] || { read -r bp bf _ < "$M" 2>/dev/null && pkexec "$0" --fijar $bp $bf; read -r est _ t g fr < <(puntos "$R"); echo "$est $t $g $fr ${bp:-0} ${bf:-0}" > "$O"; };;
 *) exit 1;;
 esac
 read -r ok t g fr bp bf < "$O"
