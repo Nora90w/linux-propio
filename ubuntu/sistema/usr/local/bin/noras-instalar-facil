@@ -80,6 +80,10 @@ p "Instalando el arranque y los drivers..." 93
 chroot $T /usr/lib/noras-build/noras-finalizar $ESC
 /usr/bin/noras-liberar $T; sync; umount -R $T && echo OK > /tmp/noras-facil-ok
 echo 100 >&3; } | { [[ $1 == --auto ]] && cat || Y --progress --auto-close --no-buttons --text="Instalando Nora's Build..."; }
-[[ -e /tmp/noras-facil-ok ]] && { [[ $1 == --auto ]] && echo INSTALACION-OK || Y --image=noras-build-logo --text="<b>¡Listo!</b> Nora's Build quedó instalado.\nSaca el USB y reinicia." --button="Reiniciar ahora:0" --button=Cerrar:1 && reboot; exit 0; }
+if [[ -e /tmp/noras-facil-ok ]]; then
+  if [[ $1 == --auto ]]; then echo INSTALACION-OK
+  elif Y --image=noras-build-logo --text="<b>¡Listo!</b> Nora's Build quedó instalado.\nSaca el USB y reinicia." --button="Reiniciar ahora:0" --button=Cerrar:1; then reboot; fi
+  exit 0
+fi
 [[ $1 == --auto ]] && { echo INSTALACION-FALLO; tail -30 $L; exit 1; }
 Y --image=dialog-error --text="La instalación falló. Windows no se tocó.\nUsa el instalador avanzado o manda el archivo $L." --button=Cerrar; exit 1
