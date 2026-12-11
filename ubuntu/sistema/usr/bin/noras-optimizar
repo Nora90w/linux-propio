@@ -2,13 +2,14 @@
 # Nora's Build: Optimizador. Empezar -> mide -> ajusta -> vuelve a medir (máx. 4 rondas) y deja SIEMPRE el mejor
 # ajuste conocido (estable y con más MHz); nunca uno peor. Parte del último/mejor ajuste guardado. No toca el anticheat.
 A=/etc/noras-build/ajuste
+ls /sys/class/power_supply/ 2>/dev/null | grep -q '^BAT' && LIM=93 || LIM=88   # notebook gamer: 85-92 °C jugando es normal
 if (( EUID == 0 )); then   # root: "--fijar P F" o "archivo-resultado" (calcula el siguiente ajuste)
   PL2_DELTA=0 FREQ_DELTA=0; [[ -r $A ]] && . $A
   if [[ $1 == --fijar ]]; then PL2_DELTA=$2 FREQ_DELTA=$3
   else CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"; t=$CPU_TEMP_MAX
     TIRONES=0; eval "$(grep -E '^TIRONES=[0-9]+$' "$1")"
-    ((FRENADAS>50 || GPU_TEMP_MAX>=87 || (TIRONES>=5 && t>=80))) && ((t<88)) && t=88   # tirones con CPU caliente = la CPU frena la GPU
-    if ((t>=95)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=88)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((t>0 && t<75)); then ((PL2_DELTA+=5, FREQ_DELTA+=2)); fi
+    ((FRENADAS>50 || GPU_TEMP_MAX>=87 || (TIRONES>=5 && t>=80))) && ((t<LIM)) && t=$LIM   # tirones con CPU caliente = la CPU frena la GPU
+    if ((t>=LIM+5)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=LIM)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((t>0 && t<75)); then ((PL2_DELTA+=5, FREQ_DELTA+=2)); fi
   fi
   ((PL2_DELTA=PL2_DELTA>15?15:PL2_DELTA<-30?-30:PL2_DELTA, FREQ_DELTA=FREQ_DELTA>9?9:FREQ_DELTA<-20?-20:FREQ_DELTA))
   mkdir -p ${A%/*}; printf 'PL2_DELTA=%d\nFREQ_DELTA=%d\n' $PL2_DELTA $FREQ_DELTA > $A; noras-modo aplicar >/dev/null 2>&1; exit 0
@@ -16,7 +17,7 @@ fi
 D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; R=$D/benchmark.txt; M=$D/mejor; O=$D/veredicto; mkdir -p "$D"
 Y() { yad --title="Optimizador Nora's Build" --center --width=480 --image=preferences-system-performance "$@"; }
 puntos() { local CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0 CPU_MHZ_PROM=0 GPU_MHZ=0 GPU_USO=0 TIRONES=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"
-  est=$(( CPU_TEMP_MAX<88 && FRENADAS<=50 && GPU_TEMP_MAX<87 && TIRONES<5 )); s=$(( est*100000 + GPU_USO*30 + CPU_MHZ_PROM + GPU_MHZ - TIRONES*300 - (est?0:CPU_TEMP_MAX*100) ))
+  est=$(( CPU_TEMP_MAX<LIM && FRENADAS<=50 && GPU_TEMP_MAX<87 && TIRONES<5 )); s=$(( est*100000 + GPU_USO*30 + CPU_MHZ_PROM + GPU_MHZ - TIRONES*300 - (est?0:CPU_TEMP_MAX*100) ))
   echo "$est $s $CPU_TEMP_MAX $GPU_TEMP_MAX $((FRENADAS+TIRONES))"; }
 paso() {   # un resultado (Benchmark, Medir jugando o pegado): si es el mejor lo guarda y prueba un paso más; si es peor vuelve al mejor
   read -r est s t g fr < <(puntos "$1"); read -r bp bf bs < "$M" 2>/dev/null || bs=-999999; PL2_DELTA=0 FREQ_DELTA=0; . $A 2>/dev/null
@@ -53,6 +54,7 @@ rm -f "$O"; touch "$D/probando"; { sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/n
 esac
 read -r ok t g fr bp bf < "$O"
 ((ok)) && v="<b>Optimización correcta</b>\n\nCPU máx. $t °C · GPU máx. $g °C · frenadas/tirones: $fr" \
-       || v="<b>Hay un problema</b>: llega a $t °C (GPU $g °C), frenadas/tirones: $fr.\nIgual quedó aplicada la configuración más estable con más FPS posible.\nPara más FPS revisa la ventilación: polvo, pasta térmica o una base con ventilador."
+       || { v="<b>Quedó el ajuste más estable posible</b>: llega a $t °C (GPU $g °C), frenadas/tirones: $fr.\nEn notebooks gamer 85-92 °C jugando es normal."
+            W=0; eval "$(grep -E '^CPU_W_PROM=[0-9]+$' "$R" 2>/dev/null)"; ((t>=95 && W>0 && W<35)) && v+="\nSe calienta mucho incluso con poca potencia ($W W): podría ayudar revisar la ventilación."; }
 hz=$(xrandr --current 2>/dev/null | grep -o '[0-9.]*\*' | head -1 | cut -d. -f1)
 Y --button=Cerrar:0 --text="$(printf "%b" "$v\nAjuste guardado: potencia $bp W, frecuencia $bf % respecto al modo.\nTope de FPS recomendado en el juego: <b>$(( ${hz:-0}>3 ? hz-3 : 0 ))</b>")"
