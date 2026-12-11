@@ -9,4 +9,8 @@ if sudo os-prober 2>/dev/null | grep -qi windows || lsblk -rno FSTYPE | grep -qx
 • Para entrar a Windows: tecla del menú de arranque al prender (F9 en HP).
 • Guarda tu clave de BitLocker (aka.ms/myrecoverykey) por si Windows la pide." || exit 0
 fi
-exec sudo -E calamares -d > /tmp/noras-instalacion.log 2>&1
+yad --title="Instalar Nora's Build" --window-icon=noras-build-logo --image=noras-build-logo --center --width=520 \
+  --text="<b>¿Cómo quieres instalar?</b>\n\n<b>Fácil</b>: eliges dónde (una partición, espacio libre o un disco sin Windows), tu usuario y listo.\n<b>Avanzada</b>: el instalador completo, con particionado manual." \
+  --button="Fácil (recomendada):0" --button="Avanzada:2" --button="Cancelar:1"; r=$?
+(( r == 0 )) && exec /usr/local/bin/noras-instalar-facil
+(( r == 2 )) && exec sudo -E calamares -d > /tmp/noras-instalacion.log 2>&1

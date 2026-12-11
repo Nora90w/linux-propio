@@ -13,7 +13,7 @@ sed -i "s/^user-session=.*/user-session=$S/" /etc/lightdm/lightdm.conf.d/50-nora
 
 # 2) Lo del USB ya no hace falta
 apt purge casper calamares calamares-data
-rm -rf /etc/calamares /usr/local/bin/noras-instalar /usr/share/applications/noras-instalar.desktop /etc/xdg/autostart/noras-instalador.desktop
+rm -rf /etc/calamares /usr/local/bin/noras-instalar /usr/local/bin/noras-instalar-facil /usr/share/applications/noras-instalar.desktop /etc/xdg/autostart/noras-instalador.desktop
 
 # 3) NVIDIA: driver firmado por Canonical según la tarjeta (sin compilar nada: así pasa el anticheat)
 ids=$(lspci -nmm -d 10de: 2>/dev/null | awk -F'"' '$2 ~ /^03/ {print "0x" $6}')

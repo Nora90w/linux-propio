@@ -60,6 +60,7 @@ nvidia-prime
 ntfs-3g
 exfatprogs
 dosfstools
+parted
 fonts-noto-core
 fonts-noto-color-emoji
 fonts-dejavu-core
