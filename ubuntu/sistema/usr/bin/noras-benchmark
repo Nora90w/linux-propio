@@ -4,10 +4,11 @@
 # "--jugando N": espera a que abras un juego y mide N s MIENTRAS JUEGAS, desde fuera (sensores y uso de GPU; nada se inyecta en el juego: seguro con el anticheat).
 # Sin argumentos = app Benchmark; "noras-benchmark --app-jugando" = app Medir jugando. Resultado: se muestra para copiar y queda para el Optimizador.
 if [[ "${1:-}" != --solo-medir && "${1:-}" != --jugando ]]; then
-  [[ ${1:-} == --app-jugando ]] && { N="Medir jugando"; X=--jugando; TX="Ábrelo ANTES de jugar: mide tu partida desde fuera (no toca el juego ni el anticheat)."; } \
-                                 || { N=Benchmark; X=--solo-medir; TX="Prueba de CPU y GPU a fondo. No uses el equipo mientras mide."; }
-  m=$(yad --title="$N Nora's Build" --form --center --width=420 --image=utilities-system-monitor --text="<b>$N</b>\n$TX" \
-      --field="Minutos:CB" '5!1!10!15' --button=Empezar:0 --button=Cancelar:1 | cut -d'|' -f1) || exit 1
+  c='Jugando (ábrelo antes de jugar)!Sin jugar (prueba a fondo)'; [[ ${1:-} == --app-sin-jugar ]] && c='Sin jugar (prueba a fondo)!Jugando (ábrelo antes de jugar)'
+  o=$(yad --title="Benchmark Nora's Build" --form --center --width=440 --image=utilities-system-monitor \
+      --text="<b>Benchmark</b>\n<b>Jugando</b>: mide tu partida desde fuera (no toca el juego ni el anticheat).\n<b>Sin jugar</b>: prueba de CPU y GPU a fondo (no uses el equipo)." \
+      --field="Cómo medir:CB" "$c" --field="Minutos:CB" '5!1!10!15' --button=Empezar:0 --button=Cancelar:1) || exit 1
+  IFS='|' read -r c m _ <<< "$o"; [[ $c == Jugando* ]] && { N="Benchmark jugando"; X=--jugando; } || { N=Benchmark; X=--solo-medir; }
   "$0" $X $((m*60)) 0 $((m*60)) | yad --title="$N Nora's Build" --progress --auto-close --center --width=460 --text="$N..." --button="Detener:1"
   if (( PIPESTATUS[1] )); then pkill -u "$(id -u)" -f 'noras-benchmark --(solo-medir|jugando)'; pkill -u "$(id -u)" -x stress-ng; pkill -u "$(id -u)" -x glmark2
     yad --title="$N" --center --text="Se detuvo y se cerró por completo (no queda nada en segundo plano)." --button=OK --timeout=5; exit 0; fi

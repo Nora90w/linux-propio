@@ -29,8 +29,8 @@ mejor() { read -r bp bf _ < "$M" 2>/dev/null && pkexec "$0" --fijar $bp $bf; rm 
 trap '[[ -e $D/probando ]] && { yad --title=Optimizador --center --text="Se detuvo y se cerró por completo. Quedó el mejor ajuste." --button=OK --timeout=5 & pkill -u $USER -f 'noras-benchmark --solo-medir'; pkill -u $USER -x stress-ng; pkill -u $USER -x glmark2; mejor; }' EXIT
 ult=$(tail -1 "$D/historial.txt" 2>/dev/null)
 if [[ ! -s $R && $1 != --usar ]]; then   # primero hay que medir: con eso optimiza
-  Y --text="<b>Primero mide este equipo.</b>\nEl Optimizador usa los resultados para ajustar. Elige cómo medir:" --button="Medir jugando (recomendado):2" --button="Benchmark:3" --button=Cancelar:1; case $? in
-  2) exec noras-benchmark --app-jugando;; 3) noras-benchmark; exec "$0";; *) exit 1;; esac; fi
+  Y --text="<b>Primero mide este equipo.</b>\nEl Optimizador usa los resultados para ajustar. Elige cómo medir:" --button="Benchmark jugando (recomendado):2" --button="Benchmark sin jugar:3" --button=Cancelar:1; case $? in
+  2) exec noras-benchmark;; 3) noras-benchmark --app-sin-jugar; exec "$0";; *) exit 1;; esac; fi
 if [[ $1 == --usar ]]; then b=2; else Y --form --text="<b>Optimizador</b>: deja la configuración más estable y con más FPS. Nunca la empeora.\n\nÚltimo resultado (de Benchmark o Medir jugando):\n<tt>${ult:-todavía no hay}</tt>" \
   --field="Minutos por medición (Empezar):CB" '5!1!10!15' --button="Empezar (mide y ajusta solo):0" --button="Usar último resultado:2" --button="Pegar resultado:3" --button=Cancelar:1 > /tmp/noras-opt.$$; b=$?
 m=$(cut -d'|' -f1 /tmp/noras-opt.$$); rm -f /tmp/noras-opt.$$; fi
@@ -39,7 +39,7 @@ case $b in
 3) P=$D/pegado.txt; Y --text-info --editable --height=320 --text="Pega aquí el resultado (Ctrl+V) y aprieta Usar:" --button=Usar:0 --button=Cancelar:1 > "$P" || exit 1
    grep -q '^CPU_TEMP_MAX=[0-9]' "$P" || { Y --text="Eso no parece un resultado de Benchmark o Medir jugando." --button=OK; exit 1; }; paso "$P";;
 0) TOT=$(( ${m:-5}*60 )) T=$(( ${m:-5}*15 ))   # los minutos elegidos son el TOTAL (hasta 4 rondas); corta antes si ya está estable
-pgrep -f 'FortniteClient|steam_app_|EpicGamesLauncher|heroic|legendary|\.exe( |$)' >/dev/null && { Y --text="<b>Cierra el juego y el launcher primero.</b>\nLa prueba exige el equipo a fondo y con un juego abierto se puede pegar.\nPara medir mientras juegas usa <b>Medir jugando</b>." --button=OK; exit 1; }
+pgrep -f 'FortniteClient|steam_app_|EpicGamesLauncher|heroic|legendary|\.exe( |$)' >/dev/null && { Y --text="<b>Cierra el juego y el launcher primero.</b>\nLa prueba exige el equipo a fondo y con un juego abierto se puede pegar.\nPara medir mientras juegas usa <b>Benchmark → Jugando</b>." --button=OK; exit 1; }
 rm -f "$O"; touch "$D/probando"; { sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/null || { . $A 2>/dev/null; bp=${PL2_DELTA:-0} bf=${FREQ_DELTA:-0} bs=-999999; }
   pkexec "$0" --fijar $bp $bf   # parte del mejor ajuste conocido
   for r in 0 1 2 3; do
