@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+# Nora's Build: actualiza TODO (sistema, drivers, apps Flatpak) y reaplica NvFBC si hay NVIDIA (si no, lo salta).
+(( EUID )) && exec sudo "$0" "$@"
+apt-get update && DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y && apt-get autoremove -y
+command -v flatpak >/dev/null && flatpak update -y --noninteractive
+[[ -x /usr/lib/noras-build/noras-nvfbc ]] && /usr/lib/noras-build/noras-nvfbc
+echo "Listo: todo actualizado. Si se actualizó el kernel o el driver, reinicia."
