@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+# Nora's Build: hace en Linux lo que Windows hace solo con la energía y el calor, según TU hardware (cada arranque).
+# - Intel: thermald (= Intel Dynamic Tuning de Windows: usa la tabla térmica del fabricante en el BIOS; CPU ~90 °C sin perder FPS)
+# - Intel híbridas (P/E): ITMT = juegos a los núcleos rápidos, como el Thread Director de Windows
+# - AMD notebook: amd_pmf (Smart Power Control del BIOS, como en Windows)
+# - NVIDIA notebook (RTX 30 o más nueva): Dynamic Boost (nvidia-powerd) = reparte los W entre CPU y GPU como en Windows
+lap=0; ls /sys/class/power_supply/ 2>/dev/null | grep -q '^BAT' && lap=1
+if grep -q GenuineIntel /proc/cpuinfo; then
+  systemctl is-active -q thermald || systemctl start thermald 2>/dev/null
+  [[ -w /proc/sys/kernel/sched_itmt_enabled ]] && echo 1 > /proc/sys/kernel/sched_itmt_enabled
+else systemctl stop thermald 2>/dev/null; ((lap)) && modprobe -q amd_pmf; fi
+if ((lap)) && command -v nvidia-powerd >/dev/null && [[ -d /proc/driver/nvidia/gpus ]]; then
+  c=$(ls /usr/share/doc/NVIDIA_GLX-1.0/nvidia-dbus.conf /usr/share/doc/nvidia-*/nvidia-dbus.conf* /usr/share/dbus-1/system.d/nvidia-dbus.conf 2>/dev/null | head -1)
+  [[ -e /etc/dbus-1/system.d/nvidia-dbus.conf || -e /usr/share/dbus-1/system.d/nvidia-dbus.conf || -z $c ]] || { mkdir -p /etc/dbus-1/system.d; zcat -f "$c" > /etc/dbus-1/system.d/nvidia-dbus.conf; systemctl reload dbus; }
+  systemctl cat nvidia-powerd.service >/dev/null 2>&1 || { printf '[Unit]\nDescription=NVIDIA Dynamic Boost\n[Service]\nType=dbus\nBusName=nvidia.powerd.server\nExecStart=%s\n[Install]\nWantedBy=multi-user.target\n' "$(command -v nvidia-powerd)" > /etc/systemd/system/nvidia-powerd.service; systemctl daemon-reload; }
+  systemctl enable --now nvidia-powerd.service 2>/dev/null; fi
+exit 0

@@ -1,0 +1,10 @@
+[Unit]
+Description=Nora's Build: energía y calor como en Windows según el hardware (thermald, ITMT, AMD PMF, NVIDIA Dynamic Boost)
+After=local-fs.target dbus.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/noras-build/noras-energia-hw
+
+[Install]
+WantedBy=multi-user.target
