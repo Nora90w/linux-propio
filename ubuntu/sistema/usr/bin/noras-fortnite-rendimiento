@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Nora's Build: en modo Competitivo deja Fortnite en modo Rendimiento (Performance), pantalla completa, sin V-Sync y tope de FPS = Hz-3.
+# Nora's Build: en modo Competitivo deja Fortnite en modo Rendimiento (Performance), pantalla completa, sin V-Sync y tope de FPS parejo (Hz-3, máx. 162 en notebooks y 180 en PC).
 # Solo edita GameUserSettings.ini con el juego CERRADO (no toca el juego ni el anticheat). Copia de seguridad: GameUserSettings.ini.noras-bak
 # Se aplica una vez por equipo/cuenta. Sin argumentos: vigila en segundo plano (lo aplica apenas exista el archivo, p. ej. tras el primer arranque). "--ahora": una vez.
 set_k() { grep -q "^\[$2\]" "$1" || printf '\n[%s]\n' "$2" >> "$1"
@@ -7,7 +7,7 @@ set_k() { grep -q "^\[$2\]" "$1" || printf '\n[%s]\n' "$2" >> "$1"
 aplicar() {
   [[ "$(cat /etc/noras-build/modo 2>/dev/null || echo competitivo)" == competitivo ]] || return 0
   pgrep -f 'FortniteClient' >/dev/null && return 0
-  hz=$(DISPLAY=${DISPLAY:-:0} xrandr --current 2>/dev/null | grep -o '[0-9.]*\*' | head -1 | cut -d. -f1); hz=${hz:-63}; fps=$(( hz>3 ? hz-3 : 60 ))
+  hz=$(DISPLAY=${DISPLAY:-:0} xrandr --current 2>/dev/null | grep -o '[0-9.]*\*' | head -1 | cut -d. -f1); hz=${hz:-63}; ls /sys/class/power_supply/ 2>/dev/null | grep -q ^BAT && c=162 || c=180; fps=$(( hz>3 ? hz-3 : 60 )); ((fps>c)) && fps=$c   # tope que el equipo SOSTIENE: FPS parejos > picos
   find "$HOME" -path '*FortniteGame/Saved/Config/WindowsClient/GameUserSettings.ini' 2>/dev/null | while read -r f; do
     [[ -e $f.noras-bak ]] && continue; cp -a "$f" "$f.noras-bak"   # una sola vez: si después lo cambias en el juego, se respeta
     S=/Script/FortniteGame.FortGameUserSettings
