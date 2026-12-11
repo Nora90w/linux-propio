@@ -49,7 +49,7 @@ tm=0 fs=0 n=0 gm=0 gc=0 gs=0 us=0 ti=0 up=0 cs=0 rs=0; FPS=(); cpu_uso >/dev/nul
 for ((i=0;i<T;i+=2)); do sleep 2
   ((J)) && ! foco && { echo "# Juego en segundo plano: no se mide (vuelve al juego)"; ((i-=2)); juego || break; continue; }
   c=$(cpu_uso); cs=$((cs+c)); rs=$((rs+$(free | awk '/^Mem/{printf "%d",$3*100/$2}')))
-  ((J)) && { x=$(fps_ocr); [[ $x =~ ^[0-9]+$ ]] && ((x>5 && x<1000)) && FPS+=($x); }
+  x=""; ((J && i%10==0)) && { x=$(nice -n 19 bash -c "$(declare -f fps_ocr); fps_ocr");   # cada 10 s y con prioridad mínima: no le quita FPS al juego [[ $x =~ ^[0-9]+$ ]] && ((x>5 && x<1000)) && FPS+=($x); }
   t=$(ct); ((t>tm)) && tm=$t; fs=$((fs+$(mhz))); n=$((n+1))
   read -r a b < <(nvidia-smi --query-gpu=temperature.gpu,clocks.gr --format=csv,noheader,nounits 2>/dev/null | tr -d , | head -1)
   [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; gs=$((gs+b)); }
@@ -60,7 +60,7 @@ for ((i=0;i<T;i+=2)); do sleep 2
 done
 ((J)) || { kill $G 2>/dev/null; wait 2>/dev/null; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
 read -r fmin fmax fprom f1 f5 < <(printf '%s\n' "${FPS[@]}" | sort -n | awk 'NF{v[++n]=$1;s+=$1} END{if(n) printf "%d %d %d %d %d", v[1], v[n], s/n, v[int(n*0.01)+1], v[int(n*0.05)+1]; else print "0 0 0 0 0"}')
-if ((J && ${#FPS[@]} >= 20)); then tp=60; for v in 60 75 90 120 144 160 165 180 200 240 300; do ((v<=f5)) && tp=$v; done; noras-fortnite-rendimiento --tope $tp; fi   # tope = lo que ESTE equipo sostiene (percentil 5)
+if ((J && ${#FPS[@]} >= 6)); then tp=60; for v in 60 75 90 120 144 160 165 180 200 240 300; do ((v<=f5)) && tp=$v; done; noras-fortnite-rendimiento --tope $tp; fi   # tope = lo que ESTE equipo sostiene (percentil 5)
 e1=$(cat $E 2>/dev/null || echo 0); w=$(( (e1-e0)/1000000/T )); fr=$(( $(thr)-th0 ))
 printf 'CPU_TEMP_MAX=%d\nCPU_MHZ_PROM=%d\nCPU_W_PROM=%d\nFRENADAS=%d\nGPU_TEMP_MAX=%d\nGPU_MHZ=%d\nGPU_USO=%d\nTIRONES=%d\nJUGANDO=%d\nCPU_USO=%d\nRAM_USO=%d\nFPS_MIN=%d\nFPS_MAX=%d\nFPS_PROM=%d\nFPS_1LOW=%d\nFPS_MUESTRAS=%d\nFPS_TOPE=%d\n' $tm $((n?fs/n:0)) $((w<0?0:w)) $fr $gm ${gc:-0} $((n?us/n:0)) $ti $J $((n?cs/n:0)) $((n?rs/n:0)) $fmin $fmax $fprom $f1 ${#FPS[@]} ${tp:-0} > "$R"
 . /etc/noras-build/ajuste 2>/dev/null; echo "$(date +%F_%H:%M) min=$((T/60)) cpu=${tm}C $((n?fs/n:0))MHz ${w}W frenadas=$fr gpu=${gm}C ${gc}MHz uso=$((n?us/n:0))% tirones=$ti jugando=$J fps=${fmin}/${fprom}/${fmax} 1%low=$f1 ajuste=${PL2_DELTA:-0}W/${FREQ_DELTA:-0}%" >> "$D/historial.txt"
