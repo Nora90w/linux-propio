@@ -8,15 +8,17 @@ lista() {
       mesa-*|libgl1-mesa*|libegl-mesa*|libglx-mesa*|mesa-vulkan-drivers|libdrm*) c="Driver de video AMD/Intel (Mesa)";;
       linux-firmware*|*firmware*|intel-microcode|amd64-microcode) c="Firmware (wifi, bluetooth, CPU)";;
       linux-image-*|linux-modules-*|linux-generic*|linux-headers-*) c="Kernel";;
+      spotify-client) c="Spotify";;
+      brave-browser*|discord|epic*) c="Apps";;
       pipewire*|wireplumber*|libspa-*|alsa-*) c="Audio";;
       *) c="Sistema";; esac; echo "$c|$p"; done
   command -v flatpak >/dev/null && flatpak remote-ls --updates --columns=name 2>/dev/null | sed 's/^/Apps (Flatpak)|/'; }
 if [[ $1 == --revisar ]]; then
   for ((;;)); do sleep 120; n=$(lista | wc -l)
-    ((n)) && notify-send -i system-software-update -a "Nora's Build" "Hay $n actualizaciones" "Drivers, sistema o apps. Abre «Actualizar todo» en el menú." 2>/dev/null
+    ((n)) && notify-send -i system-software-update -a "Nora's Build" "Hay $n actualizaciones" "Drivers, sistema o apps. Abre «Nora's Update» en el menú." 2>/dev/null
     sleep 21600; done; fi
 L=$(lista | sort -u)
-[[ -n $L ]] || { yad --title="Actualizar todo" --center --image=system-software-update --text="<b>Todo está al día.</b>\n(Se revisa solo cada 6 horas.)" --button=OK; exit 0; }
-echo "$L" | tr '|' '\n' | yad --title="Actualizar todo" --list --center --width=560 --height=460 --image=system-software-update \
+[[ -n $L ]] || { yad --title="Nora's Update" --center --image=system-software-update --text="<b>Todo está al día.</b>\n(Se revisa solo cada 6 horas.)" --button=OK; exit 0; }
+echo "$L" | tr '|' '\n' | yad --title="Nora's Update" --list --center --width=560 --height=460 --image=system-software-update \
   --text="<b>$(echo "$L" | wc -l) actualizaciones para este equipo</b>" --column=Componente --column=Paquete --button="Actualizar todo:0" --button=Cerrar:1 >/dev/null || exit 0
 exec noras-terminal noras-actualizar

@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Optimizador Nora's Build
-Comment=Mide este equipo y ajusta los límites de CPU/GPU para más FPS sin calentar
-Exec=/usr/bin/noras-optimizar
-Icon=preferences-system-performance
-Categories=System;Settings;
-Terminal=false

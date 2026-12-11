@@ -5,7 +5,7 @@ D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"
 [[ -e "$D/fortnite-listo" || -e "$D/asistente-visto" ]] && exit 0
 mkdir -p "$D"; touch "$D/asistente-visto"
 # Acceso directo "Actualizar todo" en el escritorio (XFCE lo marca como confiable; Plasma lo acepta con +x)
-E=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Escritorio"); mkdir -p "$E"; A="$E/Actualizar todo.desktop"
+E=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Escritorio"); mkdir -p "$E"; A="$E/Noras-Update.desktop"
 cp /usr/share/applications/noras-actualizar.desktop "$A" && chmod +x "$A" && gio set -t string "$A" metadata::xfce-exe-checksum "$(sha256sum "$A" | cut -d' ' -f1)" 2>/dev/null
 sleep 6
 exec /usr/bin/noras-terminal /usr/bin/preparar-fortnite
