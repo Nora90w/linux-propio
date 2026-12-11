@@ -8,16 +8,22 @@ ESP_T=c12a7328-f81f-11d2-ba4b-00a0c93ec93b; MS="e3c9e316-0b5c-4db8-817d-f92df002
 Y() { yad --title="Instalar Nora's Build" --window-icon=noras-build-logo --center --width=560 "$@"; }
 usb=$(lsblk -no PKNAME "$(findmnt -no SOURCE /cdrom)" 2>/dev/null)
 win_disco() { lsblk -nrpo FSTYPE "$1" | grep -qxE 'ntfs|BitLocker'; }
+tipo() { [[ $(lsblk -dnro TRAN "$1") == nvme ]] && echo NVMe || { [[ $(lsblk -dnro ROTA "$1") == 1 ]] && echo HDD || echo SSD; }; }
+sistemas() { local f; f=$(lsblk -nro FSTYPE "$1" | sort -u | xargs); case " $f " in *" ntfs "*|*BitLocker*) s=Windows;; *) s="";; esac
+  [[ " $f " =~ " "(ext4|btrfs|xfs)" " ]] && s="${s:+$s + }Linux"; echo "${s:-vacío}"; }
+resumen() { for d in $(lsblk -dnrpo NAME,TYPE | awk '$2=="disk"{print $1}'); do [[ ${d##*/} == "$usb" || ${d##*/} == zram* ]] && continue
+  echo "<b>${d##*/}</b> $(tipo "$d") $(lsblk -dnro SIZE "$d"): $(lsblk -nro NAME,SIZE,FSTYPE "$d" | awk 'NR>1{printf "%s %s %s · ",$1,$2,($3?$3:"vacía")}')"; done; }
 opciones() {   # una línea por destino posible: ID|Descripción
   for d in $(lsblk -dnrpo NAME,TYPE | awk '$2=="disk"{print $1}'); do
     [[ ${d##*/} == "$usb" || ${d##*/} == zram* ]] && continue; (( $(lsblk -bdnro SIZE "$d") >= 30000000000 )) || continue
-    sz=$(lsblk -dnro SIZE "$d"); mo=$(lsblk -dnro MODEL "$d")
-    win_disco "$d" || echo "$d|Disco completo $sz $mo (sin Windows: se borra entero)"
+    sz=$(lsblk -dnro SIZE "$d"); mo=$(lsblk -dnro MODEL "$d"); ti=$(tipo "$d"); so=$(sistemas "$d")
+    if win_disco "$d"; then echo "$d|Disco completo $ti $sz $mo ($so) — BORRA WINDOWS y todo lo del disco"
+    else echo "$d|Disco completo $ti $sz $mo ($so: se borra entero)"; fi
     lsblk -nrpo NAME,TYPE,FSTYPE,SIZE,PARTTYPE,LABEL "$d" | while read -r n t f s pt lb; do
       [[ $t == part ]] || continue; case " $MS $ESP_T " in *" ${pt,,} "*) continue;; esac
       [[ $f == ntfs ]] && { mx=$(tam_max "partirwin:$n"); (( mx >= 30720 )) && echo "partirwin:$n|Partir Windows $n ($s): le quita ~$((mx/1024)) GB de espacio LIBRE (sus archivos y Windows siguen)"; }
       case $f in ntfs|BitLocker|vfat|crypto_LUKS) continue;; esac
-      (( $(lsblk -bdnro SIZE "$n") >= 30000000000 )) && echo "$n|Partición $s ${f:-vacía} ${lb//\\x20/ } (se borra y se usa para Nora's Build)"
+      (( $(lsblk -bdnro SIZE "$n") >= 30000000000 )) && echo "$n|Partición $s ${f:-vacía} ${lb//\\x20/ } $(sistemas "$n") en $ti (se borra y se usa para Nora's Build)"
       [[ $f == ext4 ]] && { lib=$(dumpe2fs -h "$n" 2>/dev/null | awk -F: '/^Free blocks/{f=$2}/^Block size/{b=$2}END{printf "%d",f*b/1048576}'); (( lib - 5120 >= 30720 )) && echo "partir:$n|Partir $n ($s ext4 ${lb//\\x20/ }): conserva sus archivos, usa ~$(( (lib-5120)/1024 )) GB libres"; }
     done
     parted -sm "$d" unit B print free 2>/dev/null | awk -F: -v d="$d" '$5=="free;"{a=$2+0;b=$3+0; if(b-a>=30e9) printf "libre:%s:%d:%d|Espacio libre %.0f GB en %s\n",d,a,b,(b-a)/1e9,d}'
@@ -31,7 +37,7 @@ if [[ $1 == --auto ]]; then DEST=$2 U=$3 PW=$4 NOM=$3 EQ=noras-pc ESC=xfce TAM=$
 else
   mapfile -t OP < <(opciones)
   (( ${#OP[@]} )) || { Y --text="No hay espacio para instalar (mínimo 30 GB).\nEn Windows: Administración de discos → Reducir volumen, y vuelve a intentarlo." --button=Cerrar; exit 1; }
-  DEST=$(printf '%s\n' "${OP[@]}" | tr '|' '\n' | Y --list --height=360 --text="<b>¿Dónde instalo Nora's Build?</b>\nWindows solo se toca si eliges «Partir Windows»." \
+  DEST=$(printf '%s\n' "${OP[@]}" | tr '|' '\n' | Y --list --width=760 --height=460 --text="<b>¿Dónde instalo Nora's Build?</b>\nWindows solo se toca si eliges «Partir Windows» o «BORRA WINDOWS».\n\n<small>$(resumen | sed 's/&/y/g')</small>" \
          --column=ID --column=Dónde --hide-column=1 --print-column=1 --separator= --button=Siguiente:0 --button=Cancelar:1) || exit 0
   [[ -n $DEST ]] || exit 0
   MX=$(tam_max "$DEST"); TAM=$(Y --form --text="<b>¿Cuánto espacio le das a Nora's Build?</b>\nMáximo: $MX MB ($((MX/1024)) GB). Lo que sobre queda libre.\nMínimo recomendado: 30720 MB (30 GB)." \
@@ -40,6 +46,7 @@ else
        --field="Nombre del equipo" --field="Escritorio:CB" "" "" "" "" noras-pc 'XFCE (recomendado)!Plasma' --button=Instalar:0 --button=Cancelar:1) || exit 0
   IFS='|' read -r NOM U PW PW2 EQ ESC <<< "$F"; [[ $ESC == Plasma ]] && ESC=plasma || ESC=xfce
   U=$(echo "${U:-nora}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-'); [[ $PW == "$PW2" && -n $PW ]] || { Y --text="Las contraseñas no coinciden." --button=OK; exec "$0"; }
+  [[ -b $DEST && $(lsblk -dnro TYPE "$DEST") == disk ]] && win_disco "$DEST" && { c=$(Y --entry --image=dialog-error --text="<b>Esto BORRA WINDOWS y todos los archivos de $DEST.</b>\nPara confirmar escribe BORRAR:" --button=Confirmar:0 --button=Cancelar:1) && [[ $c == BORRAR ]] || exit 0; }
   [[ $DEST == partirwin:* ]] && { Y --image=dialog-warning --text="<b>Vas a partir la partición de Windows.</b>\nSolo se le quita espacio libre; Windows y tus archivos quedan.\nAntes: respalda lo importante y apaga el Inicio rápido de Windows.\nWindows revisará el disco la primera vez que lo abras (es normal)." --button="Entiendo, seguir:0" --button=Cancelar:1 || exit 0; }
   Y --image=dialog-warning --text="<b>Se va a usar:</b> $(printf '%s\n' "${OP[@]}" | grep -F "$DEST|" | cut -d'|' -f2)\nTamaño para Nora's Build: $TAM MB\n\n$([[ $DEST == partirwin:* ]] && echo "A Windows solo se le quita espacio libre." || echo "Windows y sus particiones no se tocan.")\n¿Instalar ahora?" --button="Sí, instalar:0" --button=Cancelar:1 || exit 0
 fi
@@ -79,7 +86,7 @@ mkdir -p $T && mount "$R" $T && mkdir -p $T/boot/efi && mount "$ESP" $T/boot/efi
 unsquashfs -f -d $T -percentage $SQ 2>/dev/null | awk '{p=int($1); if(p>=0 && p<=100) print 8+int(p*0.8); fflush()}' >&3
 p "Configurando..." 90
 # 3) Lo que hacía el instalador: fstab, equipo, idioma, teclado, hora, usuario
-printf 'UUID=%s / ext4 errors=remount-ro 0 1\nUUID=%s /boot/efi vfat umask=0077 0 1\n' "$(blkid -s UUID -o value "$R")" "$(blkid -s UUID -o value "$ESP")" > $T/etc/fstab
+printf 'UUID=%s / ext4 noatime,errors=remount-ro 0 1\nUUID=%s /boot/efi vfat umask=0077 0 1\n' "$(blkid -s UUID -o value "$R")" "$(blkid -s UUID -o value "$ESP")" > $T/etc/fstab
 rm -f $T/etc/machine-id; systemd-machine-id-setup --root=$T
 echo "$EQ" > $T/etc/hostname; printf '127.0.0.1 localhost\n127.0.1.1 %s\n' "$EQ" > $T/etc/hosts
 cp -a /etc/default/locale /etc/default/keyboard $T/etc/default/ 2>/dev/null; cp -a /etc/timezone /etc/localtime $T/etc/ 2>/dev/null
@@ -87,7 +94,7 @@ for f in dev dev/pts proc sys run; do mount --bind /$f $T/$f; done; mountpoint -
 G=$(for g in adm cdrom dip lpadmin plugdev sudo audio video render input users; do chroot $T getent group $g >/dev/null && printf %s, $g; done)
 chroot $T useradd -m -s /bin/bash -c "$NOM" -G "${G%,}" "$U"; echo "$U:$PW" | chroot $T chpasswd
 p "Instalando el arranque y los drivers..." 93
-chroot $T /usr/lib/noras-build/noras-finalizar $ESC
+chroot $T /usr/lib/noras-build/noras-finalizar $ESC; chroot $T systemctl enable fstrim.timer   # SSD/NVMe: TRIM semanal (en HDD no hace nada)
 /usr/bin/noras-liberar $T; sync; umount -R $T && echo OK > /tmp/noras-facil-ok
 echo 100 >&3; } | { [[ $1 == --auto ]] && cat || Y --progress --auto-close --no-buttons --text="Instalando Nora's Build..."; }
 if [[ -e /tmp/noras-facil-ok ]]; then
