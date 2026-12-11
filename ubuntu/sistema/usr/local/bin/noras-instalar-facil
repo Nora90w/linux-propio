@@ -10,7 +10,7 @@ usb=$(lsblk -no PKNAME "$(findmnt -no SOURCE /cdrom)" 2>/dev/null)
 win_disco() { lsblk -nrpo FSTYPE "$1" | grep -qxE 'ntfs|BitLocker'; }
 opciones() {   # una línea por destino posible: ID|Descripción
   for d in $(lsblk -dnrpo NAME,TYPE | awk '$2=="disk"{print $1}'); do
-    [[ ${d##*/} == "$usb" ]] && continue
+    [[ ${d##*/} == "$usb" || ${d##*/} == zram* ]] && continue; (( $(lsblk -bdnro SIZE "$d") >= 30000000000 )) || continue
     sz=$(lsblk -dnro SIZE "$d"); mo=$(lsblk -dnro MODEL "$d")
     win_disco "$d" || echo "$d|Disco completo $sz $mo (sin Windows: se borra entero)"
     lsblk -nrpo NAME,TYPE,FSTYPE,SIZE,PARTTYPE,LABEL "$d" | while read -r n t f s pt lb; do
