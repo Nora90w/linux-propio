@@ -97,7 +97,7 @@ G=$(for g in adm cdrom dip lpadmin plugdev sudo audio video render input users; 
 chroot $T useradd -m -s /bin/bash -c "$NOM" -G "${G%,}" "$U"; echo "$U:$PW" | chroot $T chpasswd
 p "Instalando el arranque y los drivers..." 93
 chroot $T /usr/lib/noras-build/noras-finalizar $ESC; chroot $T systemctl enable fstrim.timer   # SSD/NVMe: TRIM semanal (en HDD no hace nada)
-/usr/bin/noras-liberar $T; sync; umount -R $T && echo OK > /tmp/noras-facil-ok
+/usr/bin/noras-liberar $T; sync; umount -R $T 2>/dev/null || umount -lR $T; echo OK > /tmp/noras-facil-ok   # algo del live (p. ej. credenciales de getty) puede dejar /target "ocupado": ya está todo escrito
 echo 100 >&3; } | { [[ $1 == --auto ]] && cat || Y --progress --auto-close --no-buttons --text="Instalando Nora's Build..."; }
 if [[ -e /tmp/noras-facil-ok ]]; then
   if [[ $1 == --auto ]]; then echo INSTALACION-OK
