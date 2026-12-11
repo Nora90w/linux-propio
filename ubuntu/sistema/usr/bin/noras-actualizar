@@ -1,7 +1,12 @@
 #!/usr/bin/bash
-# Nora's Build: actualiza TODO (sistema, drivers, apps Flatpak) y reaplica NvFBC si hay NVIDIA (si no, lo salta).
+# Nora's Build: actualiza TODO (sistema, drivers, Spotify, Epic Games, Discord, apps Flatpak) y reaplica NvFBC si hay NVIDIA (si no, lo salta).
 (( EUID )) && exec sudo "$0" "$@"
 apt-get update && DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y && apt-get autoremove -y
+# Epic Games y Discord (.deb sin repositorio): baja el último y lo instala solo si es más nuevo
+for p in "epic-games-launcher|https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.deb" "discord|https://discord.com/api/download?platform=linux&format=deb"; do
+  n=${p%%|*}; u=${p#*|}; dpkg -s "$n" >/dev/null 2>&1 || continue; t=$(mktemp --suffix=.deb)
+  curl -fsSL "$u" -o "$t" && v=$(dpkg-deb -f "$t" Version) && dpkg --compare-versions "$v" gt "$(dpkg-query -W -f='${Version}' "$n")" && { echo "Actualizando $n a $v"; DEBIAN_FRONTEND=noninteractive apt-get install -y "$t"; }
+  rm -f "$t"; done
 command -v flatpak >/dev/null && flatpak update -y --noninteractive
 [[ -x /usr/lib/noras-build/noras-nvfbc ]] && /usr/lib/noras-build/noras-nvfbc
 echo "Listo: todo actualizado. Si se actualizó el kernel o el driver, reinicia."
