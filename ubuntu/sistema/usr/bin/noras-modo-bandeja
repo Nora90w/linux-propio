@@ -1,5 +1,6 @@
 #!/usr/bin/bash
 # Nora's Build: icono en la barra (XFCE y Plasma). Clic = menú con los modos de energía, como el de batería de Windows.
+export GDK_BACKEND=x11  # en Plasma Wayland el icono va por XWayland (xembedsniproxy lo muestra en la barra)
 pgrep -u "$(id -u)" -f 'yad --notification.*noras-modo' >/dev/null && exit 0
 M() { echo "Modo: $(cat /etc/noras-build/modo 2>/dev/null || echo competitivo)"; }
 F=$(mktemp -u); mkfifo "$F"; exec 3<>"$F"; rm -f "$F"
