@@ -8,7 +8,9 @@ lap=0; ls /sys/class/power_supply/ 2>/dev/null | grep -q '^BAT' && lap=1
 if grep -q GenuineIntel /proc/cpuinfo; then
   systemctl is-active -q thermald || systemctl start thermald 2>/dev/null
   [[ -w /proc/sys/kernel/sched_itmt_enabled ]] && echo 1 > /proc/sys/kernel/sched_itmt_enabled
-else systemctl stop thermald 2>/dev/null; ((lap)) && modprobe -q amd_pmf; fi
+else systemctl stop thermald 2>/dev/null; ((lap)) && modprobe -q amd_pmf
+  # Ryzen X3D de 2 CCD (7900X3D/7950X3D/9900X3D/9950X3D): los juegos al CCD con la caché 3D (lo que en Windows hace el driver V-Cache + Game Bar)
+  for x in /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode; do [[ -w $x ]] && echo cache > "$x"; done; fi
 if ((lap)) && command -v nvidia-powerd >/dev/null && [[ -d /proc/driver/nvidia/gpus ]]; then
   c=$(ls /usr/share/doc/NVIDIA_GLX-1.0/nvidia-dbus.conf /usr/share/doc/nvidia-*/nvidia-dbus.conf* /usr/share/dbus-1/system.d/nvidia-dbus.conf 2>/dev/null | head -1)
   [[ -e /etc/dbus-1/system.d/nvidia-dbus.conf || -e /usr/share/dbus-1/system.d/nvidia-dbus.conf || -z $c ]] || { mkdir -p /etc/dbus-1/system.d; zcat -f "$c" > /etc/dbus-1/system.d/nvidia-dbus.conf; systemctl reload dbus; }
