@@ -49,11 +49,12 @@ rm -f "$D/juego-abierto"; ((J)) || ! abierto || { echo "# Cierra el juego primer
 if ((J)); then for ((k=0;k<900;k+=5)); do juego && break; echo "# Abre tu juego y juega una partida normal (esperando el juego...)"; sleep 5; done; sleep 20
 else stress-ng --cpu 0 --timeout ${T}s --quiet & glmark2 --run-forever --off-screen >/dev/null 2>&1 & G=$!; fi
 e0=$(cat $E 2>/dev/null || echo 0); th0=$(thr)
+TOPEJ=$(grep -h '^FrameRateLimit=' $(find "$HOME" -path '*FortniteGame/Saved/Config/WindowsClient/GameUserSettings.ini' 2>/dev/null) /dev/null 2>/dev/null | head -1 | grep -oE '^FrameRateLimit=[0-9]+' | cut -d= -f2); ((TOPEJ>=30)) || TOPEJ=400
 tm=0 fs=0 n=0 gm=0 gc=0 gs=0 us=0 ti=0 up=0 cs=0 rs=0; FPS=(); cpu_uso >/dev/null
 for ((i=0;i<T;i+=2)); do sleep 2
   ((J)) && ! foco && { echo "# Juego en segundo plano: no se mide (vuelve al juego)"; ((i-=2)); juego || break; continue; }
   c=$(cpu_uso); cs=$((cs+c)); rs=$((rs+$(free | awk '/^Mem/{printf "%d",$3*100/$2}')))
-  x=""; ((J && i%6==0)) && { x=$(renice -n 19 $BASHPID >/dev/null; fps_ocr); [[ $x =~ ^[0-9]+$ ]] && ((x>5 && x<1000)) && FPS+=($x); }   # cada 6 s y con prioridad mínima: no le quita FPS al juego
+  x=""; ((J && i%6==0)) && { x=$(renice -n 19 $BASHPID >/dev/null; fps_ocr); [[ $x =~ ^[0-9]+$ ]] && ((x>=20 && x<=TOPEJ*11/10 && u>=40)) && FPS+=($x) || x=""; }   # descarta lecturas falsas (sobre el tope) y menús/lobby (GPU casi sin uso)   # cada 6 s y con prioridad mínima: no le quita FPS al juego
   t=$(ct); ((t>tm)) && tm=$t; fs=$((fs+$(mhz))); n=$((n+1))
   read -r a b < <(nvidia-smi --query-gpu=temperature.gpu,clocks.gr --format=csv,noheader,nounits 2>/dev/null | tr -d , | head -1)
   [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; gs=$((gs+b)); }
