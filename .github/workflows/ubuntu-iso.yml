@@ -74,7 +74,7 @@ jobs:
             [ "$(grep -c '^active' prueba.txt)" -ge 3 ] || { echo "FALLA: audio (PipeWire) no está activo"; r=4; }
             grep -q 'alsa_output' prueba.txt && grep -q 'alsa_input' prueba.txt || { echo "FALLA: no detecta la tarjeta de sonido"; r=6; }
             grep -q '^CPU_MHZ_PROM=[1-9]' prueba.txt || { echo "FALLA: benchmark"; r=8; }
-            grep -q 'ACP_PATHS_DIR=' prueba.txt || { echo "FALLA: perfiles de mezclador"; r=7; }
+            grep -q 'PATHS_DIR=/usr' prueba.txt || { echo "FALLA: perfiles de mezclador"; r=7; }
             grep -q 'SecureBoot enabled' prueba.txt || { echo "FALLA: Secure Boot"; r=5; }
           fi
           kill %1 2>/dev/null || true
