@@ -39,7 +39,11 @@ mhz() { awk -F: '/^cpu MHz/{s+=$2;n++} END{printf "%d",n?s/n:0}' /proc/cpuinfo; 
 thr() { cat /sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 E=/sys/class/powercap/intel-rapl:0/energy_uj
 juego() { pgrep -f 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope' >/dev/null || (( $(uso) >= 50 )); }   # cualquier juego: Steam (Proton o nativo), Epic/Heroic/Lutris (.exe) o lo que use la GPU a fondo
-uso() { local u; u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); [[ $u =~ ^[0-9]+$ ]] || u=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | sort -n | tail -1); echo ${u:-0}; }
+gpu_sin_nvidia() {   # "temperatura MHz" de una GPU AMD (amdgpu) o Intel (i915/xe; la integrada comparte la temperatura de la CPU)
+  local h t=0 m=0 g; for h in /sys/class/drm/card*/device/hwmon/hwmon*; do [[ $(cat $h/name 2>/dev/null) == amdgpu ]] && { t=$(( $(cat $h/temp1_input 2>/dev/null || echo 0)/1000 )); m=$(( $(cat $h/freq1_input 2>/dev/null || echo 0)/1000000 )); }; done
+  ((m)) || for g in /sys/class/drm/card*/gt/gt0 /sys/class/drm/card*/device/tile0/gt0/freq0; do m=$(cat $g/rps_act_freq_mhz $g/act_freq 2>/dev/null | head -1); [[ -n $m ]] && { t=$(ct); break; }; done
+  ((m)) && echo "$t $m"; }
+uso() { local u; u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); [[ $u =~ ^[0-9]+$ ]] || u=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | sort -n | tail -1); [[ $u =~ ^[0-9]+$ ]] || u=$(for g in /sys/class/drm/card*/gt/gt0 /sys/class/drm/card*/device/tile0/gt0/freq0; do a=$(cat $g/rps_act_freq_mhz $g/act_freq 2>/dev/null | head -1); m=$(cat $g/rps_max_freq_mhz $g/max_freq 2>/dev/null | head -1); ((m>0)) && echo $((a*100/m)); done | sort -n | tail -1); echo ${u:-0}; }   # NVIDIA, AMD (dedicada o integrada) o Intel integrada (i915/xe: MHz actuales / máximos)
 foco() { local p; p=$(DISPLAY=${DISPLAY:-:0} xdotool getactivewindow getwindowpid 2>/dev/null) || return 1; tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -qE 'FortniteClient|steam_app_|\.exe( |$)' || (( $(uso) >= 50 )); }   # ventana activa = juego conocido, o cualquiera con la GPU a fondo
 fps_ocr() {   # lee el contador de FPS del propio juego en una captura de pantalla (no toca el juego ni el anticheat)
   command -v tesseract >/dev/null || return; local X Y WIDTH HEIGHT   # contador de Fortnite: arriba a la derecha de SU ventana ("178 FPS [↓115 ↑181]")
@@ -60,6 +64,7 @@ for ((i=0;i<T;i+=2)); do sleep 2
   x=""; ((J && i%6==0)) && { x=$(renice -n 19 $BASHPID >/dev/null; fps_ocr); [[ $x =~ ^[0-9]+$ ]] && ((x>=20 && x<=TOPEJ*11/10 && u>=40)) && FPS+=($x) || x=""; }   # descarta lecturas falsas (sobre el tope) y menús/lobby (GPU casi sin uso)   # cada 6 s y con prioridad mínima: no le quita FPS al juego
   t=$(ct); ((t>tm)) && tm=$t; fs=$((fs+$(mhz))); n=$((n+1))
   read -r a b < <(nvidia-smi --query-gpu=temperature.gpu,clocks.gr --format=csv,noheader,nounits 2>/dev/null | tr -d , | head -1)
+  [[ $a =~ ^[0-9]+$ ]] || read -r a b < <(gpu_sin_nvidia)   # AMD (dedicada o integrada) o Intel integrada
   [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; gs=$((gs+b)); }
   u=$(uso); us=$((us+u)); ((up>=80 && u<=up-40)) && ((ti++)); up=$u
   q=$(( (TOT-B-i-2)/60 )); pc=$(( (B+i+2)*100/TOT )); echo $((pc>99?99:pc))   # el 100 recién al guardar el resultado
