@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Monitor en pantalla
+Comment=Muestra CPU, GPU, RAM y temperaturas encima del juego (aparte, sin tocar el juego). Ábrelo otra vez para apagarlo
+Exec=/usr/bin/noras-monitor
+Icon=utilities-system-monitor
+Categories=System;Monitor;
+Terminal=false

@@ -28,6 +28,9 @@ mejor() { read -r bp bf _ < "$M" 2>/dev/null && pkexec "$0" --fijar $bp $bf; rm 
 [[ $1 == --restaurar ]] && { [[ -e $D/probando ]] && mejor; exit 0; }
 trap '[[ -e $D/probando ]] && { pkill -u $USER -f 'noras-benchmark --solo-medir'; pkill -u $USER -x stress-ng; pkill -u $USER -x glmark2; mejor; }' EXIT
 ult=$(tail -1 "$D/historial.txt" 2>/dev/null)
+if [[ ! -s $R && $1 != --usar ]]; then   # primero hay que medir: con eso optimiza
+  Y --text="<b>Primero mide este equipo.</b>\nEl Optimizador usa los resultados para ajustar. Elige cómo medir:" --button="Medir jugando (recomendado):2" --button="Benchmark:3" --button=Cancelar:1; case $? in
+  2) exec noras-benchmark --app-jugando;; 3) noras-benchmark; exec "$0";; *) exit 1;; esac; fi
 if [[ $1 == --usar ]]; then b=2; else Y --form --text="<b>Optimizador</b>: deja la configuración más estable y con más FPS. Nunca la empeora.\n\nÚltimo resultado (de Benchmark o Medir jugando):\n<tt>${ult:-todavía no hay}</tt>" \
   --field="Minutos por medición (Empezar):CB" '5!1!10!15' --button="Empezar (mide y ajusta solo):0" --button="Usar último resultado:2" --button="Pegar resultado:3" --button=Cancelar:1 > /tmp/noras-opt.$$; b=$?
 m=$(cut -d'|' -f1 /tmp/noras-opt.$$); rm -f /tmp/noras-opt.$$; fi

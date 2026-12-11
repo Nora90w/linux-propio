@@ -1,0 +1,30 @@
+#!/usr/bin/bash
+# Nora's Build: Monitor en pantalla. Ventana APARTE siempre encima (conky), fuera del juego: no toca el juego ni el anticheat.
+# Eliges tamaño, posición y datos. Volver a abrirlo con el monitor encendido lo apaga.
+[[ $1 == --temp ]] && { for h in /sys/class/hwmon/hwmon*; do case $(<$h/name) in coretemp|k10temp|zenpower) echo $(( $(<$h/temp1_input)/1000 )); exit;; esac; done 2>/dev/null; echo "?"; exit; }
+[[ $1 == --gpu ]] && { nvidia-smi --query-gpu=utilization.gpu,clocks.gr,temperature.gpu,power.draw --format=csv,noheader,nounits 2>/dev/null | awk -F', ' 'NR==1{printf "%s%% %s MHz %s°C %dW",$1,$2,$3,$4; ok=1} END{exit !ok}' && exit
+  u=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | sort -n | tail -1); echo "${u:-?}%"; exit; }
+C="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/monitor.conf"; mkdir -p "${C%/*}"
+pkill -u "$(id -u)" -f "conky -c $C" && { notify-send "Monitor en pantalla" "Apagado" 2>/dev/null; exit 0; }
+o=$(yad --title="Monitor en pantalla" --form --center --width=380 --image=utilities-system-monitor \
+  --text="Se muestra encima del juego, aparte (no toca el juego).\nUsa Fortnite en <b>Pantalla completa en ventana</b>.\nPara apagarlo, ábrelo otra vez." \
+  --field="Tamaño:CB" 'Mediano!Pequeño!Grande' --field="Posición:CB" 'Arriba izquierda!Arriba derecha!Abajo izquierda!Abajo derecha' \
+  --field="CPU (uso, MHz, °C):CHK" TRUE --field="GPU (uso, MHz, °C, W):CHK" TRUE --field="RAM:CHK" TRUE --field="Hora:CHK" FALSE \
+  --button=Mostrar:0 --button=Cancelar:1) || exit 0
+IFS='|' read -r tam pos cpu gpu ram hora <<< "$o"
+case $tam in Pequeño) fs=9;; Grande) fs=16;; *) fs=12;; esac
+case $pos in "Arriba derecha") al=top_right;; "Abajo izquierda") al=bottom_left;; "Abajo derecha") al=bottom_right;; *) al=top_left;; esac
+L=""
+[[ $cpu == TRUE ]] && L+='CPU ${cpu cpu0}% ${freq} MHz ${exec noras-monitor --temp}°C\n'
+[[ $gpu == TRUE ]] && L+='GPU ${exec noras-monitor --gpu}\n'
+[[ $ram == TRUE ]] && L+='RAM ${memperc}% (${mem})\n'
+[[ $hora == TRUE ]] && L+='${time %H:%M}\n'
+cat > "$C" <<F
+conky.config = { own_window = true, own_window_type = 'override', own_window_transparent = true, own_window_argb_visual = true,
+  own_window_hints = 'undecorated,above,sticky,skip_taskbar,skip_pager', alignment = '$al', gap_x = 12, gap_y = 12,
+  update_interval = 1, double_buffer = true, use_xft = true, font = 'DejaVu Sans Mono:bold:size=$fs',
+  default_color = 'white', draw_outline = true, default_outline_color = 'black', background = false, out_to_console = false }
+conky.text = [[
+$(printf '%b' "$L")]]
+F
+conky -c "$C" >/dev/null 2>&1 & disown
