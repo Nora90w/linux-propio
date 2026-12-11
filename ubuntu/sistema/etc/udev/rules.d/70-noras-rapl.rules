@@ -1,0 +1,2 @@
+# Nora's Build: el Benchmark puede leer los watts de la CPU (Intel y AMD)
+SUBSYSTEM=="powercap", ACTION=="add", RUN+="/bin/chmod 0444 /sys%p/energy_uj"

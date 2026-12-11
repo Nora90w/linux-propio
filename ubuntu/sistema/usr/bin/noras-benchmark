@@ -65,7 +65,9 @@ for ((i=0;i<T;i+=2)); do sleep 2
 done
 ((J)) || { kill $G 2>/dev/null; wait 2>/dev/null; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
 read -r fmin fmax fprom f1 f5 < <(printf '%s\n' "${FPS[@]}" | sort -n | awk 'NF{v[++n]=$1;s+=$1} END{if(n) printf "%d %d %d %d %d", v[1], v[n], s/n, v[int(n*0.01)+1], v[int(n*0.25)+1]; else print "0 0 0 0 0"}')
-if ((J && ${#FPS[@]} >= 15)); then tp=60; for v in 60 75 90 120 144 160 165 180 200 240 300; do ((v<=f5+5)) && tp=$v; done; noras-fortnite-rendimiento --tope $tp; fi   # tope = lo que ESTE equipo sostiene (percentil 25: lo que sostiene casi siempre)
+if ((J && ${#FPS[@]} >= 15)); then tp=60; for v in 60 75 90 120 144 160 165 180 200 240 300; do ((v<=f5+5)) && tp=$v; done
+  H="$D/topes"; echo $tp >> "$H"; m3=$(tail -3 "$H" | awk '{s+=$1;n++} END{printf "%d", s/n}'); tp=60; for v in 60 75 90 120 144 160 165 180 200 240 300; do ((v<=m3+5)) && tp=$v; done;   # promedio de las 3 últimas partidas (no salta de una a otra)
+  noras-fortnite-rendimiento --tope $tp; fi   # tope = lo que ESTE equipo sostiene (percentil 25: lo que sostiene casi siempre)
 e1=$(cat $E 2>/dev/null || echo 0); w=$(( (e1-e0)/1000000/T )); fr=$(( $(thr)-th0 ))
 printf 'CPU_TEMP_MAX=%d\nCPU_MHZ_PROM=%d\nCPU_W_PROM=%d\nFRENADAS=%d\nGPU_TEMP_MAX=%d\nGPU_MHZ=%d\nGPU_USO=%d\nTIRONES=%d\nJUGANDO=%d\nCPU_USO=%d\nRAM_USO=%d\nFPS_MIN=%d\nFPS_MAX=%d\nFPS_PROM=%d\nFPS_1LOW=%d\nFPS_MUESTRAS=%d\nFPS_TOPE=%d\n' $tm $((n?fs/n:0)) $((w<0?0:w)) $fr $gm ${gc:-0} $((n?us/n:0)) $ti $J $((n?cs/n:0)) $((n?rs/n:0)) $fmin $fmax $fprom $f1 ${#FPS[@]} ${tp:-0} > "$R"
 . /etc/noras-build/ajuste 2>/dev/null; echo "$(date +%F_%H:%M) min=$((T/60)) cpu=${tm}C $((n?fs/n:0))MHz ${w}W frenadas=$fr gpu=${gm}C ${gc}MHz uso=$((n?us/n:0))% tirones=$ti jugando=$J fps=${fmin}/${fprom}/${fmax} 1%low=$f1 ajuste=${PL2_DELTA:-0}W/${FREQ_DELTA:-0}%" >> "$D/historial.txt"
