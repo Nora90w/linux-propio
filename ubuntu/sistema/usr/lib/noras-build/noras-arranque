@@ -2,6 +2,7 @@
 # Nora's Build: instala/repara el arranque (shim firmado -> GRUB -> kernel de Canonical) sin tocar Windows.
 # Lo usan el instalador y 'Reparar arranque'.
 if [[ -d /sys/firmware/efi ]]; then
+  mountpoint -q /sys/firmware/efi/efivars || mount -t efivarfs efivarfs /sys/firmware/efi/efivars   # en el chroot del instalador no viene: sin esto no se crea la entrada "Nora's Build"
   grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --no-nvram
   src=$(findmnt -no SOURCE /boot/efi); disk=/dev/$(lsblk -no PKNAME "$src"); part=$(cat /sys/class/block/$(basename "$src")/partition)
   for n in $(efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})\*? (ubuntu|Nora.s Build( Lite)?)(\t|  |$).*/\1/Ip'); do efibootmgr -q -b "$n" -B; done
