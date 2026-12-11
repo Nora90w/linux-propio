@@ -49,7 +49,7 @@ tm=0 fs=0 n=0 gm=0 gc=0 gs=0 us=0 ti=0 up=0 cs=0 rs=0; FPS=(); cpu_uso >/dev/nul
 for ((i=0;i<T;i+=2)); do sleep 2
   ((J)) && ! foco && { echo "# Juego en segundo plano: no se mide (vuelve al juego)"; ((i-=2)); juego || break; continue; }
   c=$(cpu_uso); cs=$((cs+c)); rs=$((rs+$(free | awk '/^Mem/{printf "%d",$3*100/$2}')))
-  x=""; ((J && i%10==0)) && { x=$(nice -n 19 bash -c "$(declare -f fps_ocr); fps_ocr");   # cada 10 s y con prioridad mínima: no le quita FPS al juego [[ $x =~ ^[0-9]+$ ]] && ((x>5 && x<1000)) && FPS+=($x); }
+  x=""; ((J && i%10==0)) && { x=$(renice -n 19 $BASHPID >/dev/null; fps_ocr); [[ $x =~ ^[0-9]+$ ]] && ((x>5 && x<1000)) && FPS+=($x); }   # cada 10 s y con prioridad mínima: no le quita FPS al juego
   t=$(ct); ((t>tm)) && tm=$t; fs=$((fs+$(mhz))); n=$((n+1))
   read -r a b < <(nvidia-smi --query-gpu=temperature.gpu,clocks.gr --format=csv,noheader,nounits 2>/dev/null | tr -d , | head -1)
   [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; gs=$((gs+b)); }
