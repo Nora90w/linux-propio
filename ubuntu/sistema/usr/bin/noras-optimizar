@@ -3,6 +3,10 @@
 # ajuste conocido (estable y con más MHz); nunca uno peor. Parte del último/mejor ajuste guardado. No toca el anticheat.
 A=/etc/noras-build/ajuste
 ls /sys/class/power_supply/ 2>/dev/null | grep -q '^BAT' && LIM=93 || LIM=88   # notebook gamer: 85-92 °C jugando es normal
+# Según TU CPU: temperatura máxima real del modelo (TjMax) - 7 °C. Ej.: Intel 100 °C -> 93; Ryzen 5000 (90 °C) -> 83; Ryzen 7000/9000 (95 °C) -> 88
+tj=$(for h in /sys/class/hwmon/hwmon*; do [[ $(cat $h/name 2>/dev/null) == coretemp ]] && cat $h/temp1_crit 2>/dev/null; done | head -1); tj=$(( ${tj:-0}/1000 ))
+((tj)) || { grep -q AuthenticAMD /proc/cpuinfo && { grep -m1 'model name' /proc/cpuinfo | grep -qE 'Ryzen.* [79][0-9]{3}' && tj=95 || tj=90; }; }
+((tj>=70 && tj-7<LIM)) && LIM=$((tj-7))
 if (( EUID == 0 )); then   # root: "--fijar P F" o "archivo-resultado" (calcula el siguiente ajuste)
   PL2_DELTA=0 FREQ_DELTA=0; [[ -r $A ]] && . $A
   if [[ $1 == --fijar ]]; then PL2_DELTA=$2 FREQ_DELTA=$3
