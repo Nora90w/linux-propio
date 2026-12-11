@@ -9,11 +9,17 @@ tj=$(for h in /sys/class/hwmon/hwmon*; do [[ $(cat $h/name 2>/dev/null) == coret
 ((tj>=70 && tj-7<LIM)) && LIM=$((tj-7))
 if (( EUID == 0 )); then   # root: "--fijar P F" o "archivo-resultado" (calcula el siguiente ajuste)
   PL2_DELTA=0 FREQ_DELTA=0; [[ -r $A ]] && . $A
+  # Perfil inicial según el tipo de CPU (solo la 1ª vez): escritorio o gamer HX/K/X3D arrancan un paso arriba; U/notebook liviano desde Competitivo
+  [[ -r $A ]] || { grep -m1 'model name' /proc/cpuinfo | grep -qE '[0-9]{4,5}(HX|KS?|KF|X3D|X)\b' && PL2_DELTA=5 FREQ_DELTA=2; }
+  # Nota de refrigeración: °C que sube por cada W (de la medición). Enfría bien -> sube más rápido; calienta mucho -> más despacio
+  SP=5 SF=2; CW=0; eval "$(grep -E '^(CPU_TEMP_MAX|CPU_W_PROM)=[0-9]+$' "$1" 2>/dev/null)"
+  ((CPU_W_PROM>5)) && CW=$(( (CPU_TEMP_MAX-35)*10/CPU_W_PROM )); ((CW>0 && CW<10)) && SP=10 SF=4; ((CW>20)) && SP=2 SF=1
+  mkdir -p /etc/noras-build; ((CW)) && echo "REFRIGERACION=$((CW<10?3:CW>20?1:2)) GRADOS_POR_10W=$CW" > /etc/noras-build/refrigeracion
   if [[ $1 == --fijar ]]; then PL2_DELTA=$2 FREQ_DELTA=$3
   else CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"; t=$CPU_TEMP_MAX
     TIRONES=0; eval "$(grep -E '^TIRONES=[0-9]+$' "$1")"
     ((FRENADAS>50 || GPU_TEMP_MAX>=87 || (TIRONES>=5 && t>=80))) && ((t<LIM)) && t=$LIM   # tirones con CPU caliente = la CPU frena la GPU
-    if ((t>=LIM+5)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=LIM)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((t>0 && t<75)); then ((PL2_DELTA+=5, FREQ_DELTA+=2)); fi
+    if ((t>=LIM+5)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=LIM)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((t>0 && t<75)); then ((PL2_DELTA+=SP, FREQ_DELTA+=SF)); fi
   fi
   ((PL2_DELTA=PL2_DELTA>15?15:PL2_DELTA<0?0:PL2_DELTA, FREQ_DELTA=FREQ_DELTA>9?9:FREQ_DELTA<0?0:FREQ_DELTA))
   mkdir -p ${A%/*}; printf 'PL2_DELTA=%d\nFREQ_DELTA=%d\n' $PL2_DELTA $FREQ_DELTA > $A; noras-modo aplicar >/dev/null 2>&1; exit 0

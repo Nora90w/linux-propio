@@ -12,15 +12,22 @@ aplicar() {
     [[ -e $f.noras-bak ]] && continue; cp -a "$f" "$f.noras-bak"   # una sola vez: si después lo cambias en el juego, se respeta
     S=/Script/FortniteGame.FortGameUserSettings
     set_k "$f" D3DRHIPreference PreferredRHI dx11; set_k "$f" D3DRHIPreference PreferredFeatureLevel es31
-    set_k "$f" $S FrameRateLimit $fps.000000; set_k "$f" $S bUseVSync False
+    set_k "$f" $S FrameRateLimit $fps.000000; [[ -s ${D:-x}/tope ]] || { mkdir -p "$D"; echo $fps > "$D/tope"; }; set_k "$f" $S bUseVSync False
     for k in ViewDistanceQuality AntiAliasingQuality ShadowQuality GlobalIlluminationQuality ReflectionQuality PostProcessQuality TextureQuality EffectsQuality FoliageQuality ShadingQuality; do set_k "$f" ScalabilityGroups sg.$k 0; done
     set_k "$f" ScalabilityGroups sg.ResolutionQuality 100   # todo en bajo/cerca, resolución 3D 100 %
     for k in FullscreenMode LastConfirmedFullscreenMode PreferredFullscreenMode; do set_k "$f" $S $k 1; done   # 1 = Pantalla completa en ventana (no se queda en 2 FPS al cambiar de ventana)
   done; }
-P="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/tope-pendiente"
-tope() {   # tope medido por Medir jugando (se escribe con el juego cerrado; si está abierto, queda pendiente)
-  [[ -s $P ]] || return 0; pgrep -f FortniteClient >/dev/null && return 0; local v; v=$(<"$P")
-  find "$HOME" -path '*FortniteGame/Saved/Config/WindowsClient/GameUserSettings.ini' 2>/dev/null | while read -r f; do set_k "$f" /Script/FortniteGame.FortGameUserSettings FrameRateLimit $v.000000; done; rm -f "$P"; }
-[[ $1 == --tope ]] && { mkdir -p "${P%/*}"; echo "$2" > "$P"; tope; exit 0; }
+D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; P=$D/tope   # tope DESEADO (persistente): se vuelve a poner cada vez que el juego se cierra si Fortnite lo cambió
+ini() { find "$HOME" -path '*FortniteGame/Saved/Config/WindowsClient/GameUserSettings.ini' 2>/dev/null; }
+tope() {   # con el juego cerrado: si el archivo no tiene el tope deseado, lo escribe. Si Fortnite lo vuelve a borrar 2 veces, deja el archivo de solo lectura
+  [[ -s $P ]] || return 0; pgrep -f 'FortniteClient|EpicGamesLauncher' >/dev/null && return 0; local v a n; v=$(<"$P")
+  ini | while read -r f; do a=$(grep -m1 '^FrameRateLimit=' "$f" | grep -oE '[0-9]+' | head -1)
+    [[ $a == "$v" ]] && continue
+    [[ -e $D/tope-escrito ]] && { n=$(( $(cat $D/tope-reseteos 2>/dev/null || echo 0) + 1 )); echo $n > $D/tope-reseteos; }
+    chmod u+w "$f"; set_k "$f" /Script/FortniteGame.FortGameUserSettings FrameRateLimit $v.000000; touch $D/tope-escrito
+    (( $(cat $D/tope-reseteos 2>/dev/null || echo 0) >= 2 )) && chmod a-w "$f"   # Fortnite lo sobrescribía (nube): así ya no puede
+  done; }
+[[ $1 == --tope ]] && { mkdir -p "$D"; echo "$2" > "$P"; rm -f $D/tope-escrito; tope; exit 0; }
 [[ $1 == --ahora ]] && { aplicar; exit 0; }
-for ((i=0;i<1440;i++)); do aplicar; tope; sleep 60; done
+exec 9>"/tmp/noras-fortnite-$(id -u).lock"; flock -n 9 || exit 0
+for ((;;)); do aplicar; tope; sleep 30; done
