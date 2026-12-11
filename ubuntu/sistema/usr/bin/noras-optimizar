@@ -1,42 +1,37 @@
 #!/usr/bin/bash
-# Nora's Build: Optimizador. Con el resultado del benchmark ajusta los límites de ESTE equipo (sin tocar el anticheat):
-# muy caliente -> baja potencia/frecuencia; fresco -> devuelve margen. Sin benchmark: deja el perfil de fábrica.
-if (( EUID != 0 )); then
-  f="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/benchmark.txt"
-  [[ "${1:-}" == --medir ]] || { [[ -r "$f" ]] && exec pkexec "$0" "$f"; }
-  # Ciclo: medir -> ajustar -> volver a medir, hasta que el benchmark diga que está bien (máx. 4 rondas)
-  if [[ -z "${NORAS_BENCH_T:-}" ]]; then
-    m=$(yad --title="Optimizador Nora's Build" --form --center --width=380 --text="¿Cuánto dura cada medición? (hasta 4 rondas)" \
-      --field="Minutos:CB" '1!5!10!15' --button=Empezar:0 --button=Cancelar:1 | cut -d'|' -f1) || exit 1
-    export NORAS_BENCH_T=$(( ${m:-1} * 60 ))
+# Nora's Build: Optimizador. Empezar -> mide -> ajusta -> vuelve a medir (máx. 4 rondas) y deja SIEMPRE el mejor
+# ajuste conocido (estable y con más MHz); nunca uno peor. Parte del último/mejor ajuste guardado. No toca el anticheat.
+A=/etc/noras-build/ajuste
+if (( EUID == 0 )); then   # root: "--fijar P F" o "archivo-resultado" (calcula el siguiente ajuste)
+  PL2_DELTA=0 FREQ_DELTA=0; [[ -r $A ]] && . $A
+  if [[ $1 == --fijar ]]; then PL2_DELTA=$2 FREQ_DELTA=$3
+  else CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"; t=$CPU_TEMP_MAX
+    ((FRENADAS>50 || GPU_TEMP_MAX>=87)) && ((t<88)) && t=88
+    if ((t>=95)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=88)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((t>0 && t<75)); then ((PL2_DELTA+=5, FREQ_DELTA+=2)); fi
   fi
-  subio=0; ya=0; [[ "${2:-}" == --ya-medido ]] && ya=1
-  for r in 1 2 3 4; do
-    (( ya )) && ya=0 || { noras-benchmark --solo-medir "Ronda $r de 4" || exit 1; }
-    t=$(sed -n 's/^CPU_TEMP_MAX=//p' "$f"); fr=$(sed -n 's/^FRENADAS=//p' "$f"); g=$(sed -n 's/^GPU_TEMP_MAX=//p' "$f")
-    if (( t >= 88 || fr > 50 || g >= 87 )); then pkexec "$0" "$f" >/dev/null
-    elif (( t > 0 && t < 75 && ! subio )); then subio=1; pkexec "$0" "$f" >/dev/null
-    else ok=1; break; fi
-  done
-  # Si sigue caliente tras 4 rondas, igual deja aplicado el ajuste más estable posible con este resultado
-  (( ${ok:-0} )) || pkexec "$0" "$f" >/dev/null
-  . /etc/noras-build/ajuste 2>/dev/null
-  if (( ${ok:-0} )); then v="<b>Optimización correcta</b>\n\nCPU máx. ${t} °C · GPU máx. ${g} °C · frenadas térmicas: ${fr}\nAjuste: potencia ${PL2_DELTA:-0} W, frecuencia ${FREQ_DELTA:-0} % respecto al modo."
-  else v="<b>Hay un problema</b>: llega a ${t} °C (GPU ${g} °C). Igual quedó aplicada la configuración más estable posible (potencia ${PL2_DELTA:-0} W, frecuencia ${FREQ_DELTA:-0} %).\nPara más FPS revisa la ventilación: polvo, pasta térmica o una base con ventilador para notebook."; fi
-  yad --title="Optimizador Nora's Build" --image=preferences-system-performance --width=480 --center --button=Cerrar:0 --text="$(printf "%b" "$v")"
-  exit 0
+  ((PL2_DELTA=PL2_DELTA>15?15:PL2_DELTA<-30?-30:PL2_DELTA, FREQ_DELTA=FREQ_DELTA>9?9:FREQ_DELTA<-20?-20:FREQ_DELTA))
+  mkdir -p ${A%/*}; printf 'PL2_DELTA=%d\nFREQ_DELTA=%d\n' $PL2_DELTA $FREQ_DELTA > $A; noras-modo aplicar >/dev/null 2>&1; exit 0
 fi
-R="${1:-}"; A=/etc/noras-build/ajuste; PL2_DELTA=0 FREQ_DELTA=0; [[ -r $A ]] && . $A
-CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0; [[ -r "$R" ]] && eval "$(grep -E '^[A-Z_]+=[0-9_:.-]*$' "$R")"
-t=$CPU_TEMP_MAX
-(( FRENADAS > 50 || GPU_TEMP_MAX >= 87 )) && (( t < 88 )) && t=88
-if   (( t >= 95 )); then PL2_DELTA=$((PL2_DELTA-10)) FREQ_DELTA=$((FREQ_DELTA-4))
-elif (( t >= 88 )); then PL2_DELTA=$((PL2_DELTA-5))  FREQ_DELTA=$((FREQ_DELTA-2))
-elif (( t > 0 && t < 75 )); then PL2_DELTA=$((PL2_DELTA+5)) FREQ_DELTA=$((FREQ_DELTA+2)); fi
-(( PL2_DELTA > 15 )) && PL2_DELTA=15; (( PL2_DELTA < -30 )) && PL2_DELTA=-30
-(( FREQ_DELTA > 9 )) && FREQ_DELTA=9; (( FREQ_DELTA < -20 )) && FREQ_DELTA=-20
-mkdir -p /etc/noras-build; printf 'PL2_DELTA=%d\nFREQ_DELTA=%d\n' $PL2_DELTA $FREQ_DELTA > $A
-noras-modo aplicar >/dev/null 2>&1
-m="Optimizado para este equipo (CPU máx. ${t} °C): potencia ${PL2_DELTA:+$PL2_DELTA} W, frecuencia ${FREQ_DELTA} % respecto al modo."
-u=$(id -nu "${PKEXEC_UID:-0}" 2>/dev/null); [[ -n "$u" && "$u" != root ]] && runuser -u "$u" -- env DISPLAY=:0 notify-send -i utilities-system-monitor "Optimizador Nora's Build" "$m" 2>/dev/null
-echo "$m"
+D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; R=$D/benchmark.txt; M=$D/mejor; O=$D/veredicto; mkdir -p "$D"
+m=$(yad --title="Optimizador Nora's Build" --form --center --width=400 --image=preferences-system-performance \
+  --text="Mide CPU y GPU, ajusta y vuelve a medir hasta dejar la mejor configuración.\n¿Cuántos minutos dura cada medición?" \
+  --field="Minutos:CB" '1!5!10!15' --button=Empezar:0 --button=Cancelar:1 | cut -d'|' -f1) || exit 1
+T=$(( ${m:-1}*60 )) TOT=$(( ${m:-1}*240 ))
+{ sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/null || { . $A 2>/dev/null; bp=${PL2_DELTA:-0} bf=${FREQ_DELTA:-0} bs=-1; }
+  pkexec "$0" --fijar $bp $bf   # parte del mejor ajuste conocido (una sola contraseña, o ninguna si es admin)
+  for r in 0 1 2 3; do
+    noras-benchmark --solo-medir $T $((r*T)) $TOT; . "$R"; . $A 2>/dev/null
+    est=$(( CPU_TEMP_MAX<88 && FRENADAS<=50 && GPU_TEMP_MAX<87 )); s=$(( est*100000 + CPU_MHZ_PROM + GPU_MHZ - (est?0:CPU_TEMP_MAX*100) ))
+    ((s>bs)) && { bp=$PL2_DELTA bf=$FREQ_DELTA bs=$s; echo "$bp $bf $bs" > "$M"; }
+    if ((est)) && ! ((CPU_TEMP_MAX>0 && CPU_TEMP_MAX<75 && !sub)); then ok=1; break; fi
+    ((CPU_TEMP_MAX<75)) && sub=1; ((r<3)) && pkexec "$0" "$R"
+  done
+  pkexec "$0" --fijar $bp $bf; echo 100   # queda el MEJOR, nunca uno peor
+  echo "$ok $CPU_TEMP_MAX $GPU_TEMP_MAX $FRENADAS $bp $bf" > "$O"
+} | yad --title="Optimizador Nora's Build" --progress --auto-close --center --width=460 --no-buttons --text="Optimizando (hasta $((TOT/60)) min)..."
+read -r ok t g fr bp bf < "$O"
+((ok)) && v="<b>Optimización correcta</b>\n\nCPU máx. $t °C · GPU máx. $g °C · frenadas: $fr" \
+       || v="<b>Hay un problema</b>: llega a $t °C (GPU $g °C).\nIgual quedó aplicada la configuración más estable con más FPS posible.\nPara más FPS revisa la ventilación: polvo, pasta térmica o una base con ventilador."
+hz=$(xrandr --current 2>/dev/null | grep -o '[0-9.]*\*' | head -1 | cut -d. -f1)
+yad --title="Optimizador Nora's Build" --image=preferences-system-performance --center --width=480 --button=Cerrar:0 \
+  --text="$(printf "%b" "$v\nAjuste guardado: potencia $bp W, frecuencia $bf % respecto al modo.\nTope de FPS recomendado en el juego: <b>$(( ${hz:-0}>3 ? hz-3 : 0 ))</b>")"
