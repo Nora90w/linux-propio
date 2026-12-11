@@ -11,7 +11,7 @@ if (( EUID == 0 )); then   # root: "--fijar P F" o "archivo-resultado" (calcula 
     ((FRENADAS>50 || GPU_TEMP_MAX>=87 || (TIRONES>=5 && t>=80))) && ((t<LIM)) && t=$LIM   # tirones con CPU caliente = la CPU frena la GPU
     if ((t>=LIM+5)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=LIM)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((t>0 && t<75)); then ((PL2_DELTA+=5, FREQ_DELTA+=2)); fi
   fi
-  ((PL2_DELTA=PL2_DELTA>15?15:PL2_DELTA<-30?-30:PL2_DELTA, FREQ_DELTA=FREQ_DELTA>9?9:FREQ_DELTA<-20?-20:FREQ_DELTA))
+  ((PL2_DELTA=PL2_DELTA>15?15:PL2_DELTA<0?0:PL2_DELTA, FREQ_DELTA=FREQ_DELTA>9?9:FREQ_DELTA<0?0:FREQ_DELTA))
   mkdir -p ${A%/*}; printf 'PL2_DELTA=%d\nFREQ_DELTA=%d\n' $PL2_DELTA $FREQ_DELTA > $A; noras-modo aplicar >/dev/null 2>&1; exit 0
 fi
 D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; R=$D/benchmark.txt; M=$D/mejor; O=$D/veredicto; mkdir -p "$D"
