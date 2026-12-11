@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+# Nora's Build: en modo Competitivo deja Fortnite en modo Rendimiento (Performance), pantalla completa, sin V-Sync y tope de FPS = Hz-3.
+# Solo edita GameUserSettings.ini con el juego CERRADO (no toca el juego ni el anticheat). Copia de seguridad: GameUserSettings.ini.noras-bak
+# Se aplica una vez por equipo/cuenta. Sin argumentos: vigila en segundo plano (lo aplica apenas exista el archivo, p. ej. tras el primer arranque). "--ahora": una vez.
+set_k() { grep -q "^\[$2\]" "$1" || printf '\n[%s]\n' "$2" >> "$1"
+  grep -q "^$3=" "$1" && sed -i "s|^$3=.*|$3=$4|" "$1" || sed -i "\\|^\\[$2\\]|a $3=$4" "$1"; }
+aplicar() {
+  [[ "$(cat /etc/noras-build/modo 2>/dev/null || echo competitivo)" == competitivo ]] || return 0
+  pgrep -f 'FortniteClient' >/dev/null && return 0
+  hz=$(DISPLAY=${DISPLAY:-:0} xrandr --current 2>/dev/null | grep -o '[0-9.]*\*' | head -1 | cut -d. -f1); hz=${hz:-63}; fps=$(( hz>3 ? hz-3 : 60 ))
+  find "$HOME" -path '*FortniteGame/Saved/Config/WindowsClient/GameUserSettings.ini' 2>/dev/null | while read -r f; do
+    [[ -e $f.noras-bak ]] && continue; cp -a "$f" "$f.noras-bak"   # una sola vez: si después lo cambias en el juego, se respeta
+    S=/Script/FortniteGame.FortGameUserSettings
+    set_k "$f" D3DRHIPreference PreferredRHI dx11; set_k "$f" D3DRHIPreference PreferredFeatureLevel es31
+    set_k "$f" $S FrameRateLimit $fps.000000; set_k "$f" $S bUseVSync False
+    for k in FullscreenMode LastConfirmedFullscreenMode PreferredFullscreenMode; do set_k "$f" $S $k 0; done
+  done; }
+[[ $1 == --ahora ]] && { aplicar; exit 0; }
+for ((i=0;i<1440;i++)); do aplicar; sleep 60; done
