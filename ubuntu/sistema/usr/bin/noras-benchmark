@@ -1,21 +1,39 @@
 #!/usr/bin/bash
 # Nora's Build: Benchmark. Sin argumentos abre el Optimizador (Empezar = mide y ajusta solo).
 # "--solo-medir N BASE TOTAL": mide N s de CPU+GPU y escribe el resultado; imprime progreso para la barra.
-[[ "${1:-}" == --solo-medir ]] || exec noras-optimizar
-T=${2:-60} B=${3:-0} TOT=${4:-$T}; D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; mkdir -p "$D"; R="$D/benchmark.txt"
+# "--jugando N": espera a que abras un juego y mide N s MIENTRAS JUEGAS, desde fuera (sensores y uso de GPU; nada se inyecta en el juego: seguro con el anticheat).
+# Sin argumentos = app Benchmark; "noras-benchmark --app-jugando" = app Medir jugando. Resultado: se muestra para copiar y queda para el Optimizador.
+if [[ "${1:-}" != --solo-medir && "${1:-}" != --jugando ]]; then
+  [[ ${1:-} == --app-jugando ]] && { N="Medir jugando"; X=--jugando; TX="Ábrelo ANTES de jugar: mide tu partida desde fuera (no toca el juego ni el anticheat)."; } \
+                                 || { N=Benchmark; X=--solo-medir; TX="Prueba de CPU y GPU a fondo. No uses el equipo mientras mide."; }
+  m=$(yad --title="$N Nora's Build" --form --center --width=420 --image=utilities-system-monitor --text="<b>$N</b>\n$TX" \
+      --field="Minutos:CB" '5!1!10!15' --button=Empezar:0 --button=Cancelar:1 | cut -d'|' -f1) || exit 1
+  "$0" $X $((m*60)) 0 $((m*60)) | yad --title="$N Nora's Build" --progress --auto-close --no-buttons --center --width=460 --text="$N..."
+  F="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/benchmark.txt"
+  yad --title="$N: resultado" --text-info --center --width=420 --height=320 --filename="$F" --text="Ya lo tiene el <b>Optimizador</b>$([[ $X == --jugando ]] && echo ': al cerrar, ajusta solo' || echo ' (botón «Usar último resultado»)').\nPara pasarlo a otro equipo: Copiar y pegar en «Pegar resultado»." \
+      --button=Copiar:2 --button=Cerrar:0; (( $? == 2 )) && xclip -sel c < "$F"
+  [[ $X == --jugando ]] && exec noras-optimizar --usar; exit 0
+fi
+J=0; [[ $1 == --jugando ]] && J=1; T=${2:-60} B=${3:-0} TOT=${4:-$T}; D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; mkdir -p "$D"; R="$D/benchmark.txt"
 ct() { for h in /sys/class/hwmon/hwmon*; do [[ -r $h/name ]] || continue; case $(<$h/name) in coretemp|k10temp|zenpower) echo $(( $(<$h/temp1_input)/1000 )); return;; esac; done; echo 0; }
 mhz() { awk -F: '/^cpu MHz/{s+=$2;n++} END{printf "%d",n?s/n:0}' /proc/cpuinfo; }
 thr() { cat /sys/devices/system/cpu/cpu*/thermal_throttle/package_throttle_count 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
-E=/sys/class/powercap/intel-rapl:0/energy_uj; e0=$(cat $E 2>/dev/null || echo 0); th0=$(thr)
-stress-ng --cpu 0 --timeout ${T}s --quiet & glmark2 --run-forever --off-screen >/dev/null 2>&1 & G=$!
-tm=0 fs=0 n=0 gm=0 gc=0
+E=/sys/class/powercap/intel-rapl:0/energy_uj
+juego() { pgrep -f 'FortniteClient|steam_app_' >/dev/null || { pgrep -f '\.exe( |$)' >/dev/null && (( $(uso) >= 50 )); }; }
+uso() { local u; u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); [[ $u =~ ^[0-9]+$ ]] || u=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | sort -n | tail -1); echo ${u:-0}; }
+if ((J)); then for ((k=0;k<900;k+=5)); do juego && break; echo "# Abre tu juego y juega una partida normal (esperando el juego...)"; sleep 5; done; sleep 20
+else stress-ng --cpu 0 --timeout ${T}s --quiet & glmark2 --run-forever --off-screen >/dev/null 2>&1 & G=$!; fi
+e0=$(cat $E 2>/dev/null || echo 0); th0=$(thr)
+tm=0 fs=0 n=0 gm=0 gc=0 gs=0 us=0 ti=0 up=0
 for ((i=0;i<T;i+=2)); do sleep 2
   t=$(ct); ((t>tm)) && tm=$t; fs=$((fs+$(mhz))); n=$((n+1))
   read -r a b < <(nvidia-smi --query-gpu=temperature.gpu,clocks.gr --format=csv,noheader,nounits 2>/dev/null | tr -d , | head -1)
-  [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; }
-  q=$(( (TOT-B-i-2)/60 )); echo $(( (B+i+2)*100/TOT )); echo "# Midiendo... CPU ${t} °C · quedan ~$((q<0?0:q+1)) min (no uses el equipo)"
+  [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; gs=$((gs+b)); }
+  u=$(uso); us=$((us+u)); ((up>=80 && u<=up-40)) && ((ti++)); up=$u
+  q=$(( (TOT-B-i-2)/60 )); echo $(( (B+i+2)*100/TOT ))
+  ((J)) && { juego || break; echo "# Midiendo tu partida... CPU ${t} °C · GPU ${u} % · tirones $ti · quedan ~$((q<0?0:q+1)) min"; } || echo "# Midiendo... CPU ${t} °C · quedan ~$((q<0?0:q+1)) min (no uses el equipo)"
 done
-kill $G 2>/dev/null; wait 2>/dev/null
+((J)) || { kill $G 2>/dev/null; wait 2>/dev/null; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
 e1=$(cat $E 2>/dev/null || echo 0); w=$(( (e1-e0)/1000000/T )); fr=$(( $(thr)-th0 ))
-printf 'CPU_TEMP_MAX=%d\nCPU_MHZ_PROM=%d\nCPU_W_PROM=%d\nFRENADAS=%d\nGPU_TEMP_MAX=%d\nGPU_MHZ=%d\n' $tm $((n?fs/n:0)) $((w<0?0:w)) $fr $gm ${gc:-0} > "$R"
-. /etc/noras-build/ajuste 2>/dev/null; echo "$(date +%F_%H:%M) min=$((T/60)) cpu=${tm}C $((n?fs/n:0))MHz ${w}W frenadas=$fr gpu=${gm}C ${gc}MHz ajuste=${PL2_DELTA:-0}W/${FREQ_DELTA:-0}%" >> "$D/historial.txt"
+printf 'CPU_TEMP_MAX=%d\nCPU_MHZ_PROM=%d\nCPU_W_PROM=%d\nFRENADAS=%d\nGPU_TEMP_MAX=%d\nGPU_MHZ=%d\nGPU_USO=%d\nTIRONES=%d\nJUGANDO=%d\n' $tm $((n?fs/n:0)) $((w<0?0:w)) $fr $gm ${gc:-0} $((n?us/n:0)) $ti $J > "$R"
+. /etc/noras-build/ajuste 2>/dev/null; echo "$(date +%F_%H:%M) min=$((T/60)) cpu=${tm}C $((n?fs/n:0))MHz ${w}W frenadas=$fr gpu=${gm}C ${gc}MHz uso=$((n?us/n:0))% tirones=$ti jugando=$J ajuste=${PL2_DELTA:-0}W/${FREQ_DELTA:-0}%" >> "$D/historial.txt"

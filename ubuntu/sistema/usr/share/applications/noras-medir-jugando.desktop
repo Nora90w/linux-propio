@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Medir jugando
+Comment=Ábrelo antes de jugar: mide tu partida (FPS estables, tirones, temperatura) para el Optimizador
+Exec=/usr/bin/noras-benchmark --app-jugando
+Icon=applications-games
+Categories=System;Settings;
+Terminal=false
