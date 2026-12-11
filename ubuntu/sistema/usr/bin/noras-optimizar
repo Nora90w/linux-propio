@@ -58,6 +58,7 @@ rm -f "$O"; touch "$D/probando"; { sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/n
 *) exit 1;;
 esac
 read -r ok t g fr bp bf < "$O"
+[[ $1 == --usar ]] && { notify-send -i preferences-system-performance -a "Nora's Build" "Optimización aplicada sola" "Ajuste: potencia +$bp W, frecuencia +$bf %. CPU máx. $t °C." 2>/dev/null; exit 0; }   # tras medir: sin ventanas ni clics
 ((ok)) && v="<b>Optimización correcta</b>\n\nCPU máx. $t °C · GPU máx. $g °C · frenadas/tirones: $fr" \
        || { v="<b>Quedó el ajuste más estable posible</b>: llega a $t °C (GPU $g °C), frenadas/tirones: $fr.\nEn notebooks gamer 85-92 °C jugando es normal."
             W=0; eval "$(grep -E '^CPU_W_PROM=[0-9]+$' "$R" 2>/dev/null)"; ((t>=95 && W>0 && W<35)) && v+="\nSe calienta mucho incluso con poca potencia ($W W): podría ayudar revisar la ventilación."; }
