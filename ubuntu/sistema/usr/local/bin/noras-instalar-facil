@@ -69,7 +69,8 @@ elif [[ $DEST == partir:* ]]; then P=${DEST#partir:}; D=/dev/$(lsblk -no PKNAME 
 elif [[ $DEST == libre:* ]]; then IFS=: read -r _ D A B <<< "$DEST"
 elif [[ -b $DEST && $(lsblk -dnro TYPE "$DEST") == disk ]]; then D=$DEST; wipefs -a "$D"; parted -s "$D" mklabel gpt; A=1048576; B=$(( $(lsblk -bdnro SIZE "$D") - 1048576 ))
 else D=/dev/$(lsblk -no PKNAME "$DEST"); N=$(cat /sys/class/block/${DEST##*/}/partition)
-  read -r A B < <(parted -sm "$D" unit B print | awk -F: -v n=$N '$1==n{print $2+0, $3+0}'); umount "$DEST" 2>/dev/null; parted -s "$D" rm "$N"; fi
+  read -r A B < <(parted -sm "$D" unit B print | awk -F: -v n=$N '$1==n{print $2+0, $3+0}'); swapoff "$DEST" 2>/dev/null; for m in $(lsblk -nro MOUNTPOINTS "$DEST"); do umount -l "$m"; done
+  parted -s "$D" rm "$N" || { p "ERROR: $DEST está en uso y no se pudo borrar (no se cambió nada). Reinicia la live y prueba de nuevo." 100; exit 1; }; partprobe "$D"; udevadm settle; fi
 (( TAM > 0 && A + TAM*1048576 - 1 < B )) && B=$(( A + TAM*1048576 - 1 ))
 # 2) EFI: una EFI de Linux que ya exista en el disco (sin Windows dentro); si no hay, una nueva de 512 MiB
 ESP=""; for p in $(lsblk -nrpo NAME,PARTTYPE "$D" | awk -v t=$ESP_T 'tolower($2)==t{print $1}'); do
@@ -80,6 +81,7 @@ parted -s "$D" unit B mkpart NorasBuild ext4 $A $B; partprobe "$D"; udevadm sett
 nuevas=$(comm -13 <(echo "$antes" | sort) <(lsblk -nrpo NAME "$D" | sort))
 for p in $nuevas; do n=$(cat /sys/class/block/${p##*/}/partition)
   if [[ -z $ESP && $(lsblk -bdnro SIZE "$p") -lt 600000000 ]]; then ESP=$p; parted -s "$D" set $n esp on; mkfs.vfat -F32 -n NORAS_EFI "$p"; else R=$p; fi; done
+[[ -b $R && -b $ESP ]] || { p "ERROR: no se pudo crear la partición (Windows no se tocó)" 100; exit 1; }
 mkfs.ext4 -F -L NorasBuild "$R"
 p "Copiando Nora's Build (unos 5-10 min)..." 8
 mkdir -p $T && mount "$R" $T && mkdir -p $T/boot/efi && mount "$ESP" $T/boot/efi || { p "ERROR al montar" 100; exit 1; }
