@@ -22,6 +22,7 @@ if [[ "${1:-}" != --solo-medir && "${1:-}" != --jugando ]]; then
       echo "RAM: $RAM_USO %"
       ((FPS_MUESTRAS && !FPS_TOPE)) && echo "Pocas lecturas de FPS ($FPS_MUESTRAS): el tope no se cambió. Juega una partida más larga."
       ((FPS_TOPE)) && echo "Tope de FPS puesto en Fortnite: $FPS_TOPE (lo que este equipo sostiene parejo)."
+      ((FPS_TOPE)) && echo "Ya quedó aplicado. Opcional: cada partida que midas guarda su configuración y el ajuste se afina más."
       if ((GPU_USO<85 && FRENADAS>50)); then echo "Diagnóstico: la CPU frena (se calienta) y la GPU espera → $( ((FPS_TOPE)) && echo "tope de FPS en $FPS_TOPE" || echo "pon un tope de FPS")."
       elif ((GPU_USO>=95)); then echo "Diagnóstico: la GPU va al máximo → baja un poco los gráficos o la resolución 3D."
       else echo "Diagnóstico: equilibrado$( ((FPS_TOPE)) && echo "; tope de FPS en $FPS_TOPE")."; fi
@@ -69,7 +70,7 @@ if ((J && ${#FPS[@]} >= 15)); then tp=60; for v in 60 75 90 120 144 160 165 180 
   # Guarda cada configuración probada (tope en uso, ajuste, resultados) y aplica la MÁS FLUIDA sin sobrecalentar; empate -> la más fresca
   PL2_DELTA=0 FREQ_DELTA=0; . /etc/noras-build/ajuste 2>/dev/null; C="$D/configuraciones"
   echo "$TOPEJ $PL2_DELTA $FREQ_DELTA $f5 $ti $tm $(( f5*10 - ti*50 - (tm>90 ? (tm-90)*20 : 0) ))" >> "$C"   # tope pl2 freq fps_p25 tirones temp puntaje
-  (( $(wc -l < "$C") >= 3 )) && b=$(sort -k7,7nr -k6,6n "$C" | awk '$1<400{print $1; exit}') && [[ -n $b ]] && tp=$b   # con 3+ partidas: la mejor medida
+  (( $(wc -l < "$C") >= 2 )) && b=$(sort -k7,7nr -k6,6n "$C" | awk '$1<400{print $1; exit}') && [[ -n $b ]] && tp=$b   # desde la 2ª partida compara; la 1ª ya aplica lo medida
   noras-fortnite-rendimiento --tope $tp; fi   # tope = lo que ESTE equipo sostiene (percentil 25: lo que sostiene casi siempre)
 e1=$(cat $E 2>/dev/null || echo 0); w=$(( (e1-e0)/1000000/T )); fr=$(( $(thr)-th0 ))
 printf 'CPU_TEMP_MAX=%d\nCPU_MHZ_PROM=%d\nCPU_W_PROM=%d\nFRENADAS=%d\nGPU_TEMP_MAX=%d\nGPU_MHZ=%d\nGPU_USO=%d\nTIRONES=%d\nJUGANDO=%d\nCPU_USO=%d\nRAM_USO=%d\nFPS_MIN=%d\nFPS_MAX=%d\nFPS_PROM=%d\nFPS_1LOW=%d\nFPS_MUESTRAS=%d\nFPS_TOPE=%d\n' $tm $((n?fs/n:0)) $((w<0?0:w)) $fr $gm ${gc:-0} $((n?us/n:0)) $ti $J $((n?cs/n:0)) $((n?rs/n:0)) $fmin $fmax $fprom $f1 ${#FPS[@]} ${tp:-0} > "$R"
