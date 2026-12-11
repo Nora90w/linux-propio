@@ -30,6 +30,7 @@ plymouth
 plymouth-theme-spinner
 systemd-zram-generator
 power-profiles-daemon
+thermald
 lm-sensors
 stress-ng
 glmark2-x11
