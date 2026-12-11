@@ -1,0 +1,9 @@
+#!/bin/sh
+# Nora's Build: antes de desmontar el disco nuevo, cierra los procesos que quedaron corriendo dentro de él
+# (agentes de gpg, servicios de apt, etc.). Si no, el instalador falla con "Could not unmount the root".
+R="$1"; [ -d "$R" ] || exit 0
+for s in TERM KILL; do
+  for p in /proc/[0-9]*; do [ "$(readlink "$p/root")" = "$R" ] && kill -s $s "$(basename "$p")" 2>/dev/null; done; sleep 2
+done
+for m in $(grep " $R/" /proc/mounts | awk '{print $2}' | sort -r); do case "$m" in "$R/boot"*|"$R/home"*) ;; *) umount -l "$m" 2>/dev/null;; esac; done
+sync; exit 0
