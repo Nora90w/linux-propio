@@ -1,0 +1,2 @@
+# Nora's Build: la pantalla nunca se apaga ni se pone en negro sola
+[ -n "$DISPLAY" ] && xset s off -dpms 2>/dev/null
