@@ -69,5 +69,5 @@ if ((r==2)); then pkexec "$0" fabrica && notify-send -i preferences-system "Nora
 ((r==0)) || exit 0
 IFS='|' read -r -a V <<< "$o"; A=(); j=0
 for ((i=0;i<${#V[@]};i++)); do n=${F[$((i*2))]}; [[ $n == *:LBL ]] && continue; v=${V[$i]%%[.,]*}; A+=("${K[$j]}=$v"); ((j++)); done
-pf=$(printf '%s\n' "${A[@]}" | sed -n 's/^PERFIL=//p'); command -v nvidia-settings >/dev/null && nvidia-settings -a "GPUPowerMizerMode=$(case $pf in ahorro|equilibrado) echo 0;; *) echo 1;; esac)" >/dev/null 2>&1   # PowerMizer: 1 = máximo rendimiento
+pf=$(printf '%s\n' "${A[@]}" | sed -n 's/^PERFIL=//p'); command -v nvidia-settings >/dev/null && nvidia-settings -a "[gpu:0]/GpuPowerMizerMode=$(case $pf in ahorro|equilibrado) echo 0;; *) echo 1;; esac)" >/dev/null 2>&1   # PowerMizer: 1 = máximo rendimiento
 pkexec "$0" guardar "${A[@]}" && notify-send -i preferences-system "Nora's Control" "Aplicado y guardado." || yad --title="Nora's Control" --center --button=OK:0 --text="No se pudo aplicar."
