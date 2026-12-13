@@ -1,0 +1,55 @@
+#!/bin/bash
+# Nora's Ventiladores: ventilador en Silencioso / Predeterminado / Competitivo con un clic.
+# Sin tocar el kernel: solo drivers que ya trae Ubuntu firmados por Canonical (nada con MOK propia: EAC la rechaza).
+# Placas de PC (nct6775/it87/f71882fg), HP Omen/Victus, ASUS, Dell, ThinkPad, MSI, Lenovo IdeaPad. No toca la GPU.
+# Si el equipo no lo permite, queda en automático (BIOS) y la app explica por qué.
+# Uso: noras-ventiladores [gui|detectar|poner MODO|servicio]
+CONF=/etc/noras-build/ventiladores; ORIG=/var/lib/noras-ventiladores
+w(){ [ -w "$1" ] && echo "$2" > "$1" 2>/dev/null; }
+detectar(){   # "tipo|ruta|descripción"
+  local f h n e
+  f=/proc/acpi/ibm/fan; [ -e "$f" ] && grep -q commands "$f" && echo "thinkpad|$f|ThinkPad"
+  f=/sys/devices/platform/msi-ec/cooler_boost; [ -e "$f" ] && echo "msi|$f|MSI (Cooler Boost)"
+  for h in /sys/class/hwmon/hwmon*; do
+    n=$(cat "$h/name" 2>/dev/null)
+    case $n in amdgpu|nouveau|radeon|nvme|coretemp|k10temp|acpitz|iwlwifi*|nvidia*) continue;; esac
+    for e in "$h"/pwm[0-9]_enable; do [ -e "$e" ] || continue
+      case $n in hp) echo "hp|$e|HP (Omen/Victus)";; asus*) echo "asus|$e|ASUS";; dell_smm) echo "dell|$e|Dell";; *) echo "pwm|$e|Placa ($n, ventilador ${e##*/pwm})";; esac
+    done
+  done
+  f=$(ls /sys/bus/platform/devices/VPC2004:*/fan_mode 2>/dev/null | head -1); [ -n "$f" ] && echo "ideapad|$f|Lenovo IdeaPad/Legion"
+}
+temp(){ sort -n /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp1_input 2>/dev/null | tail -1 | awk '{print int($1/1000)}'; }
+poner(){   # silencioso | predeterminado | competitivo
+  local m=$1 t p d k pw
+  detectar | while IFS='|' read -r t p d; do
+    case $t in
+      thinkpad) case $m in predeterminado) w "$p" "level auto";; silencioso) w "$p" "level 1";; competitivo) w "$p" "level full-speed";; esac;;
+      msi)      w "$p" $([ $m = competitivo ] && echo on || echo off);;
+      hp|asus)  w "$p" $([ $m = competitivo ] && echo 0 || echo 2);;
+      ideapad)  case $m in predeterminado) w "$p" 1;; silencioso) w "$p" 0;; competitivo) w "$p" 4;; esac;;
+      dell|pwm) k=$ORIG/$(echo "$p" | tr / _); pw=${p%_enable}; mkdir -p "$ORIG"; [ -e "$k" ] || cat "$p" > "$k" 2>/dev/null
+        if [ $m = predeterminado ]; then w "$p" "$(cat "$k" 2>/dev/null || echo 2)"
+        else w "$p" 1; w "$pw" $([ $m = competitivo ] && echo 255 || echo 110); fi;;
+    esac
+  done
+}
+case ${1:-gui} in
+  detectar) detectar | cut -d'|' -f3;;
+  poner) [[ $2 =~ ^(silencioso|predeterminado|competitivo)$ ]] || { echo "modo: silencioso|predeterminado|competitivo"; exit 1; }
+         mkdir -p "${CONF%/*}"; echo "$2" > "$CONF"; poner "$2";;
+  servicio) for k in nct6775 it87 f71882fg w83627ehf dell_smm_hwmon; do modprobe -q $k 2>/dev/null; done
+    while :; do m=$(cat "$CONF" 2>/dev/null || echo predeterminado)
+      # seguridad: en Silencioso, si pasa de 90 °C vuelve a lo de fábrica hasta enfriar
+      [ $m = silencioso ] && (( $(temp) >= 90 )) && m=predeterminado
+      [ $m != predeterminado ] && poner $m; [ $m = predeterminado ] && [ -s "$CONF" ] && [ "$(cat $CONF)" = silencioso ] && poner predeterminado
+      sleep 10; done;;
+  gui) L=$(detectar | cut -d'|' -f3 | sort -u | paste -sd, -)
+    if [ -z "$L" ]; then
+      yad --title="Nora's Ventiladores" --window-icon=noras-build-logo --width=480 --button=Entendido:0 --text="Este equipo no deja controlar el ventilador desde Linux sin instalar un driver propio, y eso haría que el anticheat de Fortnite (EAC) te bloquee.\n\nEl ventilador queda en <b>automático</b> (lo maneja la BIOS), igual que en Windows sin el programa de la marca.\n\nPara que enfríe mejor: limpieza, pasta térmica y usar el modo <b>Equilibrado</b> en el icono de energía."; exit 0; fi
+    a=$(cat "$CONF" 2>/dev/null || echo predeterminado)
+    m=$(yad --title="Nora's Ventiladores" --window-icon=noras-build-logo --width=440 --text="Detectado: <b>$L</b>\nModo actual: <b>$a</b>" \
+      --button="🔇 Silencioso:2" --button="⚙ Predeterminado:3" --button="🔥 Competitivo:4"; echo $?)
+    case $m in 2) m=silencioso;; 3) m=predeterminado;; 4) m=competitivo;; *) exit 0;; esac
+    pkexec /usr/bin/noras-ventiladores poner "$m" && notify-send -i noras-build-logo "Nora's Ventiladores" "Ventilador: $m";;
+esac

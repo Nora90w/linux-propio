@@ -54,6 +54,11 @@ mkdir -p "$CH/tmp/debs"; cp "$DEBS"/*.deb "$CH/tmp/debs/"
 en apt-get update
 en bash -c "apt-get install -y brave-browser $SP /tmp/debs/*.deb"
 rm -rf "$CH/tmp/debs"
+# EA app: solo umu-launcher (zipapp oficial, pocos MB); Proton y la EA app se descargan al primer uso (ISO ~2 GB)
+mkdir -p "$CH/usr/lib/noras-build/umu"; command -v curl >/dev/null || apt-get install -y -qq curl ca-certificates >/dev/null
+U=$(curl -fsSL https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest | grep -oE 'https://[^"]*zipapp\.tar' | head -1)
+[[ -n $U ]] && curl -fsSL "$U" | tar -x -C "$CH/usr/lib/noras-build/umu" --strip-components=1 || echo "AVISO: umu-launcher no se descargó"
+ls -la "$CH/usr/lib/noras-build/umu" || true
 
 fi
 
@@ -118,7 +123,7 @@ printf 'XKBMODEL="pc105"\nXKBLAYOUT="latam"\nXKBVARIANT=""\nXKBOPTIONS=""\n' > "
 ln -sf /usr/share/zoneinfo/America/Santiago "$CH/etc/localtime"
 
 # Servicios: modos de energía y GPU dedicada; fuera lo que gasta RAM/CPU sin aportar
-en systemctl enable noras-modo.service noras-energia-hw.service noras-red-cable.service noras-gpu-dedicada.service noras-apt-listas.service
+en systemctl enable noras-modo.service noras-energia-hw.service noras-red-cable.service noras-ventiladores.service noras-gpu-dedicada.service noras-apt-listas.service
 en systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer motd-news.timer 2>/dev/null || true
 en update-alternatives --set x-terminal-emulator /usr/bin/xfce4-terminal.wrapper 2>/dev/null || true
 

@@ -1,0 +1,18 @@
+#!/bin/bash
+# Nora's Build: EA app (Windows) con Proton vía umu-launcher. La ISO solo trae el lanzador (~1 MB);
+# la primera vez descarga Proton y el instalador oficial de EA (necesita internet), después abre directo.
+P=$HOME/.local/share/noras-build/ea; mkdir -p "$P"
+UMU=$(command -v umu-run || echo /usr/lib/noras-build/umu/umu-run)
+export WINEPREFIX=$P/prefijo GAMEID=umu-ea PROTONPATH=${PROTONPATH:-GE-Proton} STORE=ea
+EXE="$WINEPREFIX/drive_c/Program Files/Electronic Arts/EA Desktop/EA Desktop/EALauncher.exe"
+aviso(){ yad --title="EA app" --window-icon=noras-build-logo --width=420 --button=OK:0 --text="$1"; }
+[ -x "$UMU" ] || { aviso "Falta umu-launcher. Abre Nora's Update y actualiza todo."; exit 1; }
+if [ ! -f "$EXE" ]; then
+  ping -c1 -W3 1.1.1.1 >/dev/null 2>&1 || { aviso "La primera vez la EA app necesita internet para instalarse."; exit 1; }
+  ( echo "# Descargando el instalador de EA..."; curl -fsSL -A "Mozilla/5.0" -o "$P/EAappInstaller.exe" \
+      https://origin-a.akamaihd.net/EA-Desktop-Client-Download/installer-releases/EAappInstaller.exe
+    echo "# Preparando Proton (solo la primera vez, unos minutos)..."; "$UMU" "$P/EAappInstaller.exe" /quiet >"$P/instalar.log" 2>&1 ) |
+    yad --progress --pulsate --auto-close --no-buttons --title="EA app" --window-icon=noras-build-logo --width=420 --text="Instalando la EA app..."
+  [ -f "$EXE" ] || { aviso "No se pudo instalar la EA app. Revisa la conexión e inténtalo de nuevo.\nRegistro: $P/instalar.log"; exit 1; }
+fi
+exec "$UMU" "$EXE" "$@"

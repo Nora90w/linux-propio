@@ -2,7 +2,7 @@
  * (solo noras-modo y el Optimizador, solo usuarios administradores de la sesión activa). */
 polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.policykit.exec" &&
-        (action.lookup("program") == "/usr/bin/noras-modo" || action.lookup("program") == "/usr/bin/noras-optimizar") &&
+        (action.lookup("program") == "/usr/bin/noras-modo" || action.lookup("program") == "/usr/bin/noras-optimizar" || action.lookup("program") == "/usr/bin/noras-ventiladores") &&
         subject.isInGroup("sudo") && subject.local && subject.active) {
         return polkit.Result.YES;
     }
