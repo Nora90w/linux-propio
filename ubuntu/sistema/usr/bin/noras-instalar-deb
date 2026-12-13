@@ -1,0 +1,16 @@
+#!/bin/bash
+# Nora's Build: doble clic en un .deb = instalarlo como un .exe en Windows (ventana, sin terminal).
+# Si el .deb pide nombres viejos de Qt (…t64) que Ubuntu 26.04 ya no usa (p. ej. plugins de OBS), lo corrige solo.
+Y=(yad --title="Instalar programa" --window-icon=system-software-install --center --width=480)
+if (( EUID )); then F=$(realpath "${1:-}"); [[ -f $F ]] || exit 1
+  n=$(dpkg-deb -f "$F" Package); v=$(dpkg-deb -f "$F" Version); d=$(dpkg-deb -f "$F" Description | head -1)
+  "${Y[@]}" --image=system-software-install --text="<b>¿Instalar $n?</b>\nVersión $v\n$d" --button=Cancelar:1 --button=Instalar:0 || exit 0
+  L=/tmp/noras-deb.$UID.log
+  pkexec "$0" "$F" 2>&1 | tee "$L" | stdbuf -oL sed -u 's/^/# /' | yad --progress --pulsate --auto-close --no-buttons --title="Instalar programa" --center --width=480 --text="Instalando $n..."
+  if [[ ${PIPESTATUS[0]} == 0 ]]; then "${Y[@]}" --button=OK:0 --text="<b>Listo:</b> $n quedó instalado.$(dpkg -L "$n" 2>/dev/null | grep -q obs-plugins && echo '\nSi OBS estaba abierto, ciérralo y ábrelo de nuevo.')"
+  else "${Y[@]}" --height=380 --text-info --filename="$L" --button=Cerrar:0 --text="<b>No se pudo instalar $n.</b> Detalle:"; fi; exit 0; fi
+export DEBIAN_FRONTEND=noninteractive; F=$1; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+apt-get install -y "$F" && exit 0
+dpkg-deb -f "$F" Depends | grep -q 'libqt6[a-z]*6t64' || exit 1
+echo "Corrigiendo dependencias para Ubuntu 26.04..."; dpkg-deb -R "$F" "$T/x"
+sed -i -E 's/(libqt6[a-z]+6)t64/\1/g' "$T/x/DEBIAN/control"; dpkg-deb -b "$T/x" "$T/p.deb" >/dev/null && apt-get install -y "$T/p.deb"

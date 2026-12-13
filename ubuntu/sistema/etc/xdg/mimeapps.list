@@ -1,4 +1,6 @@
 [Default Applications]
+application/vnd.debian.binary-package=noras-instalar-deb.desktop
+application/x-deb=noras-instalar-deb.desktop
 video/mp4=vlc.desktop
 video/x-matroska=vlc.desktop
 video/webm=vlc.desktop

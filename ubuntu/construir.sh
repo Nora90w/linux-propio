@@ -68,9 +68,22 @@ KV=$(ls "$CH"/boot/vmlinuz-* | sed "s|.*/vmlinuz-||" | sort -V | tail -1)
 mkdir -p "$CH/usr/share/noras-build/nvidia-cerrado"
 en bash -c "cd /usr/share/noras-build/nvidia-cerrado && apt-get download linux-modules-nvidia-580-generic linux-modules-nvidia-580-$KV linux-objects-nvidia-580-$KV"
 
+# OBS 33 oficial (PPA obsproject): los plugins Aitum (Vertical, Multistream) y Composite Blur piden libobs 32.2+ (Ubuntu trae 32.1)
+command -v gpg >/dev/null && command -v curl >/dev/null || apt-get install -y -qq gpg curl ca-certificates >/dev/null
+install -d "$CH/etc/apt/keyrings"; curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xBC7345F522079769F5BBE987EFC71127F425E228" | gpg --dearmor --yes -o "$CH/etc/apt/keyrings/obs-ppa.gpg"
+printf 'Types: deb\nURIs: https://ppa.launchpadcontent.net/obsproject/obs-studio/ubuntu\nSuites: resolute\nComponents: main\nSigned-By: /etc/apt/keyrings/obs-ppa.gpg\n' > "$CH/etc/apt/sources.list.d/obs-ppa.sources"
+en apt-get update -qq && en bash -c "DEBIAN_FRONTEND=noninteractive apt-get install -y obs-studio" || echo "AVISO: OBS del PPA no se instaló (queda el de Ubuntu)"
+en obs --version || true
+# Plugins Aitum + Composite Blur, para todos los usuarios (se extraen: sus .deb piden nombres Qt viejos que 26.04 no tiene)
+gh_deb(){ curl -fsSL "https://api.github.com/repos/$1/releases/latest" | grep -oE "https://[^\"]+$2" | head -1; }
+for x in "Aitum/obs-vertical-canvas|ubuntu-26\.04\.deb|linux-gnu\.deb" "Aitum/obs-aitum-multistream|linux-gnu\.deb|x" "FiniteSingularity/obs-composite-blur|x86_64-linux-gnu\.deb|x"; do
+  IFS='|' read -r r a b <<< "$x"; u=$(gh_deb "$r" "$a"); [[ -n $u ]] || u=$(gh_deb "$r" "$b")
+  [[ -n $u ]] && curl -fsSL "$u" -o /tmp/pl.deb && dpkg-deb -x /tmp/pl.deb "$CH" && echo "Plugin OBS: $r" || echo "AVISO: plugin $r no se instaló"; done
+ls "$CH/usr/lib/x86_64-linux-gnu/obs-plugins/" | grep -iE "vertical|aitum|blur" || true
+
 # OBS + NVIDIA: captura NvFBC (plugin obs-nvfbc + parche keylase que se aplica al instalar si hay NVIDIA).
 # No toca el juego (no se inyecta como obs-vkcapture): el anticheat no lo ve.
-if en bash -c 'set -e; apt-get install -y cmake gcc make libc6-dev libobs-dev libvulkan-dev libxcb-randr0-dev libegl-dev git >/dev/null
+if en bash -c 'set -e; apt-get install -y libobs-dev >/dev/null 2>&1 || true; apt-get install -y cmake gcc make libc6-dev libvulkan-dev libxcb-randr0-dev libegl-dev git >/dev/null
   cd /tmp && rm -rf obs-nvfbc && git clone -q --depth 1 https://github.com/PancakeTAS/obs-nvfbc-v30 obs-nvfbc && cd obs-nvfbc
   L=$(ls /usr/lib/x86_64-linux-gnu/libnvidia-fbc.so.1 | head -1); ln -sf "$L" /usr/lib/x86_64-linux-gnu/libnvidia-fbc.so
   cmake -B build -DCMAKE_BUILD_TYPE=Release >/dev/null && make -C build >/dev/null

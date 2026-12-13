@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Instalar programa (.deb)
+Exec=noras-instalar-deb %f
+Icon=system-software-install
+Terminal=false
+Type=Application
+NoDisplay=true
+MimeType=application/vnd.debian.binary-package;application/x-deb;
