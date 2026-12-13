@@ -1,1 +1,2 @@
 Nora's Key TikTok para Windows: el .exe se arma con .github/workflows/key-tiktok-windows.yml desde ubuntu/sistema/usr/bin/noras-key-tiktok
+- v3: inicio de sesión por la web (sin token).
