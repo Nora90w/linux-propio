@@ -1,0 +1,4 @@
+# Cable de red que nunca se corta, a su máxima velocidad (1 Gbps o más): sin "Ethernet de bajo consumo" (EEE) ni ahorro PCIe (ASPM),
+# que en tarjetas Realtek (r8169/r8125), Intel (e1000e/igc) y otras causan desconexiones. La velocidad se sigue negociando sola (no se fija a 100).
+ACTION=="add", SUBSYSTEM=="net", DRIVERS=="r8169|r8125|e1000e|igc|igb|atlantic|alx|tg3", RUN+="/usr/sbin/ethtool --set-eee $name eee off"
+ACTION=="add", SUBSYSTEM=="net", DRIVERS=="r8169|r8125|e1000e|igc|igb|atlantic|alx|tg3", RUN+="/bin/sh -c 'for f in /sys/class/net/$name/device/link/l1_aspm /sys/class/net/$name/device/link/l1_1_aspm /sys/class/net/$name/device/link/l1_2_aspm; do [ -w $f ] && echo 0 > $f; done'"
