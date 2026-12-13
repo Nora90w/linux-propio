@@ -159,6 +159,8 @@ cp "$CH/boot/vmlinuz-$KV" "$ISO/casper/vmlinuz"; cp "$CH/boot/initrd.img-$KV" "$
 en dpkg-query -W --showformat='${Package} ${Version}\n' > "$ISO/casper/filesystem.manifest"
 for d in run dev/pts dev sys proc; do umount -lf "$CH/$d"; done; trap - EXIT
 rm -f "$CH"/etc/machine-id; touch "$CH/etc/machine-id"
+# Privacidad: la ISO no lleva datos de nadie (cada PC genera los suyos)
+rm -rf "$CH"/root/.bash_history "$CH"/root/.cache "$CH"/home/* "$CH"/etc/NetworkManager/system-connections/* "$CH"/etc/ssh/ssh_host_* "$CH"/var/lib/dbus/machine-id "$CH"/var/log/*.log "$CH"/tmp/* 2>/dev/null; true
 mksquashfs "$CH" "$ISO/casper/filesystem.squashfs" -noappend -comp xz -b 1M -Xbcj x86 -Xdict-size 100% -e boot/efi
 du -sx --block-size=1 "$CH" | cut -f1 > "$ISO/casper/filesystem.size"
 
