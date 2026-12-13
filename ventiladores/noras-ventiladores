@@ -3,7 +3,7 @@
 # sin apagar Secure Boot (solo usa drivers firmados y sysfs). Modos: auto | siempre | max
 # Sirve para notebooks, PC de escritorio y all-in-one (placas con chip nct6775/it87, Dell, HP, ASUS, MSI, ThinkPad, Lenovo).
 # No toca ventiladores de la tarjeta de video.
-# Uso: noras-ventiladores [gui|detectar|poner MODO|servicio]
+# Uso: noras-ventiladores [gui|detectar|poner MODO|preparar|servicio]
 R=${NV_ROOT:-}                       # para pruebas
 CONF=$R/etc/noras-build/ventiladores
 ORIG=$R/var/lib/noras-ventiladores; mkdir -p "$ORIG" 2>/dev/null
@@ -24,6 +24,7 @@ detectar(){
         dell_smm) echo "dell|$e|Dell";; *) echo "pwm|$e|Ventilador $n ${e##*/pwm}";; esac
     done
   done
+  command -v nbfc >/dev/null && nbfc status >/dev/null 2>&1 && echo "nbfc|nbfc|Notebook (NBFC: $(nbfc status 2>/dev/null | sed -n 's/^Selected Config Name *: *//p'))"
   f=$(ls $R/sys/bus/platform/devices/VPC2004:*/fan_mode 2>/dev/null | head -1)
   [ -n "$f" ] && [ ! -e "$R/sys/module/noras_ventilador" ] && echo "ideapad|$f|Lenovo IdeaPad"
 }
@@ -41,6 +42,7 @@ poner(){ # $1 = auto|siempre|max
         [ -e "$k" ] || cat "$p" > "$k" 2>/dev/null
         if [ $m = auto ]; then w "$p" "$(cat "$k" 2>/dev/null || echo 2)"
         else w "$p" 1; w "$pw" $([ $m = max ] && echo 255 || echo 140); fi;;
+      nbfc) case $m in auto) nbfc set -a;; siempre) nbfc set -s 45;; max) nbfc set -s 100;; esac >/dev/null 2>&1;;
       ideapad) w "$p" $([ $m = auto ] && echo 1 || echo 4);;
     esac
   done
@@ -50,7 +52,14 @@ case ${1:-gui} in
   detectar) detectar | cut -d'|' -f3;;
   poner) [[ $2 =~ ^(auto|siempre|max)$ ]] || { echo "modo: auto|siempre|max"; exit 1; }
          mkdir -p "${CONF%/*}"; echo "$2" > "$CONF"; poner "$2";;
-  servicio) modprobe -q nct6775 2>/dev/null; modprobe -q it87 2>/dev/null; modprobe -q dell_smm_hwmon 2>/dev/null
+  preparar) # carga drivers de chips de placa madre y, si hay config NBFC exacta para este modelo, la activa
+    for k in nct6775 it87 f71882fg w83627ehf dell_smm_hwmon; do modprobe -q $k 2>/dev/null; done
+    if command -v nbfc >/dev/null && ! nbfc status >/dev/null 2>&1 && ! detectar | grep -qv '^ideapad'; then
+      modprobe -q acpi_ec 2>/dev/null && nbfc config --set auto >/dev/null 2>&1 && {
+        echo acpi_ec > /etc/modules-load.d/noras-nbfc.conf
+        systemctl enable --now nbfc_service >/dev/null 2>&1; nbfc set -a >/dev/null 2>&1; }
+    fi; true;;
+  servicio) "$0" preparar
            while :; do m=$(cat "$CONF" 2>/dev/null || echo auto); [ "$m" != auto ] && poner "$m"; sleep 10; done;;
   gui)
     L=$(detectar | cut -d'|' -f3 | sort -u | paste -sd, -)
