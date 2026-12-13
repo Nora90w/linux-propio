@@ -117,6 +117,9 @@ sed -e 's/^NAME=.*/NAME="Nora'"'"'s Build"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="
     "$CH/usr/lib/os-release.distrib" > "$CH/usr/lib/os-release"
 echo "Nora's Build 26.04 LTS \\n \\l" > "$CH/etc/issue"
 
+# Escritorio moderno de fábrica en XFCE: Orchis oscuro (si el paquete trae otro nombre, queda Greybird-dark)
+for t in Orchis-Dark-Compact Orchis-Dark; do [[ -d $CH/usr/share/themes/$t ]] && { sed -i "s|\"ThemeName\" type=\"string\" value=\"[^\"]*\"|\"ThemeName\" type=\"string\" value=\"$t\"|" "$CH/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"; echo "Tema XFCE: $t"; break; }; done
+ls "$CH/usr/share/themes" | tr '\n' ' '; echo
 # Contraseña como Windows: sudo la recuerda 30 min en todas las terminales (la opción "no pedir" se activa en la app Contraseña)
 printf 'Defaults timestamp_type=global,timestamp_timeout=30\n' > "$CH/etc/sudoers.d/10-noras-tiempo"; chmod 440 "$CH/etc/sudoers.d/10-noras-tiempo"
 # Terminal moderna: prompt simple con color (usuario · carpeta ❯)

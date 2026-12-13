@@ -1,0 +1,33 @@
+#!/bin/bash
+# Nora's Build: Personalizar escritorio (XFCE y Plasma). Estilos listos con un clic: tema, iconos, fondo y barra/dock.
+# Liviano: usa Orchis (GTK), Breeze (Plasma) y Plank (dock). No activa el compositor de XFCE (los juegos siguen fluidos).
+KDE=0; [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && KDE=1
+F=/usr/share/backgrounds/noras-build/fondo-3840x2160.png
+th(){ for t in "$@"; do [[ -d /usr/share/themes/$t ]] && { echo "$t"; return; }; done; echo Greybird-dark; }
+dock(){ local a=$HOME/.config/autostart/plank.desktop; mkdir -p "${a%/*}"
+  if [[ $1 == si ]] && ! ((KDE)); then printf '[Desktop Entry]\nType=Application\nName=Plank\nExec=plank\n' > "$a"; pgrep -x plank >/dev/null || (setsid plank >/dev/null 2>&1 &)
+  else rm -f "$a"; pkill -x plank; fi; }
+xf(){ xfconf-query -c "$1" -p "$2" -n -t "${4:-string}" -s "$3" 2>/dev/null; }
+aplicar(){ local gtk=$1 ico=$2 kde=$3 panel=$4 d=$5
+  if ((KDE)); then lookandfeeltool -a "$kde" >/dev/null 2>&1; plasma-apply-wallpaperimage "$F" >/dev/null 2>&1
+  else xf xsettings /Net/ThemeName "$gtk"; xf xsettings /Net/IconThemeName "$ico"
+    [[ -d /usr/share/themes/$gtk/xfwm4 ]] && xf xfwm4 /general/theme "$gtk" || xf xfwm4 /general/theme Greybird-dark
+    for p in $(xfconf-query -c xfce4-desktop -l | grep last-image); do xf xfce4-desktop "$p" "$F"; done
+    xf xfce4-panel /panels/panel-1/position "$panel"; fi
+  dock "$d"; }
+O=$(yad --title="Personalizar escritorio" --window-icon=preferences-desktop-theme --center --width=520 --height=380 --list \
+  --text="<b>Elige un estilo</b> (se aplica al momento, en XFCE y Plasma)" --column=ID --column=Estilo --column=Cómo\ se\ ve --hide-column=1 --print-column=1 --separator= \
+  nora "Nora's Build (oscuro)" "Oscuro moderno, barra abajo (de fábrica)" \
+  win "Windows 11" "Claro y redondeado, barra abajo" \
+  mac "macOS" "Barra arriba y dock abajo (dock solo en XFCE)" \
+  min "Minimalista" "Oscuro clásico y simple" \
+  --button="Más opciones...:2" --button=Aplicar:0 --button=Cerrar:1); r=$?
+if ((r==2)); then ((KDE)) && exec systemsettings kcm_lookandfeel || exec xfce4-appearance-settings; fi
+((r==0)) && [[ -n $O ]] || exit 0
+case $O in
+  nora) aplicar "$(th Orchis-Dark-Compact Orchis-Dark)" elementary-xfce-dark org.kde.breezedark.desktop "p=8;x=0;y=0" no;;
+  win)  aplicar "$(th Orchis-Light-Compact Orchis-Light Orchis)" elementary-xfce org.kde.breeze.desktop "p=8;x=0;y=0" no;;
+  mac)  aplicar "$(th Orchis-Dark Orchis)" elementary-xfce-dark org.kde.breezedark.desktop "p=6;x=0;y=0" si;;
+  min)  aplicar Greybird-dark elementary-xfce-dark org.kde.breezedark.desktop "p=8;x=0;y=0" no;;
+esac
+notify-send -i preferences-desktop-theme "Personalizar escritorio" "Estilo aplicado."

@@ -24,3 +24,5 @@ xfce-polkit
 resources
 xfce4-appfinder
 light-locker
+orchis-gtk-theme
+plank
