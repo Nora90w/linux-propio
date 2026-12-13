@@ -1,6 +1,7 @@
 #!/bin/bash
 # Instala Nora's Ventiladores en un Nora's Build ya instalado.
 set -e
+export DEBIAN_FRONTEND=noninteractive
 B=https://raw.githubusercontent.com/nora90w/linux-propio/${RAMA:-claude/project-thread-np6f91}/ventiladores
 apt-get install -y zenity >/dev/null
 curl -fsSL $B/noras-ventiladores -o /usr/bin/noras-ventiladores && chmod 755 /usr/bin/noras-ventiladores
