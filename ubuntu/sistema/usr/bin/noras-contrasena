@@ -7,7 +7,7 @@ if [[ $1 == poner ]]; then (( EUID )) && exit 1
     mkdir -p ${P%/*}; echo 'polkit.addRule(function(a, s) { if (s.isInGroup("sudo") && s.local && s.active) return polkit.Result.YES; });' > $P
   else rm -f $S $S.tmp $P; fi; exit 0; fi
 M=$HOME/.config/noras-build/contrasena-elegida
-if [[ $1 == --primera ]]; then [[ -e $M ]] && exit 0; mkdir -p "${M%/*}"; touch "$M"; fi   # primer inicio: se pregunta una sola vez
+if [[ $1 == --primera ]]; then [[ -e $M ]] || grep -q boot=casper /proc/cmdline && exit 0; mkdir -p "${M%/*}"; touch "$M"; fi   # primer inicio: se pregunta una sola vez
 a=$([[ -e $S ]] && echo "<b>No pedir</b> (como Windows)" || echo "<b>Pedir</b> (normal)")
 yad --title="Contraseña" --window-icon=noras-build-logo --center --width=480 --button="Pedir contraseña:3" --button="No pedir (como Windows):2" $([[ $1 == --primera ]] || echo --button=Cerrar:1) \
   --text="Ahora: $a\n\n<b>No pedir:</b> los comandos con sudo y los cambios del sistema ya no piden tu contraseña.\nMás cómodo, pero cualquier programa que abras podría cambiar el sistema sin preguntarte. Úsalo solo si este PC es tuyo.\n\n<b>Pedir:</b> la pide una vez y la recuerda 30 minutos.\n\nPuedes cambiarlo cuando quieras en el menú → <b>Contraseña</b>."
