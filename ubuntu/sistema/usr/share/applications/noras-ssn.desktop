@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Social Stream Ninja
+Comment=Chat de Kick, TikTok, YouTube y Twitch juntos, con voz y alertas
+Exec=noras-ssn
+Icon=applications-multimedia
+Terminal=false
+Type=Application
+Categories=AudioVideo;Network;
+Actions=obs;
+
+[Desktop Action obs]
+Name=Poner el chat en OBS
+Exec=noras-ssn --obs

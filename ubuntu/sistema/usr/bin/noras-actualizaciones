@@ -14,6 +14,7 @@ lista() {
       *) c="Sistema";; esac; echo "$c|$p"; done
   u=$(curl -fsSL -m 15 https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest | grep -m1 -oE '"tag_name": *"[^"]*' | grep -oE '[^"]*$')
   [[ -n $u && $u != "$(cat /usr/lib/noras-build/umu/VERSION 2>/dev/null)" ]] && echo "EA app|umu-launcher $u"
+  v=$(noras-ssn --version 2>/dev/null); [[ -n $v ]] && echo "Social Stream Ninja|$v"
   command -v flatpak >/dev/null && flatpak remote-ls --updates --columns=name 2>/dev/null | sed 's/^/Apps (Flatpak)|/'; }
 if [[ $1 == --revisar ]]; then
   for ((;;)); do sleep 120; n=$(lista | wc -l)
@@ -23,7 +24,8 @@ L=$(lista | sort -u)
 [[ -n $L ]] || { yad --title="Nora's Update" --center --image=system-software-update --text="<b>Todo está al día.</b>\n(Se revisa solo cada 6 horas.)" --button=OK; exit 0; }
 echo "$L" | tr '|' '\n' | yad --title="Nora's Update" --list --center --width=560 --height=460 --image=system-software-update \
   --text="<b>$(echo "$L" | wc -l) actualizaciones para este equipo</b>" --column=Componente --column=Paquete --button="Actualizar todo:0" --button=Cerrar:1 >/dev/null || exit 0
-L=/tmp/noras-update.$UID.log
+L2=$L; L=/tmp/noras-update.$UID.log
 pkexec /usr/bin/noras-actualizar 2>&1 | tee "$L" | stdbuf -oL sed -u 's/^/# /' | yad --progress --pulsate --auto-close --no-buttons --title="Nora's Update" --window-icon=noras-build-logo --center --width=520 --text="<b>Actualizando todo...</b>\nNo apagues el equipo."
-if [[ ${PIPESTATUS[0]} == 0 ]]; then yad --title="Nora's Update" --window-icon=noras-build-logo --center --width=420 --image=system-software-update --button=OK:0 --text="<b>Todo actualizado.</b>\nSi se actualizó el kernel o el driver, reinicia."
+e=${PIPESTATUS[0]}; [[ $L2 == *"Social Stream Ninja"* ]] && noras-ssn --actualizar
+if [[ $e == 0 ]]; then yad --title="Nora's Update" --window-icon=noras-build-logo --center --width=420 --image=system-software-update --button=OK:0 --text="<b>Todo actualizado.</b>\nSi se actualizó el kernel o el driver, reinicia."
 else yad --title="Nora's Update" --center --width=520 --height=400 --text-info --filename="$L" --button=Cerrar:0 --text="<b>Algo falló.</b> Detalle:"; fi
