@@ -21,7 +21,11 @@ opciones() {   # una línea por destino posible: ID|Descripción
     else echo "$d|Disco completo $ti $sz $mo ($so: se borra entero)"; fi
     lsblk -nrpo NAME,TYPE,FSTYPE,SIZE,PARTTYPE,LABEL "$d" | while read -r n t f s pt lb; do
       [[ $t == part ]] || continue; case " $MS $ESP_T " in *" ${pt,,} "*) continue;; esac
-      [[ $f == ntfs ]] && { mx=$(tam_max "partirwin:$n"); (( mx >= 30720 )) && echo "partirwin:$n|➕ CREAR PARTICIÓN NUEVA achicando Windows $n ($s): hasta ~$((mx/1024)) GB, tú eliges cuántos (Windows y sus archivos siguen)"; }
+      [[ $f == ntfs ]] && { umount "$n" 2>/dev/null; mx=$(tam_max "partirwin:$n")   # la live puede haberla montado sola: ntfsresize exige desmontada
+        if (( mx >= 30720 )); then echo "partirwin:$n|➕ CREAR PARTICIÓN NUEVA achicando Windows $n ($s): hasta ~$((mx/1024)) GB, tú eliges cuántos (Windows y sus archivos siguen)"
+        elif ntfsresize --info --no-action "$n" 2>&1 | grep -qiE 'hibernat|unclean|unsafe|chkdsk'; then echo "x:hib|✖ No se puede achicar Windows $n ($s): Windows quedó hibernado (Inicio rápido). Elige para ver cómo arreglarlo"
+        elif (( $(lsblk -bdnro SIZE "$n") >= 60000000000 )); then echo "x:lleno|✖ No se puede achicar Windows $n ($s): le queda poco espacio libre (hace falta 50 GB libres)"; fi; }
+      [[ $f == BitLocker ]] && echo "x:bitlocker|✖ No se puede achicar Windows $n ($s): tiene BitLocker. Elige para ver cómo arreglarlo"
       case $f in ntfs|BitLocker|vfat|crypto_LUKS) continue;; esac
       (( $(lsblk -bdnro SIZE "$n") >= 30000000000 )) && echo "$n|Partición $s ${f:-vacía} ${lb//\\x20/ } $(sistemas "$n") en $ti (se borra y se usa para Nora's Build)"
       [[ $f == ext4 ]] && { lib=$(dumpe2fs -h "$n" 2>/dev/null | awk -F: '/^Free blocks/{f=$2}/^Block size/{b=$2}END{printf "%d",f*b/1048576}'); (( lib - 5120 >= 30720 )) && echo "partir:$n|➕ CREAR PARTICIÓN NUEVA achicando $n ($s ext4 ${lb//\\x20/ }): hasta ~$(( (lib-5120)/1024 )) GB, tú eliges cuántos (sus archivos siguen)"; }
@@ -40,6 +44,9 @@ else
   DEST=$(printf '%s\n' "${OP[@]}" | awk -F"|" '{print ($2 ~ /^➕/ ? 0 : 1) "\t" NR "\t" $0}' | sort -k1,1n -k2,2n | cut -f3- | tr '|' '\n' | Y --list --width=760 --height=460 --text="<b>¿Dónde instalo Nora's Build?</b>\nWindows solo se toca si eliges «Partir Windows» o «BORRA WINDOWS».\n\n<small>$(resumen | sed 's/&/y/g')</small>" \
          --column=ID --column=Dónde --hide-column=1 --print-column=1 --separator= --button=Siguiente:0 --button=Cancelar:1) || exit 0
   [[ -n $DEST ]] || exit 0
+  case $DEST in x:hib) Y --image=dialog-information --text="<b>Windows está hibernado (Inicio rápido)</b>, así no se puede achicar sin riesgo.\n\nEn Windows: Panel de control → Opciones de energía → «Elegir el comportamiento de los botones» → desmarca <b>Activar inicio rápido</b>.\nLuego apaga Windows con <b>Shift + Apagar</b> y vuelve a abrir este instalador." --button=Volver; exec "$0";;
+    x:bitlocker) Y --image=dialog-information --text="<b>Windows tiene BitLocker</b> (disco cifrado): así no se puede achicar.\n\nEn Windows: busca «Administrar BitLocker» → <b>Desactivar BitLocker</b>, espera que termine y vuelve a abrir este instalador." --button=Volver; exec "$0";;
+    x:*) Y --image=dialog-information --text="Esa partición no tiene espacio libre suficiente.\nLibera espacio en Windows (borra o mueve archivos) o elige otra opción." --button=Volver; exec "$0";; esac
   MX=$(tam_max "$DEST"); TAM=$(Y --form --text="<b>¿Cuánto espacio le das a Nora's Build?</b>\nMáximo: $MX MB ($((MX/1024)) GB). Lo que sobre queda libre.\nMínimo recomendado: 30720 MB (30 GB)." \
        --field="Tamaño en MB:NUM" "$MX!30720..$MX!1024" --button=Siguiente:0 --button=Cancelar:1) || exit 0; TAM=${TAM%%[.,|]*}
   F=$(Y --form --text="<b>Tu cuenta</b>" --field="Tu nombre" --field="Usuario (minúsculas, sin espacios)" --field="Contraseña:H" --field="Repite la contraseña:H" \
