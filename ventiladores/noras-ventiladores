@@ -52,13 +52,9 @@ case ${1:-gui} in
   detectar) detectar | cut -d'|' -f3;;
   poner) [[ $2 =~ ^(auto|siempre|max)$ ]] || { echo "modo: auto|siempre|max"; exit 1; }
          mkdir -p "${CONF%/*}"; echo "$2" > "$CONF"; poner "$2";;
-  preparar) # carga drivers de chips de placa madre y, si hay config NBFC exacta para este modelo, la activa
-    for k in nct6775 it87 f71882fg w83627ehf dell_smm_hwmon; do modprobe -q $k 2>/dev/null; done
-    if command -v nbfc >/dev/null && ! nbfc status >/dev/null 2>&1 && ! detectar | grep -qv '^ideapad'; then
-      modprobe -q acpi_ec 2>/dev/null && nbfc config --set auto >/dev/null 2>&1 && {
-        echo acpi_ec > /etc/modules-load.d/noras-nbfc.conf
-        systemctl enable --now nbfc_service >/dev/null 2>&1; nbfc set -a >/dev/null 2>&1; }
-    fi; true;;
+  preparar) # carga drivers de chips de placa madre y, solo drivers del kernel firmado (sin MOK propia: EAC la rechaza)
+    for k in nct6775 it87 f71882fg w83627ehf dell_smm_hwmon thinkpad_acpi; do modprobe -q $k 2>/dev/null; done
+    true;;
   servicio) "$0" preparar
            while :; do m=$(cat "$CONF" 2>/dev/null || echo auto); [ "$m" != auto ] && poner "$m"; sleep 10; done;;
   gui)
