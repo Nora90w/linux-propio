@@ -28,6 +28,15 @@ if [[ "${1:-}" != --solo-medir && "${1:-}" != --jugando ]]; then
       if ((GPU_USO<85 && FRENADAS>50)); then echo "Diagnóstico: la CPU frena (se calienta) y la GPU espera → $( ((FPS_TOPE)) && echo "tope de FPS en $FPS_TOPE" || echo "pon un tope de FPS")."
       elif ((GPU_USO>=95)); then echo "Diagnóstico: la GPU va al máximo → baja un poco los gráficos o la resolución 3D."
       else echo "Diagnóstico: equilibrado$( ((FPS_TOPE)) && echo "; tope de FPS en $FPS_TOPE")."; fi
+      echo; cat "$F"; } > "$I"; F=$I
+  else . "$F"; I="${F%/*}/informe.txt"
+    { echo "RESULTADO SIN JUGAR (3 fases: CPU, GPU y las dos juntas, como OCCT)"
+      echo "Puntaje: CPU ${CPU_PUNTAJE:-0} · GPU ${GPU_PUNTAJE:-0} (más es mejor; sirve para comparar antes/después o con otro PC)"
+      ((ERRORES)) && echo "⚠ ESTABILIDAD: $ERRORES errores de cálculo → equipo inestable (calor, RAM u overclock)" || echo "Estabilidad: OK (0 errores de cálculo)"
+      echo "CPU: $CPU_MHZ_PROM MHz$( ((CPU_W_PROM)) && echo " · $CPU_W_PROM W") · máx. $CPU_TEMP_MAX °C · frenadas por temperatura: $FRENADAS"
+      echo "GPU: $GPU_MHZ MHz · máx. $GPU_TEMP_MAX °C"
+      echo "Pierde por calor en carga larga: ${PERDIDA_CALOR:-0} % de velocidad$( ((PERDIDA_CALOR>=15)) && echo " (mucho: revisa ventilador/limpieza o usa Equilibrado)")"
+      ((CORTE_SEGURIDAD)) && echo "⚠ Se cortó antes: la CPU llegó a su temperatura máxima (se protegió el equipo)"
       echo; cat "$F"; } > "$I"; F=$I; fi
   yad --title="$N: resultado" --text-info --center --width=420 --height=320 --filename="$F" --text="Ya lo tiene el <b>Optimizador</b>$([[ $X == --jugando ]] && echo ': al cerrar, ajusta solo' || echo ' (botón «Usar último resultado»)').\nPara pasarlo a otro equipo: Copiar y pegar en «Pegar resultado»." \
       --button=Copiar:2 --button=Cerrar:0; (( $? == 2 )) && xclip -sel c < "$F"
@@ -55,15 +64,25 @@ cpu_uso() { read -r _ a b c d e f g _ < /proc/stat; local t=$((a+b+c+d+e+f+g)) i
 abierto() { pgrep -f 'FortniteClient|steam_app_|SteamLaunch AppId=' >/dev/null || pgrep -af '\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|EpicOnlineServices|steamwebhelper|UnrealCEF|EasyAntiCheat|explorer\.exe|services\.exe|winedevice|wineserver|svchost|rpcss|plugplay|start\.exe|conhost|rundll32|winemenubuilder|tabtip|pgrep|grep'; }   # solo JUEGOS abiertos: el launcher de Epic/Steam/Heroic en segundo plano no cuenta
 rm -f "$D/juego-abierto"; ((J)) || ! abierto || { echo "# Cierra el juego primero: la prueba exige el equipo a fondo"; touch "$D/juego-abierto"; echo 100; exit 0; }
 if ((J)); then for ((k=0;k<900;k+=5)); do juego && break; echo "# Abre tu juego y juega una partida normal (esperando el juego...)"; sleep 5; done; sleep 20
-else stress-ng --cpu 0 --timeout ${T}s --quiet & glmark2 --run-forever --off-screen >/dev/null 2>&1 & G=$!; fi
+else   # Sin jugar, como OCCT: 3 fases (CPU sola -> GPU sola -> las dos juntas), con verificación de cálculos y puntajes
+  LS=$D/carga-cpu.log LG=$D/carga-gpu.log; : > "$LS"; : > "$LG"; FA=-1; P3=(); CORTE=0
+  tjm=$(for h in /sys/class/hwmon/hwmon*; do [[ $(cat $h/name 2>/dev/null) == coretemp ]] && cat $h/temp1_crit 2>/dev/null; done | head -1); tjm=$(( ${tjm:-0}/1000 )); ((tjm>=70)) || { grep -q AuthenticAMD /proc/cpuinfo && tjm=90 || tjm=95; }
+  carga() { pkill -u "$(id -u)" -x stress-ng; pkill -u "$(id -u)" -x glmark2; local d=$2
+    [[ $1 == *c* ]] && stress-ng --cpu 0 --cpu-method matrixprod --verify --metrics-brief --timeout ${d}s >> "$LS" 2>&1 &
+    [[ $1 == *g* ]] && glmark2 --off-screen -b terrain:duration=$d >> "$LG" 2>&1 & }
+fi
 e0=$(cat $E 2>/dev/null || echo 0); th0=$(thr)
 TOPEJ=$(grep -h '^FrameRateLimit=' $(find "$HOME" -path '*FortniteGame/Saved/Config/WindowsClient/GameUserSettings.ini' 2>/dev/null) /dev/null 2>/dev/null | head -1 | grep -oE '^FrameRateLimit=[0-9]+' | cut -d= -f2); ((TOPEJ>=30)) || TOPEJ=$(cat "$D/tope" 2>/dev/null); ((TOPEJ>=30)) || TOPEJ=400   # Fortnite en "Ilimitado": usa el tope deseado para filtrar lecturas falsas
 tm=0 fs=0 n=0 gm=0 gc=0 gs=0 us=0 ti=0 up=0 cs=0 rs=0; FPS=(); cpu_uso >/dev/null
 for ((i=0;i<T;i+=2)); do sleep 2
+  if ! ((J)); then fa=$(( i*3/T )); ((fa>2)) && fa=2
+    ((fa!=FA)) && { FA=$fa; r=$(( fa<2 ? T/3 : T-i )); case $fa in 0) carga c $r; echo "# Fase 1 de 3: CPU sola";; 1) carga g $r; echo "# Fase 2 de 3: GPU sola";; 2) carga cg $r; echo "# Fase 3 de 3: CPU y GPU juntas (como jugar)";; esac; }
+  fi
   ((J)) && ! foco && { echo "# Juego en segundo plano: no se mide (vuelve al juego)"; ((i-=2)); juego || break; continue; }
   c=$(cpu_uso); cs=$((cs+c)); rs=$((rs+$(free | awk '/^Mem/{printf "%d",$3*100/$2}')))
   x=""; ((J && i%6==0)) && { x=$(renice -n 19 $BASHPID >/dev/null; fps_ocr); [[ $x =~ ^[0-9]+$ ]] && ((x>=20 && x<=TOPEJ*11/10 && u>=40)) && FPS+=($x) || x=""; }   # descarta lecturas falsas (sobre el tope) y menús/lobby (GPU casi sin uso)   # cada 6 s y con prioridad mínima: no le quita FPS al juego
   t=$(ct); ((t>tm)) && tm=$t; fs=$((fs+$(mhz))); n=$((n+1))
+  ((J)) || { ((FA==2)) && P3+=($(mhz)); ((t>=tjm-1)) && { CORTE=1; echo "# CPU a $t °C (su máximo): prueba cortada para cuidar el equipo"; break; }; }
   read -r a b < <(nvidia-smi --query-gpu=temperature.gpu,clocks.gr --format=csv,noheader,nounits 2>/dev/null | tr -d , | head -1)
   [[ $a =~ ^[0-9]+$ ]] || read -r a b < <(gpu_sin_nvidia)   # AMD (dedicada o integrada) o Intel integrada
   [[ $a =~ ^[0-9]+$ ]] && { ((a>gm)) && gm=$a; gc=$b; gs=$((gs+b)); }
@@ -72,7 +91,9 @@ for ((i=0;i<T;i+=2)); do sleep 2
   ((J)) || ! abierto || { echo "# Abriste un juego: prueba detenida para que no se pegue"; touch "$D/juego-abierto"; break; }
   ((J)) && { juego || break; echo "# Midiendo tu partida... ${x:+$x FPS · }CPU ${t} °C ${c} % · GPU ${u} % · tirones $ti · quedan ~$((q<0?0:q+1)) min"; } || echo "# Midiendo... CPU ${t} °C · quedan ~$((q<0?0:q+1)) min (no uses el equipo)"
 done
-((J)) || { kill $G 2>/dev/null; wait 2>/dev/null; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
+((J)) || { pkill -u "$(id -u)" -x stress-ng; pkill -u "$(id -u)" -x glmark2; sleep 1
+  CPU_PUNTAJE=$(awk '$4=="cpu" && $9+0>0 {printf "%d",$9; exit}' "$LS"); GPU_PUNTAJE=$(grep -m1 -oE 'Score: [0-9]+' "$LG" | grep -oE '[0-9]+'); ERRORES=$(grep -c ' fail: ' "$LS")
+  k=${#P3[@]}; PERDIDA=0; ((k>=10)) && { a1=0; a2=0; for ((z=0;z<5;z++)); do a1=$((a1+P3[z])); a2=$((a2+P3[k-1-z])); done; ((a1>0)) && PERDIDA=$(( (a1-a2)*100/a1 )); ((PERDIDA<0)) && PERDIDA=0; }; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
 read -r fmin fmax fprom f1 f5 < <(printf '%s\n' "${FPS[@]}" | sort -n | awk 'NF{v[++n]=$1;s+=$1} END{if(n) printf "%d %d %d %d %d", v[1], v[n], s/n, v[int(n*0.01)+1], v[int(n*0.25)+1]; else print "0 0 0 0 0"}')
 if ((J && ${#FPS[@]} >= 15)); then tp=60; for v in 60 75 90 120 144 160 165 180 200 240 300; do ((v<=f5+5)) && tp=$v; done
   # Guarda cada configuración probada (tope en uso, ajuste, resultados) y aplica la MÁS FLUIDA sin sobrecalentar; empate -> la más fresca
@@ -86,4 +107,5 @@ if ((J && ${#FPS[@]} >= 15)); then tp=60; for v in 60 75 90 120 144 160 165 180 
 e1=$(cat $E 2>/dev/null || echo 0); w=$(( (e1-e0)/1000000/T )); fr=$(( $(thr)-th0 ))
 printf 'CPU_TEMP_MAX=%d\nCPU_MHZ_PROM=%d\nCPU_W_PROM=%d\nFRENADAS=%d\nGPU_TEMP_MAX=%d\nGPU_MHZ=%d\nGPU_USO=%d\nTIRONES=%d\nJUGANDO=%d\nCPU_USO=%d\nRAM_USO=%d\nFPS_MIN=%d\nFPS_MAX=%d\nFPS_PROM=%d\nFPS_1LOW=%d\nFPS_MUESTRAS=%d\nFPS_TOPE=%d\n' $tm $((n?fs/n:0)) $((w<0?0:w)) $fr $gm ${gc:-0} $((n?us/n:0)) $ti $J $((n?cs/n:0)) $((n?rs/n:0)) $fmin $fmax $fprom $f1 ${#FPS[@]} ${tp:-0} > "$R"
 . /etc/noras-build/ajuste 2>/dev/null; echo "$(date +%F_%H:%M) min=$((T/60)) cpu=${tm}C $((n?fs/n:0))MHz ${w}W frenadas=$fr gpu=${gm}C ${gc}MHz uso=$((n?us/n:0))% tirones=$ti jugando=$J fps=${fmin}/${fprom}/${fmax} 1%low=$f1 ajuste=${PL2_DELTA:-0}W/${FREQ_DELTA:-0}%" >> "$D/historial.txt"
+((J)) || printf 'CPU_PUNTAJE=%d\nGPU_PUNTAJE=%d\nERRORES=%d\nPERDIDA_CALOR=%d\nCORTE_SEGURIDAD=%d\n' "${CPU_PUNTAJE:-0}" "${GPU_PUNTAJE:-0}" "${ERRORES:-0}" "${PERDIDA:-0}" "${CORTE:-0}" >> "$R"
 echo 100 2>/dev/null
