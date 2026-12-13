@@ -67,7 +67,7 @@ if ((J)); then for ((k=0;k<900;k+=5)); do juego && break; echo "# Abre tu juego 
 else   # Sin jugar, como OCCT: 3 fases (CPU sola -> GPU sola -> las dos juntas), con verificación de cálculos y puntajes
   LS=$D/carga-cpu.log LG=$D/carga-gpu.log; : > "$LS"; : > "$LG"; FA=-1; P3=(); CORTE=0
   tjm=$(for h in /sys/class/hwmon/hwmon*; do [[ $(cat $h/name 2>/dev/null) == coretemp ]] && cat $h/temp1_crit 2>/dev/null; done | head -1); tjm=$(( ${tjm:-0}/1000 )); ((tjm>=70)) || { grep -q AuthenticAMD /proc/cpuinfo && tjm=90 || tjm=95; }
-  carga() { pkill -u "$(id -u)" -x stress-ng; pkill -u "$(id -u)" -x glmark2; local d=$2
+  carga() { pkill -INT -u "$(id -u)" -x stress-ng; sleep 1; pkill -u "$(id -u)" -x glmark2; local d=$2
     [[ $1 == *c* ]] && stress-ng --cpu 0 --cpu-method matrixprod --verify --metrics-brief --timeout ${d}s >> "$LS" 2>&1 &
     [[ $1 == *g* ]] && glmark2 --off-screen -b terrain:duration=$d >> "$LG" 2>&1 & }
 fi
@@ -91,7 +91,7 @@ for ((i=0;i<T;i+=2)); do sleep 2
   ((J)) || ! abierto || { echo "# Abriste un juego: prueba detenida para que no se pegue"; touch "$D/juego-abierto"; break; }
   ((J)) && { juego || break; echo "# Midiendo tu partida... ${x:+$x FPS · }CPU ${t} °C ${c} % · GPU ${u} % · tirones $ti · quedan ~$((q<0?0:q+1)) min"; } || echo "# Midiendo... CPU ${t} °C · quedan ~$((q<0?0:q+1)) min (no uses el equipo)"
 done
-((J)) || { pkill -u "$(id -u)" -x stress-ng; pkill -u "$(id -u)" -x glmark2; sleep 1
+((J)) || { pkill -INT -u "$(id -u)" -x stress-ng; pkill -u "$(id -u)" -x glmark2; sleep 2
   CPU_PUNTAJE=$(awk '$4=="cpu" && $9+0>0 {printf "%d",$9; exit}' "$LS"); GPU_PUNTAJE=$(grep -m1 -oE 'Score: [0-9]+' "$LG" | grep -oE '[0-9]+'); ERRORES=$(grep -c ' fail: ' "$LS")
   k=${#P3[@]}; PERDIDA=0; ((k>=10)) && { a1=0; a2=0; for ((z=0;z<5;z++)); do a1=$((a1+P3[z])); a2=$((a2+P3[k-1-z])); done; ((a1>0)) && PERDIDA=$(( (a1-a2)*100/a1 )); ((PERDIDA<0)) && PERDIDA=0; }; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
 read -r fmin fmax fprom f1 f5 < <(printf '%s\n' "${FPS[@]}" | sort -n | awk 'NF{v[++n]=$1;s+=$1} END{if(n) printf "%d %d %d %d %d", v[1], v[n], s/n, v[int(n*0.01)+1], v[int(n*0.25)+1]; else print "0 0 0 0 0"}')
