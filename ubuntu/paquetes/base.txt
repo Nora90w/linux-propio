@@ -115,3 +115,4 @@ imagemagick
 xdotool
 flatpak
 python3-requests
+python3-tk
