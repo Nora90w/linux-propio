@@ -42,6 +42,10 @@ if [[ -z "${SALTAR_TERCEROS:-}" ]]; then
   [[ -s "$DEBS/spotify.gpg" ]] || { { command -v flatpak >/dev/null || apt-get install -y -qq flatpak >/dev/null; } && export FLATPAK_SYSTEM_DIR="$CH/var/lib/flatpak" && \
     flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo && \
     flatpak install --system -y --noninteractive flathub com.spotify.Client; unset FLATPAK_SYSTEM_DIR; }
+# Impression (grabar ISOs en USB) preinstalado desde Flathub, sin internet al instalar (pedido por él; usa runtime GNOME)
+{ command -v flatpak >/dev/null || apt-get install -y -qq flatpak >/dev/null; } && export FLATPAK_SYSTEM_DIR="$CH/var/lib/flatpak" && \
+  flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo && \
+  flatpak install --system -y --noninteractive flathub io.gitlab.adhami3310.Impression || echo "AVISO: Impression no se instaló"; unset FLATPAK_SYSTEM_DIR
 # Apps de terceros: Brave y Spotify con su repositorio (se actualizan solas); Epic y Discord .deb
 install -d "$CH/etc/apt/keyrings"
 cp "$DEBS"/brave.gpg "$CH/usr/share/keyrings/brave-browser-archive-keyring.gpg"
