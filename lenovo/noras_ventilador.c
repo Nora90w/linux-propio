@@ -44,8 +44,8 @@ static int __init ini(void)
 	const char *ver = dmi_get_system_info(DMI_PRODUCT_VERSION);
 	u8 v = 0;
 
-	if (!ven || !ver || !strstr(ven, "LENOVO") || !strstr(ver, "Legion")) {
-		pr_info("noras_ventilador: no es Lenovo Legion, no hago nada\n");
+	if (!ven || !ver || !strstr(ven, "LENOVO") || (!strstr(ver, "Legion") && !strstr(ver, "Lenovo Y"))) {
+		pr_info("noras_ventilador: no es Lenovo Legion/Y, no hago nada\n");
 		return -ENODEV;
 	}
 	if (ec_read(REG, &v) || (v != 0x00 && v != 0x40 && v != 0x80)) {
