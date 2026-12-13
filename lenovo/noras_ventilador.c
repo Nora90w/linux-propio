@@ -8,7 +8,7 @@
 
 #define REG 0xBD
 #define ON  0x40
-#define OFF 0x00
+
 
 static bool activo = true;
 static struct delayed_work trabajo;
@@ -17,7 +17,8 @@ static void aplicar(struct work_struct *w)
 {
 	u8 v = 0;
 	if (!ec_read(REG, &v)) {
-		u8 want = activo ? ON : OFF;
+		/* Solo se toca el bit 0x40: los demás bits del registro son de otras funciones */
+		u8 want = activo ? (v | ON) : (v & ~ON);
 		if (v != want)
 			ec_write(REG, want);
 	}
@@ -53,6 +54,7 @@ static int __init ini(void)
 		return -ENODEV;
 	}
 	pr_info("noras_ventilador: %s (0x%x=0x%x), activo=%d\n", ver, REG, v, activo);
+	pr_info("noras_ventilador: v1.1 solo cambia el bit 0x40\n");
 	INIT_DELAYED_WORK(&trabajo, aplicar);
 	schedule_delayed_work(&trabajo, 0);
 	return 0;
@@ -60,8 +62,10 @@ static int __init ini(void)
 
 static void __exit fin(void)
 {
+	u8 v = 0;
 	cancel_delayed_work_sync(&trabajo);
-	ec_write(REG, OFF);
+	if (!ec_read(REG, &v))
+		ec_write(REG, v & ~ON);
 }
 
 module_init(ini);

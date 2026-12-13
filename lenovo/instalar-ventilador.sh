@@ -6,7 +6,7 @@ B=https://raw.githubusercontent.com/nora90w/linux-propio/${RAMA:-claude/project-
 D=/usr/src/noras-ventilador-1.0
 grep -q LENOVO /sys/class/dmi/id/sys_vendor || { echo "Este equipo no es Lenovo."; exit 1; }
 apt-get install -y dkms build-essential "linux-headers-$(uname -r)" mokutil >/dev/null
-dkms remove noras-ventilador/1.0 --all >/dev/null 2>&1 || true
+modprobe -r noras_ventilador 2>/dev/null; dkms remove noras-ventilador/1.0 --all >/dev/null 2>&1 || true
 mkdir -p $D
 for f in noras_ventilador.c Makefile dkms.conf; do curl -fsSL $B/$f -o $D/$f; done
 dkms install noras-ventilador/1.0 </dev/null
