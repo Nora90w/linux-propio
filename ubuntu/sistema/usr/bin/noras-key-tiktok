@@ -4,7 +4,7 @@
 # La sesión (token) queda guardada CIFRADA con el ID de hardware de este PC: si alguien copia el archivo a otro PC, no sirve.
 import base64, glob, hashlib, hmac, json, os, platform, re, secrets, subprocess, sys, threading, time
 import tkinter as tk, webbrowser, http.server, socket, urllib.parse
-from tkinter import messagebox
+from tkinter import messagebox, simpledialog
 try:
     import requests
 except ImportError:
@@ -133,7 +133,7 @@ def guardar_obs(url, key):
 NEGRO, GRIS, BLANCO, ACENTO = "#0f0f12", "#1c1c22", "#f2f2f2", "#c0c0c8"
 class App:
     def __init__(s):
-        s.r = tk.Tk(); s.r.title("Nora's Key TikTok"); s.r.configure(bg=NEGRO); s.r.geometry("640x390"); s.r.resizable(False, False)
+        s.r = tk.Tk(); s.r.title("Nora's Key TikTok"); s.r.configure(bg=NEGRO); s.r.geometry("640x440"); s.r.resizable(False, False)
         for ic in ("/usr/share/icons/hicolor/128x128/apps/noras-build-logo.png", os.path.join(os.path.dirname(sys.argv[0]), "noras-build-logo.png")):
             try: s.r.iconphoto(True, tk.PhotoImage(file=ic)); break
             except Exception: pass
@@ -144,7 +144,7 @@ class App:
         s.msg = tk.Label(s.r, text="", bg=NEGRO, fg=ACENTO, font=("Segoe UI", 10), wraplength=600); s.msg.pack()
         f = tk.Frame(s.r, bg=NEGRO); f.pack(pady=10); s.bots = []
         for i, (t, c) in enumerate([("Buscar el más cercano", s.cercano), ("Regenerar", s.regenerar), ("Guardar en OBS", s.obs),
-                                    ("Copiar clave", s.copiar), ("Copiar URL", s.copiar_url), ("Cerrar sesión", s.salir)]):
+                                    ("Copiar clave", s.copiar), ("Copiar URL", s.copiar_url), ("Cerrar sesión", s.salir), ("Título y juego", s.titulo)]):
             b = tk.Button(f, text=t, command=c, bg=GRIS, fg=BLANCO, activebackground=ACENTO, relief="flat", font=("Segoe UI", 10), padx=10, pady=6, width=18)
             b.grid(row=i // 3, column=i % 3, padx=5, pady=5); s.bots.append(b)
         s.cfg = leer(SES)
@@ -194,6 +194,16 @@ class App:
         s.r.after(0, s.pintar); return ""
 
     def regenerar(s): s.en_hilo(s._regenerar)
+
+    def titulo(s):
+        # TikTok no deja cambiar el título de un directo hecho con clave (da "error interno"):
+        # se fija aquí y se saca una clave nueva con ese título (hacerlo antes de empezar a transmitir).
+        t = simpledialog.askstring("Título y juego", "Título del directo (antes de transmitir):", initialvalue=s.cfg.get("title", ""), parent=s.r)
+        if not t: return
+        j = simpledialog.askstring("Título y juego", "Juego o categoría:", initialvalue=s.cfg.get("game", "Fortnite"), parent=s.r) or s.cfg.get("game", "Fortnite")
+        if j != s.cfg.get("game"): s.cat = None
+        s.cfg.update(title=t.strip()[:100], game=j.strip()); guardar(SES, s.cfg)
+        s.pintar("Sacando clave nueva con el título…"); s.en_hilo(lambda: (s._regenerar(), "Listo: título cambiado. Pulsa «Guardar en OBS» si OBS usa la clave anterior.")[1])
 
     def cercano(s):
         def f():
