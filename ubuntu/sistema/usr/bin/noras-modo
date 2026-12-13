@@ -64,6 +64,7 @@ aplicar_gpu() {
         while IFS=', ' read -r idx def; do
             [[ "$def" =~ ^[0-9.]+$ ]] || continue
             nuevo=$(awk -v d="$def" -v p="$pct" 'BEGIN{printf "%d", d*p/100}')
+            (( nuevo >= 5 && nuevo <= 700 )) || continue   # GTX antiguas: lectura rara (salía "4050 W") → no tocar
             nvidia-smi -i "$idx" -pl "$nuevo" >/dev/null 2>&1 \
                 && echo "GPU NVIDIA $idx: límite ${nuevo} W (${pct}%)"
         done
