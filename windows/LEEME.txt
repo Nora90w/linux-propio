@@ -1,0 +1,1 @@
+Nora's Key TikTok para Windows: el .exe se arma con .github/workflows/key-tiktok-windows.yml desde ubuntu/sistema/usr/bin/noras-key-tiktok

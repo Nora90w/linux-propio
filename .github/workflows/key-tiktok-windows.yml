@@ -1,6 +1,9 @@
 name: Nora's Key TikTok (Windows .exe)
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-qmls0i]
+    paths: [".github/workflows/key-tiktok-windows.yml", "windows/**"]
 permissions:
   contents: write
 jobs:
