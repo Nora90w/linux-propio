@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nora's Build: sin teclas lentas/especiales (mantener Shift al correr en juegos no debe activar nada) -->
+<channel name="accessibility" version="1.0">
+  <property name="StickyKeys" type="bool" value="false"/>
+  <property name="SlowKeys" type="bool" value="false"/>
+  <property name="BounceKeys" type="bool" value="false"/>
+  <property name="MouseKeys" type="bool" value="false"/>
+</channel>

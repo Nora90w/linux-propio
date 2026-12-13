@@ -1,0 +1,6 @@
+[Keyboard]
+StickyKeys=false
+SlowKeys=false
+BounceKeys=false
+Gestures=false
+kNotifyAccess=false
