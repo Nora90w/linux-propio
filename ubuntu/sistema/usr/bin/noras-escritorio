@@ -27,8 +27,13 @@ O=$(yad --title="Personalizar escritorio" --window-icon=preferences-desktop-them
   ubu "Ubuntu" "Dock a la izquierda y barra arriba, como Ubuntu" \
   mac "macOS" "Barra arriba y dock abajo (dock solo en XFCE)" \
   min "Minimalista" "Oscuro clásico y simple" \
-  --button="Fondo animado:3" --button="Todos los fondos de Ubuntu:4" --button="Más opciones...:2" --button=Aplicar:0 --button=Cerrar:1); r=$?
+  --button="Restaurar de fábrica:5" --button="Fondo animado:3" --button="Todos los fondos de Ubuntu:4" --button="Más opciones...:2" --button=Aplicar:0 --button=Cerrar:1); r=$?
 if ((r==2)); then ((KDE)) && exec systemsettings kcm_lookandfeel || exec xfce4-appearance-settings; fi
+if ((r==5)); then dock no
+  if ((KDE)); then lookandfeeltool -a org.kde.breezedark.desktop >/dev/null 2>&1; q=$(command -v qdbus6 || command -v qdbus); $q org.kde.plasmashell /PlasmaShell evaluateScript "panels().forEach(function(p){p.location='bottom'})" >/dev/null 2>&1
+  else for c in "xsettings /Net/ThemeName" "xsettings /Net/IconThemeName" "xsettings /Gtk/CursorThemeName" "xsettings /Gtk/CursorThemeSize" "xfwm4 /general/theme" "xfce4-panel /panels/panel-1/position"; do xfconf-query -c ${c% *} -p ${c#* } -r 2>/dev/null; done
+    xfconf-query -c xfce4-panel -p /panels/panel-1/position -n -t string -s "p=8;x=0;y=0"; xfce4-panel -r & xfdesktop --reload 2>/dev/null; fi
+  notify-send -i preferences-desktop-theme "Personalizar escritorio" "Volvió el estilo de fábrica de Nora's Build."; exit 0; fi
 ((r==3)) && exec noras-fondo-animado elegir
 if ((r==4)); then
   P=$(apt-cache pkgnames ubuntu-wallpapers- 2>/dev/null | grep -v raspi | sort | tr '\n' ' ')
