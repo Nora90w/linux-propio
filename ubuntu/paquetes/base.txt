@@ -68,6 +68,7 @@ cpio
 fonts-noto-core
 fonts-noto-color-emoji
 fonts-dejavu-core
+fonts-jetbrains-mono
 yad
 libnotify-bin
 python3

@@ -8,4 +8,4 @@ mkdir -p "$D"; touch "$D/asistente-visto"
 E=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Escritorio"); mkdir -p "$E"; A="$E/Noras-Update.desktop"
 cp /usr/share/applications/noras-actualizar.desktop "$A" && chmod +x "$A" && gio set -t string "$A" metadata::xfce-exe-checksum "$(sha256sum "$A" | cut -d' ' -f1)" 2>/dev/null
 sleep 6
-exec /usr/bin/noras-terminal /usr/bin/preparar-fortnite
+exec /usr/bin/preparar-fortnite

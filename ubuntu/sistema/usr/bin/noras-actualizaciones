@@ -23,4 +23,7 @@ L=$(lista | sort -u)
 [[ -n $L ]] || { yad --title="Nora's Update" --center --image=system-software-update --text="<b>Todo está al día.</b>\n(Se revisa solo cada 6 horas.)" --button=OK; exit 0; }
 echo "$L" | tr '|' '\n' | yad --title="Nora's Update" --list --center --width=560 --height=460 --image=system-software-update \
   --text="<b>$(echo "$L" | wc -l) actualizaciones para este equipo</b>" --column=Componente --column=Paquete --button="Actualizar todo:0" --button=Cerrar:1 >/dev/null || exit 0
-exec noras-terminal noras-actualizar
+L=/tmp/noras-update.$UID.log
+pkexec /usr/bin/noras-actualizar 2>&1 | tee "$L" | stdbuf -oL sed -u 's/^/# /' | yad --progress --pulsate --auto-close --no-buttons --title="Nora's Update" --window-icon=noras-build-logo --center --width=520 --text="<b>Actualizando todo...</b>\nNo apagues el equipo."
+if [[ ${PIPESTATUS[0]} == 0 ]]; then yad --title="Nora's Update" --window-icon=noras-build-logo --center --width=420 --image=system-software-update --button=OK:0 --text="<b>Todo actualizado.</b>\nSi se actualizó el kernel o el driver, reinicia."
+else yad --title="Nora's Update" --center --width=520 --height=400 --text-info --filename="$L" --button=Cerrar:0 --text="<b>Algo falló.</b> Detalle:"; fi

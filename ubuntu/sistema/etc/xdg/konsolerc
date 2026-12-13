@@ -1,0 +1,9 @@
+[Desktop Entry]
+DefaultProfile=NorasBuild.profile
+
+[MainWindow]
+MenuBar=Disabled
+ToolBarsMovable=Disabled
+
+[KonsoleWindow]
+ShowMenuBarByDefault=false

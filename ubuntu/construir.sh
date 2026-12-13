@@ -119,6 +119,8 @@ echo "Nora's Build 26.04 LTS \\n \\l" > "$CH/etc/issue"
 
 # Contraseña como Windows: sudo la recuerda 30 min en todas las terminales (la opción "no pedir" se activa en la app Contraseña)
 printf 'Defaults timestamp_type=global,timestamp_timeout=30\n' > "$CH/etc/sudoers.d/10-noras-tiempo"; chmod 440 "$CH/etc/sudoers.d/10-noras-tiempo"
+# Terminal moderna: prompt simple con color (usuario · carpeta ❯)
+printf '%s\n' "PS1='\\[\\e[38;5;111m\\]\\u\\[\\e[0m\\] \\[\\e[38;5;250m\\]\\w\\[\\e[0m\\] \\[\\e[38;5;141m\\]❯\\[\\e[0m\\] '" >> "$CH/etc/skel/.bashrc"
 # Idioma y teclado por defecto: español latinoamericano (el instalador deja elegir)
 printf 'es_CL.UTF-8 UTF-8\nes_ES.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\nen_GB.UTF-8 UTF-8\n' > "$CH/etc/locale.gen"
 en locale-gen; echo 'LANG=es_CL.UTF-8' > "$CH/etc/default/locale"
