@@ -37,12 +37,48 @@ opciones() {   # una línea por destino posible: ID|Descripción
 tam_max() { case $1 in partirwin:*) local m t; m=$(ntfsresize --info --no-action "${1#partirwin:}" 2>/dev/null | grep -oP 'resize at \K[0-9]+' | head -1); t=$(lsblk -bdnro SIZE "${1#partirwin:}")
     [[ -n $m ]] && echo $(( (t - m)/1048576 - 20480 )) || echo 0;;   # deja 20 GB extra libres a Windows; si Windows hiberna (Inicio rápido) no se ofrece
    partir:*) dumpe2fs -h "${1#partir:}" 2>/dev/null | awk -F: '/^Free blocks/{f=$2}/^Block size/{b=$2}END{printf "%d",f*b/1048576-5120}';; libre:*) IFS=: read -r _ _ a b <<< "$1"; echo $(( (b-a)/1048576 ));; *) echo $(( $(lsblk -bdnro SIZE "$1")/1048576 - 2 ));; esac; }
+# Administrar particiones, como la pantalla "¿Dónde quieres instalar Windows?": Nuevo, Eliminar y Reducir (se aplican al tiro)
+admin() { while :; do
+  local R=() d n t f s pt lb k=0 o rc
+  for d in $(lsblk -dnrpo NAME,TYPE | awk '$2=="disk"{print $1}'); do [[ ${d##*/} == "$usb" || ${d##*/} == zram* ]] && continue
+    while read -r n t f s pt lb; do [[ $t == part ]] || continue; o=""
+      case " $MS $ESP_T " in *" ${pt,,} "*) o=" (de Windows: protegida)";; esac
+      R+=("p:$n" "Disco $k · Partición ${n##*[a-z]}${lb:+ «${lb//\\x20/ }»}" "$s" "${f:-vacía}$o")
+    done < <(lsblk -nrpo NAME,TYPE,FSTYPE,SIZE,PARTTYPE,LABEL "$d")
+    while IFS=: read -r a b; do R+=("f:$d:$a:$b" "Disco $k · Espacio sin asignar" "$(( (b-a)/1073741824 )) GB" "—"); done < <(parted -sm "$d" unit B print free 2>/dev/null | awk -F: '$5=="free;"{a=$2+0;b=$3+0; if(b-a>=1073741824) print a":"b}')
+    ((k++)); done
+  o=$(printf '%s\n' "${R[@]}" | Y --list --width=760 --height=460 --text="<b>Administrar particiones</b> (como en el instalador de Windows)\nElige una fila y un botón. Los cambios se aplican al momento." \
+      --column=ID --column=Nombre --column=Tamaño --column=Tipo --hide-column=1 --print-column=1 --separator= \
+      --button="Nuevo:2" --button="Eliminar:3" --button="Reducir:4" --button="Volver:1"); rc=$?
+  ((rc==1 || rc==252)) && return; [[ -n $o ]] || { Y --text="Primero elige una fila." --button=OK; continue; }
+  case $rc$o in
+  2f:*) IFS=: read -r _ d a b <<< "$o"; mx=$(( (b-a)/1048576 ))
+     m=$(Y --form --text="<b>Nueva partición</b>\nMáximo: $mx MB" --field="Tamaño en MB:NUM" "$mx!1024..$mx!1024" --button=Aplicar:0 --button=Cancelar:1) || continue; m=${m%%[.,|]*}
+     ant=$(lsblk -nrpo NAME "$d"); parted -s "$d" unit B mkpart NorasBuild ext4 $a $((a+m*1048576-1)) && partprobe "$d" && udevadm settle && sleep 1
+     n=$(comm -13 <(echo "$ant" | sort) <(lsblk -nrpo NAME "$d" | sort) | head -1); mkfs.ext4 -Fq -L NorasBuild "$n" || Y --text="No se pudo crear la partición." --button=OK;;
+  2*) Y --text="«Nuevo» se usa sobre un <b>Espacio sin asignar</b>. Si no hay, primero <b>Reducir</b> o <b>Eliminar</b> una partición." --button=OK;;
+  3p:*) n=${o#p:}; pt=$(lsblk -dnro PARTTYPE "$n"); f=$(lsblk -dnro FSTYPE "$n")
+     case " $MS $ESP_T " in *" ${pt,,} "*) Y --image=dialog-error --text="Esa partición es de Windows o del arranque: no se elimina." --button=OK; continue;; esac
+     Y --image=dialog-error --text="<b>Se BORRA $n ($f, $(lsblk -dnro SIZE "$n")) con todos sus archivos.</b>$([[ $f == ntfs ]] && echo "\n¡Es una partición de Windows!")\nNo se puede deshacer." --button="Cancelar:1" --button="Borrar:0" || continue
+     swapoff "$n" 2>/dev/null; for m in $(lsblk -nro MOUNTPOINTS "$n"); do umount -l "$m"; done; d=/dev/$(lsblk -no PKNAME "$n")
+     parted -s "$d" rm "$(cat /sys/class/block/${n##*/}/partition)" && partprobe "$d" && udevadm settle || Y --text="No se pudo eliminar (en uso). Reinicia la live y prueba de nuevo." --button=OK;;
+  4p:*) n=${o#p:}; f=$(lsblk -dnro FSTYPE "$n"); d=/dev/$(lsblk -no PKNAME "$n"); N=$(cat /sys/class/block/${n##*/}/partition)
+     case $f in ntfs) umount "$n" 2>/dev/null; mx=$(( $(tam_max "partirwin:$n") + 20480 - 10240 ));; ext4) mx=$(tam_max "partir:$n");; *) Y --text="Solo se pueden reducir particiones de Windows (NTFS) o Linux (ext4)." --button=OK; continue;; esac
+     ((mx>=1024)) || { Y --text="No se puede reducir: le queda poco espacio libre$([[ $f == ntfs ]] && echo ", o Windows quedó hibernado (desactiva el Inicio rápido y apaga con Shift + Apagar)")." --button=OK; continue; }
+     m=$(Y --form --text="<b>Reducir $n</b> (sus archivos se conservan)\n¿Cuántos MB liberar? Máximo: $mx MB" --field="MB a liberar:NUM" "$mx!1024..$mx!1024" --button=Aplicar:0 --button=Cancelar:1) || continue; m=${m%%[.,|]*}
+     read -r A0 B < <(parted -sm "$d" unit B print | awk -F: -v n=$N '$1==n{print $2+0, $3+0}'); NV=$(( (B-A0+1)/1048576 - m ))
+     if [[ $f == ntfs ]]; then ntfsresize --no-action -s ${NV}M "$n" >/dev/null 2>&1 && echo y | ntfsresize -s ${NV}M "$n" >/dev/null 2>&1 || { Y --text="Windows no dejó reducir (no se cambió nada). Apaga el Inicio rápido de Windows y vuelve a intentar." --button=OK; continue; }
+     else e2fsck -fy "$n" >/dev/null 2>&1; resize2fs "$n" ${NV}M >/dev/null 2>&1 || { Y --text="No se pudo reducir (no se cambió nada)." --button=OK; continue; }; fi
+     echo ",$(( (NV+4)*2048 ))" | sfdisk -N $N --no-reread --force "$d" >/dev/null 2>&1; partprobe "$d"; udevadm settle;;
+  *) Y --text="Ese botón no sirve para esa fila." --button=OK;; esac
+done; }
 if [[ $1 == --auto ]]; then DEST=$2 U=$3 PW=$4 NOM=$3 EQ=noras-pc ESC=xfce TAM=${5:-0}
 else
   mapfile -t OP < <(opciones)
   (( ${#OP[@]} )) || { Y --text="No hay espacio para instalar (mínimo 30 GB).\nEn Windows: Administración de discos → Reducir volumen, y vuelve a intentarlo." --button=Cerrar; exit 1; }
   DEST=$(printf '%s\n' "${OP[@]}" | awk -F"|" '{print ($2 ~ /^➕/ ? 0 : 1) "\t" NR "\t" $0}' | sort -k1,1n -k2,2n | cut -f3- | tr '|' '\n' | Y --list --width=760 --height=460 --text="<b>¿Dónde instalo Nora's Build?</b>\nWindows solo se toca si eliges «Partir Windows» o «BORRA WINDOWS».\n\n<small>$(resumen | sed 's/&/y/g')</small>" \
-         --column=ID --column=Dónde --hide-column=1 --print-column=1 --separator= --button=Siguiente:0 --button=Cancelar:1) || exit 0
+         --column=ID --column=Dónde --hide-column=1 --print-column=1 --separator= --button="Administrar particiones:2" --button=Siguiente:0 --button=Cancelar:1); rc=$?
+  ((rc==2)) && { admin; exec "$0"; }; ((rc==0)) || exit 0
   [[ -n $DEST ]] || exit 0
   case $DEST in x:hib) Y --image=dialog-information --text="<b>Windows está hibernado (Inicio rápido)</b>, así no se puede achicar sin riesgo.\n\nEn Windows: Panel de control → Opciones de energía → «Elegir el comportamiento de los botones» → desmarca <b>Activar inicio rápido</b>.\nLuego apaga Windows con <b>Shift + Apagar</b> y vuelve a abrir este instalador." --button=Volver; exec "$0";;
     x:bitlocker) Y --image=dialog-information --text="<b>Windows tiene BitLocker</b> (disco cifrado): así no se puede achicar.\n\nEn Windows: busca «Administrar BitLocker» → <b>Desactivar BitLocker</b>, espera que termine y vuelve a abrir este instalador." --button=Volver; exec "$0";;
