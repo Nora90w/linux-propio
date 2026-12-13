@@ -12,6 +12,16 @@ perfil(){  # ahorro | equilibrado | alto | maximo  (como los planes de energía 
   for x in $pp; do [[ " $ch " == *" $x "* ]] && { echo $x > /sys/firmware/acpi/platform_profile; break; }; done
   command -v powerprofilesctl >/dev/null && powerprofilesctl set $d 2>/dev/null
   for c in $CPU/cpu[0-9]*/cpufreq/energy_performance_preference; do echo $e > $c 2>/dev/null; done
+  # Notebooks: el perfil "performance" del firmware (HP/Lenovo...) sube PL1/PL2 al máximo = 100 °C y frenadas.
+  # Salvo Máximo, se dejan los topes probados (Competitivo de noras-modo: PL1 45 W / PL2 65 W, CPU 91 %).
+  if ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && [[ $1 != maximo ]]; then
+    local p2 f fab r; case $1 in ahorro) p2=45 f=75;; equilibrado) p2=55 f=85;; *) p2=65 f=91;; esac
+    fab=$(cat /var/lib/noras-build/pl1-fabrica 2>/dev/null || echo 0); fab=$((fab/1000000))
+    for r in $R /sys/class/powercap/intel-rapl-mmio:0; do [[ -w $r/constraint_1_power_limit_uw ]] || continue
+      echo $((p2*1000000)) > $r/constraint_1_power_limit_uw; local p1=$((p2-20)); ((fab>0 && fab<p1)) && p1=$fab
+      echo $((p1*1000000)) > $r/constraint_0_power_limit_uw; done 2>/dev/null
+    [[ -z $FMAX ]] && FMAX=$f
+  elif [[ $1 == maximo ]]; then FMAX=${FMAX:-100}; fi
   local g; g=$(amdgpu); [[ -n $g && -z $AMD_NIVEL ]] && case $1 in ahorro) echo low;; maximo) echo high;; *) echo auto;; esac > $g/power_dpm_force_performance_level; }
 aplicar(){ [[ -r $CF ]] || exit 0; . "$CF"; [[ -n $PERFIL ]] && perfil $PERFIL
   # CPU
@@ -50,7 +60,7 @@ cpu=$(awk -F: '/model name/{print $2; exit}' /proc/cpuinfo | sed 's/^ //; s/(R)/
 lbl "<big><b>🧠 Procesador</b></big>   $cpu ($(nproc) hilos)"
 add PERFIL "Perfil del procesador:CB" "$(sel "$PC" "$(pnm "$PERFIL")")"
 [[ -r $R/constraint_0_power_limit_uw ]] && { add PL1 "Potencia sostenida (W, 0 = según perfil):NUM" "${PL1:-0}!0..250!1"; add PL2 "Potencia de picos (W, 0 = según perfil):NUM" "${PL2:-0}!0..300!1"; }
-add FMAX "Frecuencia máxima (%):SCL" "${FMAX:-100}!50..100!1"
+add FMAX "Frecuencia máxima (%, 100 = según perfil):SCL" "${FMAX:-100}!50..100!1"
 [[ -e $CPU/intel_pstate/no_turbo || -e $CPU/cpufreq/boost ]] && add TURBO "Turbo Boost / Precision Boost:CHK" "$([[ ${TURBO:-1} == 1 ]] && echo TRUE || echo FALSE)"
 if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
   nm=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)
@@ -76,6 +86,7 @@ IFS='|' read -r -a V <<< "$o"; A=(); j=0
 for ((i=0;i<${#V[@]};i++)); do n=${F[$((i*2))]}; [[ $n == *:LBL ]] && continue; k=${K[$j]}; v=${V[$i]}; ((j++))
   case $k in PERFIL|IG_PERFIL) v=$(pid "$v");; NV_PM) v=$(case $v in Rend*) echo 1;; Ópt*) echo 2;; *) echo 0;; esac);; TURBO) [[ $v == TRUE ]] && v=1 || v=0;;
     AMD_NIVEL) v=$(case $v in Máx*) echo high;; Ahorro) echo low;; *) echo auto;; esac);; *) v=${v%%[.,]*};; esac
-  [[ $k == PL1 || $k == PL2 ]] && ((v==0)) && continue; A+=("$k=$v"); done
+  [[ $k == PL1 || $k == PL2 ]] && ((v==0)) && continue; [[ $k == FMAX ]] && ((v>=100)) && continue
+  [[ $k == PERFIL && $v == maximo ]] && ! yad --title="Nora's Control" --center --width=420 --image=dialog-warning --button=Cancelar:1 --button=Usar\ igual:0 --text="<b>Máximo rendimiento</b> quita los topes de potencia y temperatura.\nEn notebooks la CPU puede llegar a 95-100 °C y frenarse (lagazos).\n\nPara jugar se recomienda <b>Alto rendimiento</b>." && exit 0; A+=("$k=$v"); done
 pm=$(printf '%s\n' "${A[@]}" | sed -n 's/^NV_PM=//p'); [[ -n $pm ]] && command -v nvidia-settings >/dev/null && nvidia-settings -a "[gpu:0]/GpuPowerMizerMode=$pm" >/dev/null 2>&1
 pkexec "$0" guardar "${A[@]}" && notify-send -i preferences-system "Nora's Control" "Aplicado y guardado." || yad --title="Nora's Control" --center --button=OK:0 --text="No se pudo aplicar."
