@@ -3,8 +3,8 @@
 # muestra el país del servidor, busca uno cercano a Chile, la guarda en OBS (Aitum Multistream/Vertical) y la copia.
 # La sesión (token) queda guardada CIFRADA con el ID de hardware de este PC: si alguien copia el archivo a otro PC, no sirve.
 import base64, glob, hashlib, hmac, json, os, platform, re, secrets, subprocess, sys, threading, time
-import tkinter as tk
-from tkinter import messagebox, simpledialog
+import tkinter as tk, webbrowser, http.server, socket, urllib.parse
+from tkinter import messagebox
 try:
     import requests
 except ImportError:
@@ -72,6 +72,29 @@ def pais(url):
     k = m.group(1) if m else ""
     return PAIS.get(k, (f"desconocido ({k or h})", 9))
 
+def login_web(espera=300):
+    """Abre la página de inicio de sesión de Streamlabs (con TikTok) en el navegador y recibe el token solo (PKCE)."""
+    ver = os.urandom(64).hex(); ch = base64.urlsafe_b64encode(hashlib.sha256(ver.encode()).digest()).decode().rstrip("=")
+    r = {}
+    class Hd(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            if "code" in q: r["code"] = q["code"][0]
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers()
+            self.wfile.write("<html><body style='background:#0f0f12;color:#f2f2f2;font-family:sans-serif;text-align:center;padding-top:80px'><h2>Listo. Ya puedes cerrar esta pestaña y volver a Nora's Key TikTok.</h2></body></html>".encode())
+    srv = http.server.HTTPServer(("127.0.0.1", 0), Hd); port = srv.server_address[1]; srv.timeout = 1
+    webbrowser.open(f"https://streamlabs.com/slobs/login?skip_splash=true&external=electron&tiktok&force_verify&origin=slobs&port={port}&code_challenge={ch}&code_flow=true")
+    fin = time.time() + espera
+    while "code" not in r and time.time() < fin: srv.handle_request()
+    srv.server_close()
+    if "code" not in r: return None
+    try:
+        d = requests.get("https://streamlabs.com/api/v5/slobs/auth/data", params={"code_verifier": ver, "code": r["code"]},
+                         headers={"User-Agent": UA, "Accept": "*/*"}, timeout=30).json()
+        return d["data"]["oauth_token"] if d.get("success") else None
+    except Exception: return None
+
 def importar_loukious():
     rutas = glob.glob(os.path.join(H, "Aplicaciones", "tiktok-key", "config.json")) + glob.glob(os.path.join(H, "*", "StreamLabsTikTok*", "config.json")) \
           + glob.glob(os.path.join(H, "Downloads", "*", "config.json")) + glob.glob(os.path.join(H, "Desktop", "config.json")) + glob.glob(os.path.join(H, "Escritorio", "config.json"))
@@ -136,10 +159,12 @@ class App:
         if d and messagebox.askyesno("Nora's Key TikTok", "Encontré tu sesión del generador de Loukious.\n¿Usarla y guardarla en este PC?"):
             tok, titulo, juego = d["token"], d.get("title") or "En directo", d.get("game") or "Fortnite"
         else:
-            tok = simpledialog.askstring("Iniciar sesión", "Pega tu token de Streamlabs\n(se guarda cifrado y solo sirve en este PC):", show="•", parent=s.r)
-            if not tok: sys.exit(0)
-            titulo = simpledialog.askstring("Directo", "Título del directo:", initialvalue="En directo con Nora's Build", parent=s.r) or "En directo"
-            juego = simpledialog.askstring("Directo", "Categoría (como en TikTok):", initialvalue="Fortnite", parent=s.r) or "Fortnite"
+            s.r.withdraw()
+            if not messagebox.askokcancel("Nora's Key TikTok", "Se abrirá tu navegador para iniciar sesión con TikTok (vía Streamlabs).\nInicia sesión y vuelve aquí. La sesión queda guardada solo en este PC."): sys.exit(0)
+            tok = login_web()
+            s.r.deiconify()
+            if not tok: messagebox.showerror("Nora's Key TikTok", "No se pudo iniciar sesión (tiempo agotado o cancelado). Ábrelo de nuevo."); sys.exit(1)
+            titulo, juego = "En directo con Nora's Build", "Fortnite"
         s.cfg = {"token": tok.strip(), "title": titulo, "game": juego, "audience_type": "0"}; guardar(SES, s.cfg)
 
     def pintar(s, msg=None):
