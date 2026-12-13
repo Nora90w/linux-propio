@@ -103,9 +103,9 @@ aplicar_cpu() {
     ls /sys/class/power_supply/BAT* >/dev/null 2>&1 || return 0
     [[ -w "$rapl/constraint_1_power_limit_uw" ]] || return 0
     case "$pct" in
-        70) tope=45000000 ;;
-        75) tope=55000000 ;;  # equilibrado
-        *)  tope=65000000 ;;  # competitivo: el máximo de fábrica (~115 W) lleva la CPU a 100 °C y la frena
+        70) tope=40000000 ;;
+        75) tope=50000000 ;;  # equilibrado
+        *)  tope=60000000 ;;  # competitivo (40/60 W probado 13 dic): el máximo de fábrica (~115 W) lleva la CPU a 100 °C y la frena
     esac
     tope=$(( tope + PL2_DELTA * 1000000 )); (( tope < 25000000 )) && tope=25000000
     echo "$tope" > "$rapl/constraint_1_power_limit_uw" 2>/dev/null \
@@ -146,9 +146,9 @@ case "$modo" in
         aplicar_gpu "$(pct_gpu "$modo")"
         aplicar_cpu "$(pct_gpu "$modo")"
         case "$modo" in
-            fresco) aplicar_frecuencia 75 ;;
-            equilibrado) (( NB )) && aplicar_frecuencia 85 || aplicar_frecuencia 90 ;;   # notebook: CPU 85 %, PL2 55 W, GPU 75 %
-            competitivo) (( NB )) && aplicar_frecuencia 91 || aplicar_frecuencia 100 ;;
+            fresco) (( NB )) && aplicar_frecuencia 65 || aplicar_frecuencia 75 ;;
+            equilibrado) (( NB )) && aplicar_frecuencia 72 || aplicar_frecuencia 90 ;;   # notebook: CPU 85 %, PL2 55 W, GPU 75 %
+            competitivo) (( NB )) && aplicar_frecuencia 78 || aplicar_frecuencia 100 ;;
         esac
         # EPP: notebooks balance_performance (con performance llegaban a 95-100 °C y frenaban); escritorio competitivo = performance
         case "$modo" in competitivo) (( NB )) && e=balance_performance || e=performance ;; equilibrado) e=balance_performance ;; *) e=power ;; esac

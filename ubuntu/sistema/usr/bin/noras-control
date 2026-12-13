@@ -19,7 +19,7 @@ perfil(){  # ahorro | equilibrado | alto | maximo  (como los planes de energía 
   t=pc; ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && t=nb
   case $(cat /sys/class/dmi/id/chassis_type 2>/dev/null) in 8|9|10|14|31|32) t=nb;; 13|35|36) t=nb;; esac
   if [[ $1 != maximo ]]; then
-    if [[ $t == nb ]]; then case $1 in ahorro) p2=45 f=75 gp=60;; equilibrado) p2=55 f=85 gp=75;; *) p2=65 f=91 gp=81;; esac
+    if [[ $t == nb ]]; then case $1 in ahorro) p2=40 f=65 gp=60;; equilibrado) p2=50 f=72 gp=75;; *) p2=60 f=78 gp=81;; esac  # HP Victus 13 dic: 40/60 W + 78 % = menos frenadas
       [[ $1 == alto ]] && e=balance_performance
       fab=$(cat /var/lib/noras-build/pl1-fabrica 2>/dev/null || echo 0); fab=$((fab/1000000))
       p2=$((p2+PL2_DELTA)); ((p2<25)) && p2=25; p1=$((p2-20)); ((p1<15)) && p1=15
