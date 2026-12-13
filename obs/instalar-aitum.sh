@@ -21,7 +21,7 @@ P="$H/.config/obs-studio/plugins"
 pon() { # $1 nombre, $2 url .deb
   rm -rf x; mkdir x; curl -fsSL "$2" -o p.deb; dpkg-deb -x p.deb x
   mkdir -p "$P/$1/bin/64bit" "$P/$1/data"
-  cp $(find x -name '*.so') "$P/$1/bin/64bit/"
+  cp -f "$(find x -name '*.so' | sort | head -1)" "$P/$1/bin/64bit/"
   d=$(find x/usr/share/obs -mindepth 2 -maxdepth 3 -type d -path "*plugins/*" | head -1)
   [ -n "$d" ] && cp -r "$d/." "$P/$1/data/"
   echo "OK $1"
