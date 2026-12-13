@@ -124,3 +124,4 @@ mpv
 ubuntu-wallpapers-resolute
 x11-utils
 dpkg-repack
+wmctrl

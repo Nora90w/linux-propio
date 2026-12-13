@@ -41,7 +41,7 @@ if ((r==2)); then ((KDE)) && exec systemsettings kcm_lookandfeel || exec xfce4-a
 if ((r==6)); then I=$(yad --title="Cambiar fondo" --window-icon=preferences-desktop-wallpaper --center --width=900 --height=600 --file --add-preview --large-preview \
     --filename=/usr/share/backgrounds/ --file-filter="Imágenes | *.png *.jpg *.jpeg *.webp *.PNG *.JPG" --text="Elige un fondo (Nora's Build, Ubuntu o tus imágenes)") || exit 0
   fondo "$I"; notify-send -i preferences-desktop-wallpaper "Fondo" "Fondo aplicado en todas las pantallas."; exit 0; fi
-if ((r==5)); then dock no
+if ((r==5)); then dock no; noras-fondo-animado quitar 2>/dev/null; sleep 1; fondo "$F"
   if ((KDE)); then lookandfeeltool -a org.kde.breezedark.desktop >/dev/null 2>&1; q=$(command -v qdbus6 || command -v qdbus); $q org.kde.plasmashell /PlasmaShell evaluateScript "panels().forEach(function(p){p.location='bottom'})" >/dev/null 2>&1
   else for c in "xsettings /Net/ThemeName" "xsettings /Net/IconThemeName" "xsettings /Gtk/CursorThemeName" "xsettings /Gtk/CursorThemeSize" "xfwm4 /general/theme" "xfce4-panel /panels/panel-1/position"; do xfconf-query -c ${c% *} -p ${c#* } -r 2>/dev/null; done
     xfconf-query -c xfce4-panel -p /panels/panel-1/position -n -t string -s "p=8;x=0;y=0"; xfce4-panel -r & xfdesktop --reload 2>/dev/null; fi
