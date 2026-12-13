@@ -7,6 +7,7 @@ th(){ for t in "$@"; do [[ -d /usr/share/themes/$t ]] && { echo "$t"; return; };
 dock(){ local a=$HOME/.config/autostart/plank.desktop; mkdir -p "${a%/*}"
   [[ $1 == izq ]] && { gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ position left 2>/dev/null || dconf write /net/launchpad/plank/docks/dock1/position "'left'"; set -- si; pkill -x plank; } \
     || { dconf write /net/launchpad/plank/docks/dock1/position "'bottom'" 2>/dev/null; }
+  for k in "theme 'Transparent'" "zoom-enabled true" "zoom-percent 150" "icon-size 44" "hide-mode 'intellihide'"; do dconf write /net/launchpad/plank/docks/dock1/${k%% *} "${k#* }" 2>/dev/null; done   # dock tipo vidrio con zoom
   if [[ $1 == si ]] && ! ((KDE)); then printf '[Desktop Entry]\nType=Application\nName=Plank\nExec=plank\n' > "$a"; pgrep -x plank >/dev/null || (setsid plank >/dev/null 2>&1 &)
   else rm -f "$a"; pkill -x plank; fi; }
 xf(){ xfconf-query -c "$1" -p "$2" -n -t "${4:-string}" -s "$3" 2>/dev/null; }
@@ -14,6 +15,7 @@ aplicar(){ local gtk=$1 ico=$2 kde=$3 panel=$4 d=$5
   if ((KDE)); then lookandfeeltool -a "$kde" >/dev/null 2>&1; plasma-apply-wallpaperimage "$F" >/dev/null 2>&1
     q=$(command -v qdbus6 || command -v qdbus); [[ -n $q ]] && $q org.kde.plasmashell /PlasmaShell evaluateScript "panels().forEach(function(p){p.location='$([[ $d == izq ]] && echo left || echo bottom)'})" >/dev/null 2>&1
   else xf xsettings /Net/ThemeName "$gtk"; xf xsettings /Net/IconThemeName "$ico"
+    [[ -d /usr/share/icons/breeze_cursors ]] && { xf xsettings /Gtk/CursorThemeName breeze_cursors; xf xsettings /Gtk/CursorThemeSize 24 int; }
     [[ -d /usr/share/themes/$gtk/xfwm4 ]] && xf xfwm4 /general/theme "$gtk" || xf xfwm4 /general/theme Greybird-dark
     for p in $(xfconf-query -c xfce4-desktop -l | grep last-image); do xf xfce4-desktop "$p" "$F"; done
     xf xfce4-panel /panels/panel-1/position "$panel"; fi
