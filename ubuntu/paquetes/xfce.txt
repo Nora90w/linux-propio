@@ -26,3 +26,4 @@ xfce4-appfinder
 light-locker
 orchis-gtk-theme
 plank
+dconf-cli
