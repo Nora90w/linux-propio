@@ -21,6 +21,10 @@ perfil(){  # ahorro | equilibrado | alto | maximo  (como los planes de energía 
       echo $((p2*1000000)) > $r/constraint_1_power_limit_uw; local p1=$((p2-20)); ((fab>0 && fab<p1)) && p1=$fab
       echo $((p1*1000000)) > $r/constraint_0_power_limit_uw; done 2>/dev/null
     [[ -z $FMAX ]] && FMAX=$f
+    # CPU y GPU comparten refrigeración: GPU con tope de reloj (en su HP 1700 MHz fue lo más fluido)
+    local gp gm; case $1 in ahorro) gp=60;; equilibrado) gp=75;; *) gp=81;; esac
+    gm=$(nvidia-smi --query-gpu=clocks.max.graphics --format=csv,noheader,nounits 2>/dev/null | head -1)
+    [[ ${NV_CLK:-0} == 0 && $gm =~ ^[0-9]+$ ]] && NV_CLK=$((gm*gp/100))
   elif [[ $1 == maximo ]]; then FMAX=${FMAX:-100}; fi
   local g; g=$(amdgpu); [[ -n $g && -z $AMD_NIVEL ]] && case $1 in ahorro) echo low;; maximo) echo high;; *) echo auto;; esac > $g/power_dpm_force_performance_level; }
 aplicar(){ [[ -r $CF ]] || exit 0; . "$CF"; [[ -n $PERFIL ]] && perfil $PERFIL
@@ -69,7 +73,7 @@ if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
   NM="Rendimiento máximo preferido!Óptimo!Adaptable"; nmv=$(case ${NV_PM:-1} in 1) echo "Rendimiento máximo preferido";; 2) echo Óptimo;; *) echo Adaptable;; esac)
   add NV_PM "Modo de administración de energía:CB" "$(sel "$NM" "$nmv")"
   [[ $pmax =~ ^[0-9] && ${pmax%.*} -gt ${pmin%.*} ]] && add NV_PL "Límite de potencia (W):NUM" "${NV_PL:-${pdef%.*}}!${pmin%.*}..${pmax%.*}!1"
-  add NV_CLK "Reloj máximo GPU (MHz, 0 = sin tope):NUM" "${NV_CLK:-0}!0..${gmax:-3000}!15"
+  add NV_CLK "Reloj máximo GPU (MHz, 0 = según perfil):NUM" "${NV_CLK:-0}!0..${gmax:-3000}!15"
   add NV_MEM "Reloj máximo memoria (MHz, 0 = sin tope):NUM" "${NV_MEM:-0}!0..${mmax:-12000}!50"; fi
 g=$(amdgpu); if [[ -n $g ]]; then lbl "<big><b>🟥 AMD Radeon</b></big>   $(lspci -s ${g#*/0000:} 2>/dev/null | sed 's/.*: //;s/\[AMD\/ATI\] //' | cut -c1-50)"
   AN="Automático!Máximo rendimiento!Ahorro"; add AMD_NIVEL "Nivel de rendimiento:CB" "$(sel "$AN" "$(case ${AMD_NIVEL:-auto} in high) echo 'Máximo rendimiento';; low) echo Ahorro;; *) echo Automático;; esac)")"
@@ -86,7 +90,7 @@ IFS='|' read -r -a V <<< "$o"; A=(); j=0
 for ((i=0;i<${#V[@]};i++)); do n=${F[$((i*2))]}; [[ $n == *:LBL ]] && continue; k=${K[$j]}; v=${V[$i]}; ((j++))
   case $k in PERFIL|IG_PERFIL) v=$(pid "$v");; NV_PM) v=$(case $v in Rend*) echo 1;; Ópt*) echo 2;; *) echo 0;; esac);; TURBO) [[ $v == TRUE ]] && v=1 || v=0;;
     AMD_NIVEL) v=$(case $v in Máx*) echo high;; Ahorro) echo low;; *) echo auto;; esac);; *) v=${v%%[.,]*};; esac
-  [[ $k == PL1 || $k == PL2 ]] && ((v==0)) && continue; [[ $k == FMAX ]] && ((v>=100)) && continue
+  [[ $k == PL1 || $k == PL2 ]] && ((v==0)) && continue; [[ $k == FMAX ]] && ((v>=100)) && continue; [[ $k == NV_CLK ]] && ((v==0)) && continue
   [[ $k == PERFIL && $v == maximo ]] && ! yad --title="Nora's Control" --center --width=420 --image=dialog-warning --button=Cancelar:1 --button=Usar\ igual:0 --text="<b>Máximo rendimiento</b> quita los topes de potencia y temperatura.\nEn notebooks la CPU puede llegar a 95-100 °C y frenarse (lagazos).\n\nPara jugar se recomienda <b>Alto rendimiento</b>." && exit 0; A+=("$k=$v"); done
 pm=$(printf '%s\n' "${A[@]}" | sed -n 's/^NV_PM=//p'); [[ -n $pm ]] && command -v nvidia-settings >/dev/null && nvidia-settings -a "[gpu:0]/GpuPowerMizerMode=$pm" >/dev/null 2>&1
 pkexec "$0" guardar "${A[@]}" && notify-send -i preferences-system "Nora's Control" "Aplicado y guardado." || yad --title="Nora's Control" --center --button=OK:0 --text="No se pudo aplicar."
