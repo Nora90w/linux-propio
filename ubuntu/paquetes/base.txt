@@ -114,3 +114,4 @@ tesseract-ocr
 imagemagick
 xdotool
 flatpak
+python3-requests

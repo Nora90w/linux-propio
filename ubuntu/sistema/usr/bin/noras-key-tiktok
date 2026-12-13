@@ -1,0 +1,123 @@
+#!/usr/bin/python3
+# Nora's Key TikTok: saca la URL y la clave de transmisión de TikTok (vía Streamlabs, como el generador de Loukious),
+# muestra de qué país es el servidor, regenera con un clic hasta que toque uno cercano y lo guarda solo en OBS
+# (Aitum Multistream / Aitum Vertical). El token se toma del config.json del generador de Loukious o se pega una vez.
+import json, os, re, subprocess, sys, glob
+try:
+    import requests
+except ImportError:
+    subprocess.run(["yad", "--title=Nora's Key TikTok", "--center", "--text=Falta python3-requests: sudo apt install -y python3-requests", "--button=OK"]); sys.exit(1)
+
+H = os.path.expanduser("~"); D = os.path.join(H, ".config/noras-build"); os.makedirs(D, exist_ok=True)
+CFG = os.path.join(D, "tiktok.json"); EST = os.path.join(D, "tiktok-estado.json")
+LOUKIOUS = [os.path.join(H, "Aplicaciones/tiktok-key/config.json")] + glob.glob(os.path.join(H, "**/StreamLabsTikTok*/config.json"), recursive=True)
+API = "https://streamlabs.com/api/v5/slobs/tiktok"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) StreamlabsDesktop/1.17.0 Chrome/122.0.6261.156 Electron/29.3.1 Safari/537.36"
+# Código del servidor -> (país, cercanía a Chile: menor = más cerca)
+PAIS = {"sa": ("Brasil (São Paulo)", 1), "br": ("Brasil", 1), "gru": ("Brasil (São Paulo)", 1), "scl": ("Chile", 0), "cl": ("Chile", 0),
+        "bog": ("Colombia", 1), "lim": ("Perú", 1), "eze": ("Argentina", 1), "ar": ("Argentina", 1), "mx": ("México", 2), "qro": ("México", 2),
+        "mia": ("EE. UU. (Miami)", 2), "va": ("EE. UU. (Virginia)", 3), "us": ("EE. UU.", 3), "useast": ("EE. UU. (este)", 3), "iad": ("EE. UU. (Virginia)", 3),
+        "uswest": ("EE. UU. (oeste)", 4), "sjc": ("EE. UU. (California)", 4), "lax": ("EE. UU. (Los Ángeles)", 4), "ca": ("Canadá", 4),
+        "gb": ("Reino Unido", 5), "lon": ("Reino Unido", 5), "de": ("Alemania", 5), "fra": ("Alemania (Fráncfort)", 5), "fr": ("Francia", 5), "nl": ("Países Bajos", 5), "es": ("España", 5),
+        "sg": ("Singapur", 7), "my": ("Malasia", 7), "jp": ("Japón", 7), "hk": ("Hong Kong", 7), "id": ("Indonesia", 7), "th": ("Tailandia", 7), "vn": ("Vietnam", 7), "in": ("India", 7), "au": ("Australia", 6)}
+
+def yad(*a, inp=None):
+    r = subprocess.run(["yad", "--title=Nora's Key TikTok", "--window-icon=noras-build-logo", "--image=noras-build-logo", "--center", "--width=560", *a],
+                       input=inp, capture_output=True, text=True)
+    return r.returncode, r.stdout.strip()
+
+def cfg():
+    for p in [CFG] + LOUKIOUS:
+        try:
+            d = json.load(open(p))
+            if d.get("token"): return d
+        except Exception: pass
+    rc, out = yad("--form", "--text=<b>Pega tu token de Streamlabs una sola vez</b>\n(o abre una vez el generador de Loukious y aprieta «Save Config»).",
+                  "--field=Token:H", "--field=Título del directo", "--field=Categoría (como en TikTok)", "", "En directo con Nora's Build", "Fortnite",
+                  "--button=Guardar:0", "--button=Cancelar:1")
+    if rc: sys.exit(0)
+    t, ti, g = (out.split("|") + ["", "", ""])[:3]
+    d = {"token": t.strip(), "title": ti, "game": g, "audience_type": "0"}
+    json.dump(d, open(CFG, "w")); os.chmod(CFG, 0o600); return d
+
+def sesion(tok):
+    s = requests.Session(); s.headers.update({"user-agent": UA, "authorization": f"Bearer {tok}"}); return s
+
+def categoria(s, juego):
+    if not juego: return ""
+    try:
+        for c in s.get(f"{API}/info", params={"category": juego[:25]}, timeout=20).json().get("categories", []):
+            if c.get("full_name", "").lower() == juego.lower(): return c.get("game_mask_id", "")
+    except Exception: pass
+    return ""
+
+def terminar(s):
+    try:
+        e = json.load(open(EST))
+        if e.get("id"): s.post(f"{API}/stream/{e['id']}/end", timeout=20)
+    except Exception: pass
+
+def generar(s, c, cat):
+    terminar(s)
+    r = s.post(f"{API}/stream/start", files=(("title", (None, c.get("title") or "En directo")), ("device_platform", (None, "win32")),
+                                             ("category", (None, cat)), ("audience_type", (None, c.get("audience_type", "0")))), timeout=30).json()
+    if "rtmp" not in r: raise RuntimeError(r.get("message") or r.get("error") or str(r))
+    json.dump({"id": r.get("id"), "rtmp": r["rtmp"], "key": r["key"]}, open(EST, "w")); os.chmod(EST, 0o600)
+    return r["rtmp"], r["key"]
+
+def pais(url):
+    h = re.sub(r"^\w+://", "", url).split("/")[0]
+    m = re.search(r"[-.]([a-z]{2,6})\d{1,3}[-.]", h) or re.search(r"[-.]([a-z]{2,6})[-.]", h)
+    k = m.group(1) if m else ""
+    return PAIS.get(k, (f"desconocido ({k or h})", 9))
+
+def guardar_obs(url, key):
+    if subprocess.run(["pgrep", "-x", "obs"], capture_output=True).returncode == 0:
+        return "Cierra OBS y vuelve a apretar «Guardar en OBS» (OBS sobrescribe su configuración al cerrarse)."
+    n = 0
+    for f in glob.glob(os.path.join(H, ".config/obs-studio/plugin_config/*/config.json")) + glob.glob(os.path.join(H, ".config/obs-studio/plugin_config/*/*.json")):
+        try: d = json.load(open(f))
+        except Exception: continue
+        def walk(o):
+            nonlocal n
+            if isinstance(o, dict):
+                if "tiktok" in str(o.get("server", "")).lower() or "tiktok" in str(o.get("name", "")).lower() and "server" in o:
+                    o["server"] = url; o["key"] = key; o["stream_key"] = key; n += 1
+                for v in o.values(): walk(v)
+            elif isinstance(o, list):
+                for v in o: walk(v)
+        antes = n; walk(d)
+        if n > antes:
+            os.replace(f, f + ".noras-bak") if not os.path.exists(f + ".noras-bak") else None
+            json.dump(d, open(f, "w"), indent=4)
+    return f"Listo: guardado en {n} salida(s) de TikTok de OBS." if n else "No encontré una salida de TikTok en Aitum Multistream/Vertical: créala una vez (nombre «TikTok») y vuelve a guardar."
+
+def main():
+    c = cfg(); s = sesion(c["token"]); cat = categoria(s, c.get("game", ""))
+    try: e = json.load(open(EST)); url, key = e["rtmp"], e["key"]
+    except Exception: url = key = ""
+    msg = ""
+    while True:
+        if not url:
+            try: url, key = generar(s, c, cat)
+            except Exception as ex:
+                yad("--image=dialog-error", f"--text=<b>No se pudo sacar la clave</b>\n{ex}\n\n(¿Token vencido? Ábrelo de nuevo en el generador y «Save Config», o borra ~/.config/noras-build/tiktok.json)", "--button=Cerrar"); return
+        p, cerca = pais(url)
+        estado = "✓ cercano a Chile" if cerca <= 3 else ("aceptable" if cerca <= 5 else "lejos: regenera")
+        rc, _ = yad(f"--text=<b>Servidor: {p}</b>  ({estado})\n\n<tt>{url}</tt>\nClave: <tt>{key[:6]}…{key[-4:]}</tt>\n\n{msg}",
+                    "--button=Regenerar:2", "--button=Buscar el más cercano:3", "--button=Guardar en OBS:4", "--button=Copiar clave:5", "--button=Cerrar:1")
+        msg = ""
+        if rc == 2: url = ""
+        elif rc == 3:
+            for _ in range(5):   # cada intento anula la clave anterior: se queda con la última válida
+                try: url, key = generar(s, c, cat)
+                except Exception: break
+                if pais(url)[1] <= 3: break
+            if pais(url)[1] > 3: msg = "No salió uno cercano en 5 intentos. Prueba de nuevo en unos minutos (TikTok asigna el servidor)."
+        elif rc == 4: msg = guardar_obs(url, key)
+        elif rc == 5:
+            subprocess.run(["xclip", "-sel", "c"], input=key, text=True); msg = "Clave copiada (Ctrl+V)."
+        else: return
+
+if __name__ == "__main__":
+    main()
