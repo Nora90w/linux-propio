@@ -12,20 +12,26 @@ perfil(){  # ahorro | equilibrado | alto | maximo  (como los planes de energía 
   for x in $pp; do [[ " $ch " == *" $x "* ]] && { echo $x > /sys/firmware/acpi/platform_profile; break; }; done
   command -v powerprofilesctl >/dev/null && powerprofilesctl set $d 2>/dev/null
   for c in $CPU/cpu[0-9]*/cpufreq/energy_performance_preference; do echo $e > $c 2>/dev/null; done
-  # Notebooks: el perfil "performance" del firmware (HP/Lenovo...) sube PL1/PL2 al máximo = 100 °C y frenadas.
-  # Salvo Máximo, se dejan los topes probados (Competitivo de noras-modo: PL1 45 W / PL2 65 W, CPU 91 %).
-  if ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && [[ $1 != maximo ]]; then
-    local p2 f fab r; case $1 in ahorro) p2=45 f=75;; equilibrado) p2=55 f=85;; *) p2=65 f=91;; esac
-    fab=$(cat /var/lib/noras-build/pl1-fabrica 2>/dev/null || echo 0); fab=$((fab/1000000))
-    for r in $R /sys/class/powercap/intel-rapl-mmio:0; do [[ -w $r/constraint_1_power_limit_uw ]] || continue
-      echo $((p2*1000000)) > $r/constraint_1_power_limit_uw; local p1=$((p2-20)); ((fab>0 && fab<p1)) && p1=$fab
-      echo $((p1*1000000)) > $r/constraint_0_power_limit_uw; done 2>/dev/null
-    [[ -z $FMAX ]] && FMAX=$f
-    # CPU y GPU comparten refrigeración: GPU con tope de reloj (en su HP 1700 MHz fue lo más fluido)
-    local gp gm; case $1 in ahorro) gp=60;; equilibrado) gp=75;; *) gp=81;; esac
+  # Topes según el tipo de equipo (se detecta solo) y afinados por el Benchmark (/etc/noras-build/ajuste).
+  # Notebook / all-in-one / mini PC: CPU y GPU comparten refrigeración y el perfil "performance" del firmware
+  # sube PL1/PL2 al máximo = 100 °C y frenadas. Escritorio: sin topes de potencia, solo frecuencia.
+  local t gp f p2 fab r p1 gm PL2_DELTA=0 FREQ_DELTA=0; . /etc/noras-build/ajuste 2>/dev/null
+  t=pc; ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && t=nb
+  case $(cat /sys/class/dmi/id/chassis_type 2>/dev/null) in 8|9|10|14|31|32) t=nb;; 13|35|36) t=nb;; esac
+  if [[ $1 != maximo ]]; then
+    if [[ $t == nb ]]; then case $1 in ahorro) p2=45 f=75 gp=60;; equilibrado) p2=55 f=85 gp=75;; *) p2=65 f=91 gp=81;; esac
+      [[ $1 == alto ]] && e=balance_performance
+      fab=$(cat /var/lib/noras-build/pl1-fabrica 2>/dev/null || echo 0); fab=$((fab/1000000))
+      p2=$((p2+PL2_DELTA)); ((p2<25)) && p2=25; p1=$((p2-20)); ((p1<15)) && p1=15
+      # CPUs de bajo consumo (fábrica ≤ 35 W, notebooks de oficina/U): no se tocan sus límites
+      if ((fab==0 || fab>35)); then ((fab>0 && fab<p1)) && p1=$fab
+        for r in $R /sys/class/powercap/intel-rapl-mmio:0; do [[ -w $r/constraint_1_power_limit_uw ]] || continue
+          echo $((p2*1000000)) > $r/constraint_1_power_limit_uw; echo $((p1*1000000)) > $r/constraint_0_power_limit_uw; done 2>/dev/null; fi
+    else case $1 in ahorro) f=75 gp=70;; equilibrado) f=90 gp=90;; *) f=100 gp=100; for c in $CPU/cpu[0-9]*/cpufreq/energy_performance_preference; do echo performance > $c 2>/dev/null; done;; esac; fi
+    f=$((f+FREQ_DELTA)); ((f>100)) && f=100; ((f<50)) && f=50; [[ -z $FMAX ]] && FMAX=$f
     gm=$(nvidia-smi --query-gpu=clocks.max.graphics --format=csv,noheader,nounits 2>/dev/null | head -1)
-    [[ ${NV_CLK:-0} == 0 && $gm =~ ^[0-9]+$ ]] && NV_CLK=$((gm*gp/100))
-  elif [[ $1 == maximo ]]; then FMAX=${FMAX:-100}; fi
+    [[ ${NV_CLK:-0} == 0 && $gm =~ ^[0-9]+$ ]] && { ((gp<100)) && NV_CLK=$((gm*gp/100)) || NV_CLK=0; }
+  else FMAX=${FMAX:-100}; fi
   local g; g=$(amdgpu); [[ -n $g && -z $AMD_NIVEL ]] && case $1 in ahorro) echo low;; maximo) echo high;; *) echo auto;; esac > $g/power_dpm_force_performance_level; }
 aplicar(){ [[ -r $CF ]] || exit 0; . "$CF"; [[ -n $PERFIL ]] && perfil $PERFIL
   # CPU
