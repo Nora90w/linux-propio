@@ -1,0 +1,30 @@
+#!/bin/bash
+# Nora's Build: Estilos de la terminal (XFCE y Plasma). Elige un estilo, tamaño de letra y transparencia con un clic.
+# Estilo|fondo|texto|16 colores
+E=("Nora's Build (oscuro)|0f0f12|e6e6ea|1c1c22 f85149 3fb950 d29922 58a6ff bc8cff 39c5cf e6e6ea 6e7681 ff7b72 56d364 e3b341 79c0ff d2a8ff 56d4dd ffffff"
+"Windows Terminal|0c0c0c|cccccc|0c0c0c c50f1f 13a10e c19c00 0037da 881798 3a96dd cccccc 767676 e74856 16c60c f9f1a5 3b78ff b4009e 61d6d6 f2f2f2"
+"Claro|ffffff|24292f|24292f cf222e 116329 4d2d00 0969da 8250df 1b7c83 6e7781 57606a a40e26 1a7f37 633c01 218bff a475f9 3192aa 8c959f"
+"Retro verde|000000|33ff33|000000 33ff33 33ff33 33ff33 33ff33 33ff33 33ff33 33ff33 1a801a 66ff66 66ff66 66ff66 66ff66 66ff66 66ff66 99ff99"
+"Morado|1e1b2e|e0def4|26233a eb6f92 9ccfd8 f6c177 31748f c4a7e7 ebbcba e0def4 6e6a86 eb6f92 9ccfd8 f6c177 31748f c4a7e7 ebbcba e0def4")
+L=(); for e in "${E[@]}"; do IFS='|' read -r n b f p <<<"$e"; L+=("<span background='#$b' foreground='#$f' font_family='monospace'>  usuario ~ ❯ ls  </span>" "$n"); done
+R=$(yad --title="Estilos de la terminal" --window-icon=utilities-terminal --center --width=520 --height=430 --form --separator='|' \
+  --text="<b>Elige cómo se ve la terminal</b>" \
+  --field="Estilo:CB" "$(for e in "${E[@]}"; do printf '%s!' "${e%%|*}"; done | sed 's/!$//')" \
+  --field="Tamaño de letra:NUM" "11!8..20!1" --field="Transparencia (%):SCL" "0!0..60!5" \
+  --field="$(printf '%s\n' "${L[@]}" | paste -sd'\n' | sed 's/\t/  /g'):LBL" "" \
+  --button="Aplicar:0" --button=Cerrar:1) || exit 0
+IFS='|' read -r est tam tra _ <<<"$R"; tam=${tam%%[.,]*}; tra=${tra%%[.,]*}
+for e in "${E[@]}"; do [[ ${e%%|*} == "$est" ]] && IFS='|' read -r n b f p <<<"$e"; done
+# XFCE (xfce4-terminal)
+if command -v xfconf-query >/dev/null; then x(){ xfconf-query -c xfce4-terminal -p "$1" -n -t "$2" -s "$3" 2>/dev/null; }
+  x /font-use-system bool false; x /font-name string "JetBrains Mono $tam"; x /color-use-theme bool false
+  x /color-background string "#$b"; x /color-foreground string "#$f"; x /color-palette string "$(printf '#%s;' $p | sed 's/;$//')"
+  if (( tra > 0 )); then x /background-mode string TERMINAL_BACKGROUND_TRANSPARENT; x /background-darkness double "$(awk -v t=$tra 'BEGIN{printf "%.2f",1-t/100}')"
+  else x /background-mode string TERMINAL_BACKGROUND_SOLID; fi; fi
+# Plasma (Konsole)
+K=$HOME/.local/share/konsole; mkdir -p "$K"; h(){ printf '%d,%d,%d' 0x${1:0:2} 0x${1:2:2} 0x${1:4:2}; }
+{ printf "[General]\nDescription=%s\nOpacity=%s\n\n[Background]\nColor=%s\n\n[BackgroundIntense]\nColor=%s\n\n[Foreground]\nColor=%s\n\n[ForegroundIntense]\nColor=%s\n\n" "$est" "$(awk -v t=$tra 'BEGIN{printf "%.2f",1-t/100}')" "$(h $b)" "$(h $b)" "$(h $f)" "$(h $f)"
+  i=0; for c in $p; do ((i<8)) && printf "[Color%d]\nColor=%s\n\n" $i "$(h $c)" || printf "[Color%dIntense]\nColor=%s\n\n" $((i-8)) "$(h $c)"; ((i++)); done; } > "$K/NorasUsuario.colorscheme"
+sed "s/^ColorScheme=.*/ColorScheme=NorasUsuario/; s/^Font=JetBrains Mono,[0-9]*/Font=JetBrains Mono,$tam/; s/^Name=.*/Name=Nora's Build/" /usr/share/konsole/NorasBuild.profile > "$K/NorasBuild.profile"
+command -v kwriteconfig6 >/dev/null && kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile NorasBuild.profile
+notify-send -i utilities-terminal "Estilos de la terminal" "Aplicado: $est. Abre una terminal nueva para verlo."
