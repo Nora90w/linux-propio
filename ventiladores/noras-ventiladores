@@ -1,0 +1,66 @@
+#!/bin/bash
+# Nora's Ventiladores: controla el ventilador en cualquier laptop/PC que el kernel permita,
+# sin apagar Secure Boot (solo usa drivers firmados y sysfs). Modos: auto | siempre | max
+# Sirve para notebooks, PC de escritorio y all-in-one (placas con chip nct6775/it87, Dell, HP, ASUS, MSI, ThinkPad, Lenovo).
+# No toca ventiladores de la tarjeta de video.
+# Uso: noras-ventiladores [gui|detectar|poner MODO|servicio]
+R=${NV_ROOT:-}                       # para pruebas
+CONF=$R/etc/noras-build/ventiladores
+ORIG=$R/var/lib/noras-ventiladores; mkdir -p "$ORIG" 2>/dev/null
+w(){ [ -w "$1" ] && echo "$2" > "$1" 2>/dev/null; }
+
+# Lista "tipo|ruta|descripcion" de lo que se puede controlar
+detectar(){
+  local f=$R/sys/module/noras_ventilador/parameters/activo
+  [ -e "$f" ] && echo "legion|$f|Lenovo Legion (Extreme Cooling)"
+  f=$R/proc/acpi/ibm/fan; [ -e "$f" ] && grep -q commands "$f" && echo "thinkpad|$f|ThinkPad"
+  f=$R/sys/devices/platform/msi-ec/cooler_boost; [ -e "$f" ] && echo "msi|$f|MSI (Cooler Boost)"
+  for h in $R/sys/class/hwmon/hwmon*; do
+    n=$(cat "$h/name" 2>/dev/null)
+    case $n in amdgpu|nouveau|radeon|nvme|coretemp|k10temp|acpitz|iwlwifi*) continue;; esac
+    for e in "$h"/pwm[0-9]_enable; do
+      [ -e "$e" ] || continue
+      case $n in hp) echo "hp|$e|HP (Omen/Victus)";; asus*) echo "asus|$e|ASUS";;
+        dell_smm) echo "dell|$e|Dell";; *) echo "pwm|$e|Ventilador $n ${e##*/pwm}";; esac
+    done
+  done
+  f=$(ls $R/sys/bus/platform/devices/VPC2004:*/fan_mode 2>/dev/null | head -1)
+  [ -n "$f" ] && [ ! -e "$R/sys/module/noras_ventilador" ] && echo "ideapad|$f|Lenovo IdeaPad"
+}
+
+poner(){ # $1 = auto|siempre|max
+  local m=$1 t p d
+  detectar | while IFS='|' read -r t p d; do
+    case $t in
+      legion)  w "$p" $([ $m = auto ] && echo 0 || echo 1);;
+      thinkpad) case $m in auto) w "$p" "level auto";; siempre) w "$p" "level 3";; max) w "$p" "level full-speed";; esac;;
+      msi)     w "$p" $([ $m = auto ] && echo off || echo on);;
+      hp|asus) w "$p" $([ $m = auto ] && echo 2 || echo 0);;
+      dell|pwm)
+        k=$ORIG/$(echo "$p" | tr / _); pw=${p%_enable}
+        [ -e "$k" ] || cat "$p" > "$k" 2>/dev/null
+        if [ $m = auto ]; then w "$p" "$(cat "$k" 2>/dev/null || echo 2)"
+        else w "$p" 1; w "$pw" $([ $m = max ] && echo 255 || echo 140); fi;;
+      ideapad) w "$p" $([ $m = auto ] && echo 1 || echo 4);;
+    esac
+  done
+}
+
+case ${1:-gui} in
+  detectar) detectar | cut -d'|' -f3;;
+  poner) [[ $2 =~ ^(auto|siempre|max)$ ]] || { echo "modo: auto|siempre|max"; exit 1; }
+         mkdir -p "${CONF%/*}"; echo "$2" > "$CONF"; poner "$2";;
+  servicio) modprobe -q nct6775 2>/dev/null; modprobe -q it87 2>/dev/null; modprobe -q dell_smm_hwmon 2>/dev/null
+           while :; do m=$(cat "$CONF" 2>/dev/null || echo auto); [ "$m" != auto ] && poner "$m"; sleep 10; done;;
+  gui)
+    L=$(detectar | cut -d'|' -f3 | sort -u | paste -sd, -)
+    if [ -z "$L" ]; then
+      zenity --info --title="Nora's Ventiladores" --text="Este equipo no deja controlar el ventilador desde Linux.\nQueda en automático (lo maneja la BIOS)."; exit 0; fi
+    a=$(cat "$CONF" 2>/dev/null || echo auto)
+    m=$(zenity --list --radiolist --title="Nora's Ventiladores" --text="Detectado: $L\nModo actual: $a" \
+        --column="" --column=Modo --column=Qué --hide-column=2 --print-column=2 --width=460 --height=260 \
+        $([ $a = auto ] && echo TRUE || echo FALSE) auto "Automático (como viene de fábrica)" \
+        $([ $a = siempre ] && echo TRUE || echo FALSE) siempre "Siempre encendido" \
+        $([ $a = max ] && echo TRUE || echo FALSE) max "Máximo (más ruido, más frío)") || exit 0
+    pkexec /usr/bin/noras-ventiladores poner "$m" && zenity --notification --text="Ventilador: $m";;
+esac

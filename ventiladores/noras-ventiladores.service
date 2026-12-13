@@ -1,0 +1,8 @@
+[Unit]
+Description=Nora's Ventiladores (mantiene el modo elegido)
+After=multi-user.target
+[Service]
+ExecStart=/usr/bin/noras-ventiladores servicio
+Restart=always
+[Install]
+WantedBy=multi-user.target
