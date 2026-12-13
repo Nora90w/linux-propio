@@ -14,7 +14,7 @@ U=$(curl -fsSL https://api.github.com/repos/Open-Wine-Components/umu-launcher/re
 # Apps de Nora's Build (Benchmark, Personalizar escritorio, Desinstalar...): se bajan las últimas versiones
 G=https://raw.githubusercontent.com/Nora90w/linux-propio/claude/project-thread-qmls0i/ubuntu/sistema
 curl -fsSL "https://api.github.com/repos/Nora90w/linux-propio/git/trees/claude/project-thread-qmls0i?recursive=1" | grep -oE '"path": *"ubuntu/sistema/usr/(bin/noras-[^"]+|share/applications/noras-[^"]+\.desktop)"' | grep -oE 'usr/[^"]+' | while read -r f; do
-  t=$(mktemp); curl -fsSL "$G/$f" -o "$t" && [[ -s $t ]] && { [[ $f == usr/bin/* ]] && { bash -n "$t" 2>/dev/null || head -1 "$t" | grep -q python; } ; } && ! cmp -s "$t" "/$f" && { install -m $([[ $f == usr/bin/* ]] && echo 755 || echo 644) "$t" "/$f"; echo "Actualizado: ${f##*/}"; }; rm -f "$t"; done
+  t=$(mktemp); curl -fsSL "$G/$f" -o "$t" && [[ -s $t ]] && { [[ $f != usr/bin/* ]] || bash -n "$t" 2>/dev/null || head -1 "$t" | grep -q python; } && ! cmp -s "$t" "/$f" && { install -m $([[ $f == usr/bin/* ]] && echo 755 || echo 644) "$t" "/$f"; echo "Actualizado: ${f##*/}"; }; rm -f "$t"; done
 command -v flatpak >/dev/null && { flatpak update -y --noninteractive; U=${SUDO_USER:-$(id -nu "${PKEXEC_UID:-0}" 2>/dev/null)}; [[ -n $U && $U != root ]] && sudo -u "$U" flatpak update --user -y --noninteractive; }   # incluye Impression
 [[ -x /usr/lib/noras-build/noras-nvfbc ]] && /usr/lib/noras-build/noras-nvfbc
 echo "Listo: todo actualizado. Si se actualizó el kernel o el driver, reinicia."
