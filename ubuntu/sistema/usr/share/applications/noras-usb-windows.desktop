@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Crear USB de Windows
+Comment=Pendrive para instalar o volver a Windows 10/11
+Exec=noras-usb-windows
+Icon=media-removable
+Terminal=false
+Type=Application
+Categories=System;Utility;

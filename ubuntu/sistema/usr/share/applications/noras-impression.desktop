@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Impression
+Comment=Grabar una ISO de Linux en un USB
+Exec=noras-impression
+Icon=media-removable
+Terminal=false
+Type=Application
+Categories=System;Utility;

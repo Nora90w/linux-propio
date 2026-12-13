@@ -63,6 +63,8 @@ ntfs-3g
 exfatprogs
 dosfstools
 parted
+wimtools
+cpio
 fonts-noto-core
 fonts-noto-color-emoji
 fonts-dejavu-core

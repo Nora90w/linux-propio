@@ -11,7 +11,7 @@ for p in "epic-games-launcher|https://launcher-public-service-prod06.ol.epicgame
 U=$(curl -fsSL https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest | grep -oE 'https://[^"]*zipapp\.tar' | head -1)
 [[ -n $U && $(basename "$(dirname "$U")") != "$(cat /usr/lib/noras-build/umu/VERSION 2>/dev/null)" ]] && { echo "Actualizando EA app (umu-launcher)"; mkdir -p /usr/lib/noras-build/umu
   curl -fsSL "$U" | tar -x -C /usr/lib/noras-build/umu --strip-components=1 && basename "$(dirname "$U")" > /usr/lib/noras-build/umu/VERSION; }
-command -v flatpak >/dev/null && flatpak update -y --noninteractive
+command -v flatpak >/dev/null && { flatpak update -y --noninteractive; [[ -n $SUDO_USER ]] && sudo -u "$SUDO_USER" flatpak update --user -y --noninteractive; }   # incluye Impression
 [[ -x /usr/lib/noras-build/noras-nvfbc ]] && /usr/lib/noras-build/noras-nvfbc
 echo "Listo: todo actualizado. Si se actualizó el kernel o el driver, reinicia."
 [[ -t 0 ]] && read -rp "Aprieta Enter para cerrar"
