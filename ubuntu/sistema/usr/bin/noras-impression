@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nora's Build: Impression (grabar ISOs de Linux en USB). Viene preinstalado; si falta, se baja de Flathub.
+# Nora's Build: Impression (grabar ISOs de Linux en USB). Se baja de Flathub al primer uso para que la ISO pese menos.
 A=io.gitlab.adhami3310.Impression
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
 flatpak info "$A" >/dev/null 2>&1 || flatpak install --user -y --noninteractive flathub "$A" 2>&1 | stdbuf -oL tr '\r' '\n' | sed -u 's/^/# /' |
