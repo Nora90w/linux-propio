@@ -5,7 +5,15 @@
 shopt -s nullglob
 CF=/etc/noras-build/control; R=/sys/class/powercap/intel-rapl:0; CPU=/sys/devices/system/cpu
 amdgpu(){ for c in /sys/class/drm/card*/device; do [[ $(cat $c/vendor 2>/dev/null) == 0x1002 && -e $c/power_dpm_force_performance_level ]] && { echo $c; return; }; done; }
-aplicar(){ [[ -r $CF ]] || exit 0; . "$CF"
+perfil(){  # ahorro | equilibrado | alto | maximo  (como los planes de energía de Windows)
+  local pp ch e d; ch=$(cat /sys/firmware/acpi/platform_profile_choices 2>/dev/null)
+  case $1 in ahorro) pp="low-power quiet cool"; e=power; d=power-saver;; equilibrado) pp="balanced"; e=balance_performance; d=balanced;;
+             alto) pp="performance balanced-performance"; e=balance_performance; d=performance;; maximo) pp="performance"; e=performance; d=performance;; esac
+  for x in $pp; do [[ " $ch " == *" $x "* ]] && { echo $x > /sys/firmware/acpi/platform_profile; break; }; done
+  command -v powerprofilesctl >/dev/null && powerprofilesctl set $d 2>/dev/null
+  [[ -z $EPP ]] && for c in $CPU/cpu[0-9]*/cpufreq/energy_performance_preference; do echo $e > $c 2>/dev/null; done
+  local g; g=$(amdgpu); [[ -n $g && -z $AMD_NIVEL ]] && case $1 in ahorro) echo low;; maximo) echo high;; *) echo auto;; esac > $g/power_dpm_force_performance_level; }
+aplicar(){ [[ -r $CF ]] || exit 0; . "$CF"; [[ -n $PERFIL ]] && perfil $PERFIL
   # CPU
   [[ -n $PL1 && -w $R/constraint_0_power_limit_uw ]] && echo $((PL1*1000000)) > $R/constraint_0_power_limit_uw
   [[ -n $PL2 && -w $R/constraint_1_power_limit_uw ]] && echo $((PL2*1000000)) > $R/constraint_1_power_limit_uw
@@ -35,6 +43,7 @@ esac
 . "$CF" 2>/dev/null; F=(); K=()
 cpu=$(awk -F: '/model name/{print $2; exit}' /proc/cpuinfo | sed 's/^ //')
 add(){ K+=("$1"); F+=(--field="$2" "$3"); }
+add PERFIL "<b>Perfil de energía</b>:CB" "$(echo "ahorro!equilibrado!alto!maximo" | sed "s/\b${PERFIL:-alto}\b/^&/")"
 F+=(--field="<b>Procesador</b>: $cpu:LBL" "")
 if [[ -r $R/constraint_0_power_limit_uw ]]; then a=$(( $(cat $R/constraint_0_power_limit_uw)/1000000 )); b=$(( $(cat $R/constraint_1_power_limit_uw 2>/dev/null || echo 0)/1000000 ))
   add PL1 "Potencia sostenida (W):NUM" "${PL1:-$a}!10..250!1"; add PL2 "Potencia de picos (W):NUM" "${PL2:-$b}!10..300!1"; fi
@@ -54,10 +63,11 @@ g=$(amdgpu); if [[ -n $g ]]; then F+=(--field="<b>Tarjeta AMD Radeon</b>:LBL" ""
   h=$(ls -d $g/hwmon/hwmon* | head -1); [[ -r $h/power1_cap_max ]] && add AMD_PL "Límite de potencia (W):NUM" "${AMD_PL:-$(( $(cat $h/power1_cap)/1000000 ))}!$(( $(cat $h/power1_cap_min 2>/dev/null || echo 0)/1000000 ))..$(( $(cat $h/power1_cap_max)/1000000 ))!1"; fi
 for f in /sys/class/drm/card*/gt_RP0_freq_mhz; do F+=(--field="<b>Gráficos Intel integrados</b>:LBL" ""); add IG_MAX "Frecuencia máxima (MHz):NUM" "${IG_MAX:-$(cat ${f%RP0*}max_freq_mhz)}!$(cat ${f%RP0*}RPn_freq_mhz)..$(cat $f)!50"; break; done
 o=$(yad --title="Nora's Control" --window-icon=preferences-system --center --width=560 --form --separator='|' --item-separator='!' \
-  --text="<b>Nora's Control</b> · CPU y GPU como en Windows\nLo que cambies se guarda y se aplica al encender. Si algo va mal: <b>Valores de fábrica</b>." \
+  --text="<b>Nora's Control</b> · CPU y GPU como en Windows\nPerfiles: <b>ahorro</b> · <b>equilibrado</b> · <b>alto</b> (rendimiento sin recalentar) · <b>maximo</b> (todo al tope, más calor).\nLo que cambies se guarda y se aplica al encender. Si algo va mal: <b>Valores de fábrica</b>." \
   "${F[@]}" --button="Valores de fábrica:2" --button=Aplicar:0 --button=Cerrar:1); r=$?
 if ((r==2)); then pkexec "$0" fabrica && notify-send -i preferences-system "Nora's Control" "Volvió a los valores de fábrica"; exit 0; fi
 ((r==0)) || exit 0
 IFS='|' read -r -a V <<< "$o"; A=(); j=0
 for ((i=0;i<${#V[@]};i++)); do n=${F[$((i*2))]}; [[ $n == *:LBL ]] && continue; v=${V[$i]%%[.,]*}; A+=("${K[$j]}=$v"); ((j++)); done
+pf=$(printf '%s\n' "${A[@]}" | sed -n 's/^PERFIL=//p'); command -v nvidia-settings >/dev/null && nvidia-settings -a "GPUPowerMizerMode=$(case $pf in ahorro|equilibrado) echo 0;; *) echo 1;; esac)" >/dev/null 2>&1   # PowerMizer: 1 = máximo rendimiento
 pkexec "$0" guardar "${A[@]}" && notify-send -i preferences-system "Nora's Control" "Aplicado y guardado." || yad --title="Nora's Control" --center --button=OK:0 --text="No se pudo aplicar."
