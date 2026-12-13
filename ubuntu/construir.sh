@@ -58,6 +58,7 @@ rm -rf "$CH/tmp/debs"
 mkdir -p "$CH/usr/lib/noras-build/umu"; command -v curl >/dev/null || apt-get install -y -qq curl ca-certificates >/dev/null
 U=$(curl -fsSL https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest | grep -oE 'https://[^"]*zipapp\.tar' | head -1)
 [[ -n $U ]] && curl -fsSL "$U" | tar -x -C "$CH/usr/lib/noras-build/umu" --strip-components=1 || echo "AVISO: umu-launcher no se descargó"
+[[ -n $U ]] && basename "$(dirname "$U")" > "$CH/usr/lib/noras-build/umu/VERSION"
 ls -la "$CH/usr/lib/noras-build/umu" || true
 
 fi

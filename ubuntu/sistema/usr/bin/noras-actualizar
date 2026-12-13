@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Nora's Build: actualiza TODO (sistema, drivers, Spotify, Epic Games, Discord, apps Flatpak) y reaplica NvFBC si hay NVIDIA (si no, lo salta).
+# Nora's Build: actualiza TODO (sistema, drivers, Spotify, Epic Games, Discord, EA app, apps Flatpak) y reaplica NvFBC si hay NVIDIA (si no, lo salta).
 (( EUID )) && exec sudo "$0" "$@"
 apt-get update && DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y && apt-get autoremove -y
 # Epic Games y Discord (.deb sin repositorio): baja el último y lo instala solo si es más nuevo
@@ -7,6 +7,10 @@ for p in "epic-games-launcher|https://launcher-public-service-prod06.ol.epicgame
   n=${p%%|*}; u=${p#*|}; dpkg -s "$n" >/dev/null 2>&1 || continue; t=$(mktemp --suffix=.deb)
   curl -fsSL "$u" -o "$t" && v=$(dpkg-deb -f "$t" Version) && dpkg --compare-versions "$v" gt "$(dpkg-query -W -f='${Version}' "$n")" && { echo "Actualizando $n a $v"; DEBIAN_FRONTEND=noninteractive apt-get install -y "$t"; }
   rm -f "$t"; done
+# EA app: actualiza umu-launcher (Proton se actualiza solo al abrir; la EA app se actualiza sola al iniciar)
+U=$(curl -fsSL https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest | grep -oE 'https://[^"]*zipapp\.tar' | head -1)
+[[ -n $U && $(basename "$(dirname "$U")") != "$(cat /usr/lib/noras-build/umu/VERSION 2>/dev/null)" ]] && { echo "Actualizando EA app (umu-launcher)"; mkdir -p /usr/lib/noras-build/umu
+  curl -fsSL "$U" | tar -x -C /usr/lib/noras-build/umu --strip-components=1 && basename "$(dirname "$U")" > /usr/lib/noras-build/umu/VERSION; }
 command -v flatpak >/dev/null && flatpak update -y --noninteractive
 [[ -x /usr/lib/noras-build/noras-nvfbc ]] && /usr/lib/noras-build/noras-nvfbc
 echo "Listo: todo actualizado. Si se actualizó el kernel o el driver, reinicia."

@@ -12,6 +12,8 @@ lista() {
       brave-browser*|discord|epic*) c="Apps";;
       pipewire*|wireplumber*|libspa-*|alsa-*) c="Audio";;
       *) c="Sistema";; esac; echo "$c|$p"; done
+  u=$(curl -fsSL -m 15 https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest | grep -m1 -oE '"tag_name": *"[^"]*' | grep -oE '[^"]*$')
+  [[ -n $u && $u != "$(cat /usr/lib/noras-build/umu/VERSION 2>/dev/null)" ]] && echo "EA app|umu-launcher $u"
   command -v flatpak >/dev/null && flatpak remote-ls --updates --columns=name 2>/dev/null | sed 's/^/Apps (Flatpak)|/'; }
 if [[ $1 == --revisar ]]; then
   for ((;;)); do sleep 120; n=$(lista | wc -l)
