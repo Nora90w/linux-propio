@@ -5,9 +5,19 @@ C=$HOME/.config/noras-build/fondo-animado; A=$HOME/.config/autostart/noras-fondo
 juego(){ pgrep -af 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope|\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EpicOnlineServices|EasyAntiCheat|services\.exe|explorer\.exe|winedevice|wineserver|svchost|rpcss|plugplay|conhost|start\.exe|pgrep'; }
 case ${1:-elegir} in
   elegir) [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && { yad --title="Fondo animado" --center --width=460 --button=OK:0 --text="En Plasma: clic derecho en el escritorio → <b>Configurar escritorio y fondo</b> → <b>Obtener complementos nuevos</b> → busca «Smart Video Wallpaper» (también se pausa al jugar)."; exit 0; }
-    V=$(yad --title="Fondo animado" --center --width=560 --file --file-filter="Videos | *.mp4 *.webm *.mkv *.mov" --text="Elige un video para el fondo (se pausa solo cuando juegas)") || exit 0
+    G=https://raw.githubusercontent.com/Nora90w/linux-propio/claude/project-thread-qmls0i/fondos-animados; M=$HOME/.local/share/noras-build/fondos-animados; mkdir -p "$M"
+    for f in aurora ondas ocaso neon; do [[ -s $M/$f.jpg ]] || curl -fsSL "$G/$f.jpg" -o "$M/$f.jpg"; done
+    o=$(yad --title="Fondo animado" --window-icon=preferences-desktop-wallpaper --center --width=560 --height=520 --list --print-column=2 --separator= \
+      --text="<b>Elige un fondo animado</b> (se pausa solo cuando juegas)" --column=Vista:IMG --column=ID --column=Nombre --hide-column=2 \
+      "$M/aurora.jpg" aurora "Aurora" "$M/ondas.jpg" ondas "Ondas" "$M/ocaso.jpg" ocaso "Ocaso" "$M/neon.jpg" neon "Neón" \
+      --button="Mi propio video:2" --button="Quitar fondo animado:3" --button=Aplicar:0 --button=Cerrar:1); r=$?
+    ((r==3)) && exec "$0" quitar; ((r==1||r==252)) && exit 0
+    if ((r==0)); then [[ -n $o ]] || exit 0; V=$M/$o.mp4
+      [[ -s $V ]] || curl -fL# "$G/$o.mp4" -o "$V" 2>&1 | stdbuf -oL tr '\r' '\n' | grep --line-buffered -oE '[0-9]+(\.[0-9])?%' | stdbuf -oL cut -d. -f1 | stdbuf -oL tr -d % | yad --progress --auto-close --no-buttons --title="Fondo animado" --center --width=400 --text="Descargando $o..."
+      [[ -s $V ]] || { yad --title="Fondo animado" --center --button=OK:0 --text="No se pudo descargar (¿sin internet?)."; exit 1; }
+    else V=$(yad --title="Fondo animado" --center --width=560 --file --file-filter="Videos | *.mp4 *.webm *.mkv *.mov" --text="Elige un video para el fondo (se pausa solo cuando juegas)") || exit 0; fi
     mkdir -p "${C%/*}" "${A%/*}"; echo "$V" > "$C"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"
-    pkill -f "noras-fondo-animado iniciar"; setsid "$0" iniciar >/dev/null 2>&1 & ;;
+    pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; setsid "$0" iniciar >/dev/null 2>&1 & ;;
   quitar) rm -f "$C" "$A"; pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; xfdesktop --reload 2>/dev/null;;
   iniciar) exec 9>"/tmp/noras-fondo.$UID.lock"; flock -n 9 || exit 0; sleep 5
     V=$(cat "$C" 2>/dev/null); [[ -f $V ]] || exit 0
