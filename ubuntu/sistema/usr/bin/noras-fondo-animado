@@ -22,12 +22,13 @@ case ${1:-elegir} in
   quitar) rm -f "$C" "$A"; pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; pgrep -x xfdesktop >/dev/null || (setsid xfdesktop >/dev/null 2>&1 &);;
   iniciar) exec 9>"/tmp/noras-fondo.$UID.lock"; flock -n 9 || exit 0; sleep 5
     V=$(cat "$C" 2>/dev/null); [[ -f $V ]] || exit 0
-    # un mpv por pantalla, como ventana de tipo "escritorio" (debajo de todo); xfdesktop se cierra mientras tanto (si no, tapa el video)
-    xfdesktop --quit 2>/dev/null; sleep 1; P=(); k=0
+    # un mpv por pantalla, como ventana de tipo "escritorio" sobre el fondo y debajo de todas las ventanas
+    P=(); k=0   # xfdesktop sigue abierto debajo: clic derecho y escritorio funcionan (el video deja pasar los clics)
     while read -r g; do IFS='x+' read -r w h x y <<< "$(sed -E 's#/[0-9]+##g' <<< "$g")"
       mpv --title=noras-fondo-$k --geometry=${w}x${h}+${x}+${y} --no-border --panscan=1 --loop=inf --no-audio --no-osc --no-input-default-bindings --hwdec=auto --really-quiet --keepaspect-window=no "$V" & P+=($!)
       for t in 1 2 3 4 5 6 7 8 9 10; do id=$(xdotool search --name "^noras-fondo-$k\$" 2>/dev/null | head -1); [[ -n $id ]] && break; sleep 0.5; done
-      [[ -n $id ]] && { xprop -id $id -f _NET_WM_WINDOW_TYPE 32a -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_DESKTOP; wmctrl -i -r $id -b add,below,sticky,skip_taskbar,skip_pager 2>/dev/null; xdotool windowlower $id; }
+      [[ -n $id ]] && { xprop -id $id -f _NET_WM_WINDOW_TYPE 32a -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_DESKTOP; wmctrl -i -r $id -b add,below,sticky,skip_taskbar,skip_pager 2>/dev/null; xdotool windowraise $id
+        python3 -c 'import ctypes as c,sys;x=c.CDLL("libX11.so.6");e=c.CDLL("libXext.so.6");x.XOpenDisplay.restype=c.c_void_p;d=x.XOpenDisplay(None);e.XShapeCombineRectangles(c.c_void_p(d),c.c_ulong(int(sys.argv[1])),2,0,0,None,0,0,0);x.XFlush(c.c_void_p(d))' $id; }   # sin zona de clic: los clics pasan al escritorio
       ((k++)); done < <(xrandr --listactivemonitors | awk 'NR>1{print $3}')
     p=0; while kill -0 ${P[0]} 2>/dev/null; do sleep 5
       if juego; then ((p)) || { kill -STOP ${P[@]}; p=1; }; else ((p)) && { kill -CONT ${P[@]}; p=0; }; fi; done;;

@@ -183,3 +183,6 @@ case "$modo" in
         ;;
     *) echo "Uso: noras-modo competitivo|equilibrado|fresco|reposo|estado"; exit 1 ;;
 esac
+# Nora's Control: lo que la persona eligió a mano manda sobre el modo
+[[ $EUID == 0 && -r /etc/noras-build/control && -x /usr/bin/noras-control ]] && /usr/bin/noras-control aplicar >/dev/null 2>&1
+true
