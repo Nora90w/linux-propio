@@ -27,8 +27,14 @@ O=$(yad --title="Personalizar escritorio" --window-icon=preferences-desktop-them
   ubu "Ubuntu" "Dock a la izquierda y barra arriba, como Ubuntu" \
   mac "macOS" "Barra arriba y dock abajo (dock solo en XFCE)" \
   min "Minimalista" "Oscuro clásico y simple" \
-  --button="Más opciones...:2" --button=Aplicar:0 --button=Cerrar:1); r=$?
+  --button="Fondo animado:3" --button="Todos los fondos de Ubuntu:4" --button="Más opciones...:2" --button=Aplicar:0 --button=Cerrar:1); r=$?
 if ((r==2)); then ((KDE)) && exec systemsettings kcm_lookandfeel || exec xfce4-appearance-settings; fi
+((r==3)) && exec noras-fondo-animado elegir
+if ((r==4)); then
+  P=$(apt-cache pkgnames ubuntu-wallpapers- 2>/dev/null | grep -v raspi | sort | tr '\n' ' ')
+  yad --title="Fondos de Ubuntu" --center --width=460 --button=Cancelar:1 --button=Descargar:0 --text="Se descargan <b>todos los fondos</b> de todas las versiones de Ubuntu (~1 GB, necesita internet).\nDespués los eliges en el fondo de escritorio (carpeta /usr/share/backgrounds)." || exit 0
+  pkexec bash -c "apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y $P" 2>&1 | stdbuf -oL sed -u 's/^/# /' | yad --progress --pulsate --auto-close --no-buttons --title="Fondos de Ubuntu" --center --width=460 --text="Descargando fondos..."
+  notify-send -i preferences-desktop-wallpaper "Fondos de Ubuntu" "Listo: están en /usr/share/backgrounds"; exit 0; fi
 ((r==0)) && [[ -n $O ]] || exit 0
 case $O in
   nora) aplicar "$(th Orchis-Dark-Compact Orchis-Dark)" elementary-xfce-dark org.kde.breezedark.desktop "p=8;x=0;y=0" no;;

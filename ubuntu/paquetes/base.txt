@@ -119,3 +119,7 @@ xdotool
 flatpak
 python3-requests
 python3-tk
+ubuntu-wallpapers
+mpv
+ubuntu-wallpapers-resolute
+x11-utils

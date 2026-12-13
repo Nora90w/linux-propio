@@ -1,0 +1,18 @@
+#!/bin/bash
+# Nora's Build: fondo de pantalla animado (video en bucle, sin sonido) en XFCE. Se PAUSA solo al jugar (0 % de GPU) y sigue al salir.
+# Uso: noras-fondo-animado [elegir|iniciar|quitar]
+C=$HOME/.config/noras-build/fondo-animado; A=$HOME/.config/autostart/noras-fondo-animado.desktop
+juego(){ pgrep -af 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope|\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EpicOnlineServices|EasyAntiCheat|services\.exe|explorer\.exe|winedevice|wineserver|svchost|rpcss|plugplay|conhost|start\.exe|pgrep'; }
+case ${1:-elegir} in
+  elegir) [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && { yad --title="Fondo animado" --center --width=460 --button=OK:0 --text="En Plasma: clic derecho en el escritorio → <b>Configurar escritorio y fondo</b> → <b>Obtener complementos nuevos</b> → busca «Smart Video Wallpaper» (también se pausa al jugar)."; exit 0; }
+    V=$(yad --title="Fondo animado" --center --width=560 --file --file-filter="Videos | *.mp4 *.webm *.mkv *.mov" --text="Elige un video para el fondo (se pausa solo cuando juegas)") || exit 0
+    mkdir -p "${C%/*}" "${A%/*}"; echo "$V" > "$C"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"
+    pkill -f "noras-fondo-animado iniciar"; setsid "$0" iniciar >/dev/null 2>&1 & ;;
+  quitar) rm -f "$C" "$A"; pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; xfdesktop --reload 2>/dev/null;;
+  iniciar) exec 9>"/tmp/noras-fondo.$UID.lock"; flock -n 9 || exit 0; sleep 5
+    V=$(cat "$C" 2>/dev/null); [[ -f $V ]] || exit 0
+    W=$(xwininfo -root -children 2>/dev/null | awk '/"xfdesktop"|Desktop/{print $1; exit}'); [[ -n $W ]] || exit 0
+    mpv --title=noras-fondo --wid="$W" --loop=inf --no-audio --no-osc --no-input-default-bindings --panscan=1 --hwdec=auto --vo=gpu --really-quiet "$V" & P=$!
+    p=0; while kill -0 $P 2>/dev/null; do sleep 5
+      if juego; then ((p)) || { kill -STOP $P; p=1; }; else ((p)) && { kill -CONT $P; p=0; }; fi; done;;
+esac
