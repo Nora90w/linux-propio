@@ -1,0 +1,12 @@
+#!/usr/bin/bash
+# Nora's Build: el cable de red va siempre a su máxima velocidad. Solo si el cable/puerto no aguanta 1 Gbps (el kernel avisa
+# "Downshift occurred" una y otra vez y la red se corta), anuncia hasta 100 Mbps (sigue autonegociando) para que NO se corte, y avisa.
+# En cada arranque vuelve a intentar a máxima velocidad (por si cambiaste el cable).
+declare -A c
+journalctl -kf -n0 -o cat | while read -r l; do
+  [[ $l =~ ([a-z0-9]+):\ Downshift\ occurred ]] || continue; n=${BASH_REMATCH[1]}; c[$n]=$(( ${c[$n]:-0}+1 ))
+  (( c[$n] == 3 )) || continue
+  ethtool -s "$n" advertise 0x00f && for u in $(loginctl list-users --no-legend | awk '{print $1":"$2}'); do
+    runuser -u "${u#*:}" -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${u%%:*}/bus notify-send -i network-wired -a "Nora's Build" \
+      "Red por cable: 100 Mbps para que no se corte" "Tu cable o puerto no aguanta 1 Gbps (se cortaba). Cambia el cable (Cat5e o Cat6) y reinicia para volver a 1 Gbps." 2>/dev/null; done
+done
