@@ -1,6 +1,12 @@
 #!/bin/bash
 # Nora's Build: Personalizar escritorio (XFCE y Plasma). Estilos listos con un clic (Nora's Build, Windows 11, Ubuntu, macOS, minimalista): tema, iconos, fondo y barra/dock.
 # Liviano: usa Orchis (GTK), Breeze (Plasma) y Plank (dock). No activa el compositor de XFCE (los juegos siguen fluidos).
+if [[ $1 == --fondos-root ]]; then (( EUID )) && exit 1; export DEBIAN_FRONTEND=noninteractive
+  echo 1; echo "# Revisando..."; apt-get update -qq >/dev/null 2>&1
+  P=$(apt-cache pkgnames ubuntu-wallpapers- | grep -v raspi | sort); N=$(echo "$P" | wc -l); g=0; c=0
+  apt-get install -y -o Dpkg::Progress-Fancy=0 $P 2>&1 | while read -r l; do case $l in
+    Get:*) ((g++)); echo $(( g*70/N )); echo "# Descargando $g de $N...";; Setting\ up*) ((c++)); echo $(( 70 + c*29/N )); echo "# Instalando $c de $N...";; esac; done
+  r=${PIPESTATUS[0]}; echo 100; exit $r; fi
 KDE=0; [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && KDE=1
 F=/usr/share/backgrounds/noras-build/fondo-3840x2160.png
 th(){ for t in "$@"; do [[ -d /usr/share/themes/$t ]] && { echo "$t"; return; }; done; echo Greybird-dark; }
@@ -42,10 +48,10 @@ if ((r==5)); then dock no
   notify-send -i preferences-desktop-theme "Personalizar escritorio" "Volvió el estilo de fábrica de Nora's Build."; exit 0; fi
 ((r==3)) && exec noras-fondo-animado elegir
 if ((r==4)); then
-  P=$(apt-cache pkgnames ubuntu-wallpapers- 2>/dev/null | grep -v raspi | sort | tr '\n' ' ')
-  yad --title="Fondos de Ubuntu" --center --width=460 --button=Cancelar:1 --button=Descargar:0 --text="Se descargan <b>todos los fondos</b> de todas las versiones de Ubuntu (~1 GB, necesita internet).\nDespués los eliges en el fondo de escritorio (carpeta /usr/share/backgrounds)." || exit 0
-  pkexec bash -c "apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y $P" 2>&1 | stdbuf -oL sed -u 's/^/# /' | yad --progress --pulsate --auto-close --no-buttons --title="Fondos de Ubuntu" --center --width=460 --text="Descargando fondos..."
-  notify-send -i preferences-desktop-wallpaper "Fondos de Ubuntu" "Listo: están en /usr/share/backgrounds"; exit 0; fi
+  yad --title="Fondos de Ubuntu" --center --width=460 --button=Cancelar:1 --button=Descargar:0 --text="Se descargan <b>todos los fondos</b> de todas las versiones de Ubuntu (~1 GB, necesita internet).\nPrimero te pide la contraseña. Después los eliges con «Cambiar fondo»." || exit 0
+  # la barra aparece recién cuando ya diste la contraseña (así no tapa la ventana de clave) y avanza por paquete
+  pkexec "$0" --fondos-root | { read -r l || exit 1; { echo "$l"; cat; } | yad --progress --auto-close --no-buttons --title="Fondos de Ubuntu" --center --width=460 --text="Descargando fondos de Ubuntu..."; }
+  [[ ${PIPESTATUS[0]} == 0 ]] && notify-send -i preferences-desktop-wallpaper "Fondos de Ubuntu" "Listo: elígelos con «Cambiar fondo»." || yad --title="Fondos de Ubuntu" --center --button=OK:0 --text="No se pudieron bajar los fondos (¿sin internet o el sistema se está actualizando?). Prueba en unos minutos."; exit 0; fi
 ((r==0)) && [[ -n $O ]] || exit 0
 case $O in
   nora) aplicar "$(th Orchis-Dark-Compact Orchis-Dark)" elementary-xfce-dark org.kde.breezedark.desktop "p=8;x=0;y=0" no;;
