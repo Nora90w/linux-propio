@@ -1,7 +1,7 @@
 #!/bin/bash
 # Arreglo en caliente (Nora's Build 20261214 instalada): menos contraseñas, Social Stream Ninja con botones de ventana + Fondo animado seguro + códecs + Captura + dock de Ubuntu + Brave sin llavero + sudo sin aviso.
 # Uso: curl -fsSL URL | sudo bash      (no reinicia nada)
-set -e; export DEBIAN_FRONTEND=noninteractive; C=18cb3574a988e375318352e371b89c346e05d8a4; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
+set -e; export DEBIAN_FRONTEND=noninteractive; C=feb5257f2451b13f7955181369f5cacb7249a64d; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
 echo "1/4 Códecs de video..."; apt-get update -qq || true
 apt-get install -y -qq -o Dpkg::Options::=--force-confold gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-vaapi gstreamer1.0-gtk4 gstreamer1.0-gl ffmpeg >/dev/null
 # OBS 33 (PPA oficial, trae el navegador para el chat de Social Stream Ninja)
