@@ -10,7 +10,7 @@ jobs:
     steps:
       - name: Bajar la ISO publicada
         run: |
-          curl -fL --retry 4 -A "Wget/1.21" -o /tmp/n.iso https://downloads.sourceforge.net/project/norasbuild/noras-build-ubuntu-20261214.iso
+          for t in 1 2 3 4 5 6; do curl -fL -C - --retry 4 --retry-all-errors -A "Wget/1.21" -o /tmp/n.iso https://downloads.sourceforge.net/project/norasbuild/noras-build-ubuntu-20261214.iso && break; sleep 10; done
           curl -fsSL -A "Wget/1.21" https://downloads.sourceforge.net/project/norasbuild/noras-build-ubuntu-20261214.iso.sha256 | awk '{print $1"  /tmp/n.iso"}' | sha256sum -c
       - name: VM con Secure Boot + prueba
         run: |
