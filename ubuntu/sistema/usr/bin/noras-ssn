@@ -42,11 +42,14 @@ for ini in (B + "/user.ini", B + "/global.ini"):
 PY2
     yad --center --title="$T" --image=emblem-ok --button=OK --text="Social Stream Ninja se desinstaló (también sus fuentes de OBS)."; exit 0;;
   --obs)
+    J=$(pgrep -af 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope|\.exe( |$)' | grep -viE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EpicOnlineServices|EasyAntiCheat|services\.exe|explorer\.exe|winedevice|wineserver|svchost|rpcss|plugplay|conhost|start\.exe|pgrep')
+    [[ -n $J ]] && { notify-send -i dialog-warning "$T" "Cierra el juego primero y vuelve a abrir «Social Stream Ninja → OBS»."; exit 1; }
+    command -v obs >/dev/null || { yad --center --on-top --title="$T" --image=dialog-error --button=OK --text="OBS no está instalado. Instálalo con Nora's Update y vuelve a intentarlo."; exit 1; }
     pgrep -x obs >/dev/null && { yad --center --title="$T" --image=dialog-warning --button=OK --text="Cierra OBS primero y vuelve a intentarlo."; exit 1; }
-    s=$(yad --entry --center --width=520 --title="$T" --window-icon=noras-build-logo --image=applications-multimedia \
+    s=$(yad --entry --center --on-top --width=520 --title="$T" --window-icon=noras-build-logo --image=applications-multimedia \
       --text="<b>Agregar el chat a OBS</b>\nEn Social Stream Ninja copia el código que va después de <tt>session=</tt>\n(en el enlace del Dock) y pégalo aquí. Es tuyo: no lo compartas.") || exit 0
-    s=$(grep -oE '[A-Za-z0-9_-]{4,}' <<<"${s##*session=}" | head -1); [[ -n $s ]] || exit 1
-    python3 - "$s" <<'PY' && yad --center --title="$T" --image=emblem-ok --button=OK --text="<b>Listo.</b> Abre OBS: en tu escena están «SSN Chat en pantalla», «SSN Voz (TTS)» y «SSN Alertas», y el panel «Multichat» en Docks." || yad --center --title="$T" --image=dialog-error --button=OK --text="No encontré tu configuración de OBS. Ábrelo una vez, ciérralo y vuelve a intentarlo."
+    s=$(grep -oE '[A-Za-z0-9_-]{4,}' <<<"${s##*session=}" | head -1); [[ -n $s ]] || { yad --center --on-top --title="$T" --image=dialog-error --button=OK --text="No encontré el código. Copia el enlace del Dock de Social Stream Ninja y pégalo completo."; exit 1; }
+    python3 - "$s" <<'PY' && { notify-send -i emblem-ok "$T" "Chat agregado a OBS. Ábrelo y míralo en tu escena."; yad --center --on-top --title="$T" --image=emblem-ok --button=OK --text="<b>Listo.</b> Abre OBS: en tu escena están «SSN Chat en pantalla», «SSN Voz (TTS)» y «SSN Alertas», y el panel «Multichat» en Docks."; } || yad --center --on-top --title="$T" --image=dialog-error --button=OK --text="No encontré tu configuración de OBS. Ábrelo una vez, ciérralo y vuelve a intentarlo."
 import json, os, sys, uuid, glob, re, shutil, time, configparser
 s = sys.argv[1]; B = os.path.expanduser("~/.config/obs-studio"); W = "https://socialstream.ninja/"
 ini = next((f for f in (B + "/user.ini", B + "/global.ini") if os.path.exists(f)), None)
