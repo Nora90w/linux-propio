@@ -1,7 +1,7 @@
 #!/bin/bash
 # Arreglo en caliente (Nora's Build 20261214 instalada): menos contraseñas, Social Stream Ninja con botones de ventana + Fondo animado seguro + códecs + Captura + dock de Ubuntu + Brave sin llavero + sudo sin aviso.
 # Uso: curl -fsSL URL | sudo bash      (no reinicia nada)
-set -e; export DEBIAN_FRONTEND=noninteractive; C=feb5257f2451b13f7955181369f5cacb7249a64d; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
+set -e; export DEBIAN_FRONTEND=noninteractive; C=d934ca642c50052b23ab3ad1f4cde10ff0b0c46d; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
 echo "1/4 Códecs de video..."; apt-get update -qq || true
 apt-get install -y -qq -o Dpkg::Options::=--force-confold gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-vaapi gstreamer1.0-gtk4 gstreamer1.0-gl ffmpeg >/dev/null
 # OBS 33 (PPA oficial, trae el navegador para el chat de Social Stream Ninja)
@@ -13,6 +13,7 @@ echo "   Audio por aplicación en OBS..."; curl -fsSL "$B/usr/lib/noras-build/no
 ls /usr/lib/x86_64-linux-gnu/obs-plugins/ | grep -qi pipewire-audio || /usr/lib/noras-build/noras-obs-audio-app || true
 echo "2/4 Apps..."
 for f in usr/bin/noras-contrasena usr/bin/noras-captura usr/bin/noras-ssn usr/bin/noras-fondo-animado usr/bin/noras-juego-gnome usr/bin/noras-actualizar usr/lib/noras-build/noras-hanabi-instalar; do curl -fsSL "$B/$f" -o "/$f"; chmod 755 "/$f"; done
+mkdir -p /usr/share/noras-build; curl -fsSL "$B/usr/share/noras-build/ssn-filtro.js" -o /usr/share/noras-build/ssn-filtro.js; chmod 644 /usr/share/noras-build/ssn-filtro.js
 for f in usr/share/applications/noras-fondo-animado.desktop usr/share/applications/noras-captura.desktop etc/apt/apt.conf.d/99-noras-confold etc/polkit-1/rules.d/48-noras-uso-normal.rules; do curl -fsSL "$B/$f" -o "/$f"; chmod 644 "/$f"; done
 echo "3/4 Sistema..."; printf 'Defaults timestamp_timeout=30\n' > /etc/sudoers.d/10-noras-tiempo; chmod 440 /etc/sudoers.d/10-noras-tiempo
 dpkg-divert --list /etc/issue | grep -q local || { cp /etc/issue /tmp/noras-issue; dpkg-divert --local --no-rename --divert /etc/issue.distrib --add /etc/issue >/dev/null; cp /tmp/noras-issue /etc/issue; }

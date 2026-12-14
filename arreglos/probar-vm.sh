@@ -30,6 +30,7 @@ noras-fondo-animado aplicar $V; sleep 12; on && noras-fondo-animado quitar; slee
 gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings | grep -q noras-fondo && echo GNOME-ATAJO-OK; gsettings get org.gnome.desktop.wm.preferences mouse-button-modifier | grep -q Super && echo GNOME-ALT-OK
 ( noras-ssn >/dev/null 2>&1 & ); for i in $(seq 80); do [ -x ~/.local/share/noras-build/ssn/SocialStreamNinja.AppImage ] && break; sleep 5; done; ls -la ~/.local/share/noras-build/ssn/; sleep 3; pkill -f "yad.*applications-multimedia"; sleep 5; pkill -f "bin/noras-ssn"; export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0} DISPLAY=:0 XAUTHORITY=$(ls /run/user/$(id -u)/.mutter-Xwaylandauth.* 2>/dev/null | head -1); ls -la /tmp/.X11-unix/; echo "WD=$WAYLAND_DISPLAY D=$DISPLAY"; ( noras-ssn >/tmp/ssn.log 2>&1 & ); sleep 30; tail -5 /tmp/ssn.log
 pgrep -af -i socialstream | grep -q ozone-platform=x11 && echo SSN-X11-OK; DISPLAY=${DISPLAY:-:0} xdotool search --name "Social Stream" >/dev/null 2>&1 && echo SSN-VENTANA-DECORADA; pkill -f SocialStreamNinja
+[ -s /usr/share/noras-build/ssn-filtro.js ] && echo SSN-FILTRO-OK
 timeout 10 noras-captura; [ $? = 124 ] && echo CAPTURA-ABRE; pgrep -af SocialStreamNinja | head -2 | cut -c1-150
 journalctl --user -b --no-pager 2>/dev/null | grep -iE "hanabi|gst" | tail -8
 echo "== FIN"
