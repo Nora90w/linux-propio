@@ -2,14 +2,14 @@
 # Prueba del arreglo de Fondo animado dentro de la live (usuario nora). Uso: bash probar-vm.sh SHA
 S=$1; for i in $(seq 60); do pgrep -x xfce4-panel >/dev/null && break; sleep 5; done; sleep 20; export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority
 echo "== ARREGLO"; curl -fsSL "https://raw.githubusercontent.com/Nora90w/linux-propio/$S/arreglos/fondo-animado.sh" | sudo bash; echo "ARREGLO-RC=$?"
-G=/usr/lib/x86_64-linux-gnu/gstreamer-1.0; ls $G | grep -E "libav|vaapi|ugly|gtk4" | tr "\n" " "; [ -e $G/libgstlibav.so ] && [ -e $G/libgstgtk4.so ] && echo CODEC-OK
+G=/usr/lib/x86_64-linux-gnu/gstreamer-1.0; ls $G | grep -E "libav|vaapi|ugly|gtk4" | tr "\n" " "; echo; [ -e $G/libgstlibav.so ] && [ -e $G/libgstgtk4.so ] && echo CODEC-OK
 [ -f /usr/share/applications/noras-fondo-animado.desktop ] && echo MENU-OK; ls ~/Escritorio ~/Desktop 2>/dev/null | grep -q noras-fondo-animado && echo ESCRITORIO-OK
 sudo -n true 2>&1 | grep -qi timestamp || echo SUDO-OK
-[ -f /etc/polkit-1/rules.d/48-noras-uso-normal.rules ] && systemctl is-active -q polkit && echo POLKIT-OK; sudo journalctl -u polkit -b --no-pager | tail -4
+ls -la /etc/polkit-1/rules.d/ | grep noras; systemctl is-active polkit; [ -s /etc/polkit-1/rules.d/48-noras-uso-normal.rules ] && systemctl is-active -q polkit && echo POLKIT-OK; sudo journalctl -u polkit -b --no-pager | tail -4
 dpkg -l gnome-keyring 2>/dev/null | grep -q ^ii || echo LLAVERO-FUERA
-sudo PKEXEC_UID=$(id -u) /usr/bin/noras-contrasena poner no; grep -q "autologin-user=$USER" /etc/lightdm/lightdm.conf.d/60-noras-autologin.conf && sudo visudo -c >/dev/null && [ -f /etc/polkit-1/rules.d/49-noras-sin-clave.rules ] && echo NOPEDIR-OK
+sudo PKEXEC_UID=$(id -u) /usr/bin/noras-contrasena poner no; cat /etc/lightdm/lightdm.conf.d/60-noras-autologin.conf; ls -la /etc/polkit-1/rules.d/ /etc/sudoers.d/; sudo visudo -c; echo VC=$?; grep -q "autologin-user=$USER" /etc/lightdm/lightdm.conf.d/60-noras-autologin.conf && sudo visudo -c >/dev/null && [ -f /etc/polkit-1/rules.d/49-noras-sin-clave.rules ] && echo NOPEDIR-OK
 sudo /usr/bin/noras-contrasena poner si; [ ! -e /etc/lightdm/lightdm.conf.d/60-noras-autologin.conf ] && [ ! -e /etc/sudoers.d/90-noras-sin-clave ] && echo PEDIR-OK
-dpkg -l obs-studio | tail -1; command -v obs >/dev/null && [ -e /usr/lib/x86_64-linux-gnu/obs-plugins/obs-browser.so ] && ls /usr/share/applications | grep -qi obs && echo OBS-OK
+dpkg -l obs-studio | tail -1; command -v obs >/dev/null && ls /usr/lib/x86_64-linux-gnu/obs-plugins/obs-browser.so /usr/lib/x86_64-linux-gnu/obs-modules/*/obs-browser.so 2>/dev/null | grep -q . && ls /usr/share/applications | grep -qi obs && echo OBS-OK
 P=$(ls /usr/lib/x86_64-linux-gnu/obs-plugins/*pipewire*audio*.so 2>/dev/null | head -1); echo "PLUGIN $P"; [ -n "$P" ] && ! ldd "$P" | grep -q "not found" && echo OBS-AUDIO-APP-OK
 echo "== CONVERTIR"; ffmpeg -v error -f lavfi -i testsrc=size=3840x2160:rate=60 -t 3 -pix_fmt yuv420p /tmp/4k.mp4
 o=$(noras-fondo-animado convertir /tmp/4k.mp4); r=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate -of csv=p=0 "$o"); echo "SALIDA $o $r"; [ "$r" = "1920,1080,30/1" ] && echo CONV-OK
@@ -28,8 +28,8 @@ gnome-extensions list --enabled | grep -q ubuntu-dock && echo GNOME-DOCK-OK
 sleep 32; on || echo GNOME-REVIERTE-OK; sleep 3; pgrep -f 'hanabi.*renderer' >/dev/null || echo GNOME-RENDERER-CERRADO
 noras-fondo-animado aplicar $V; sleep 12; on && noras-fondo-animado quitar; sleep 4; on || echo GNOME-QUITAR-OK
 gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings | grep -q noras-fondo && echo GNOME-ATAJO-OK
-( noras-ssn >/dev/null 2>&1 & ); for i in $(seq 80); do [ -x ~/.local/share/noras-build/ssn/SocialStreamNinja.AppImage ] && break; sleep 5; done; ls -la ~/.local/share/noras-build/ssn/; sleep 3; pkill -x yad; sleep 25
-pgrep -af SocialStreamNinja | grep -q ozone-platform=x11 && echo SSN-X11-OK; DISPLAY=${DISPLAY:-:0} xdotool search --name "Social Stream" >/dev/null 2>&1 && echo SSN-VENTANA-DECORADA; pkill -f SocialStreamNinja
+( noras-ssn >/dev/null 2>&1 & ); for i in $(seq 80); do [ -x ~/.local/share/noras-build/ssn/SocialStreamNinja.AppImage ] && break; sleep 5; done; ls -la ~/.local/share/noras-build/ssn/; sleep 3; pkill -x yad; sleep 5; pkill -f "bin/noras-ssn"; ( noras-ssn >/dev/null 2>&1 & ); sleep 25
+pgrep -af -i socialstream | grep -q ozone-platform=x11 && echo SSN-X11-OK; DISPLAY=${DISPLAY:-:0} xdotool search --name "Social Stream" >/dev/null 2>&1 && echo SSN-VENTANA-DECORADA; pkill -f SocialStreamNinja
 timeout 10 noras-captura; [ $? = 124 ] && echo CAPTURA-ABRE; pgrep -af SocialStreamNinja | head -2 | cut -c1-150
 journalctl --user -b --no-pager 2>/dev/null | grep -iE "hanabi|gst" | tail -8
 echo "== FIN"
