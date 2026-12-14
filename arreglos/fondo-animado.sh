@@ -1,9 +1,14 @@
 #!/bin/bash
 # Arreglo en caliente (Nora's Build 20261214 instalada): menos contraseñas, Social Stream Ninja con botones de ventana + Fondo animado seguro + códecs + Captura + dock de Ubuntu + Brave sin llavero + sudo sin aviso.
 # Uso: curl -fsSL URL | sudo bash      (no reinicia nada)
-set -e; export DEBIAN_FRONTEND=noninteractive; C=c9d259bf6a0d5cb65d4192666c805e68c241c446; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
+set -e; export DEBIAN_FRONTEND=noninteractive; C=d77ef1cad23737ff7f26be6490ce10833800ddeb; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
 echo "1/4 Códecs de video..."; apt-get update -qq || true
 apt-get install -y -qq -o Dpkg::Options::=--force-confold gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-vaapi gstreamer1.0-gtk4 gstreamer1.0-gl ffmpeg >/dev/null
+# OBS 33 (PPA oficial, trae el navegador para el chat de Social Stream Ninja)
+if ! command -v obs >/dev/null || [ ! -e /usr/lib/x86_64-linux-gnu/obs-plugins/obs-browser.so ]; then echo "   Instalando OBS..."
+  [ -f /etc/apt/sources.list.d/obs-ppa.sources ] || { install -d /etc/apt/keyrings; curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xBC7345F522079769F5BBE987EFC71127F425E228" | gpg --dearmor --yes -o /etc/apt/keyrings/obs-ppa.gpg
+    printf 'Types: deb\nURIs: https://ppa.launchpadcontent.net/obsproject/obs-studio/ubuntu\nSuites: resolute\nComponents: main\nSigned-By: /etc/apt/keyrings/obs-ppa.gpg\n' > /etc/apt/sources.list.d/obs-ppa.sources; apt-get update -qq || true; }
+  apt-get install -y -qq -o Dpkg::Options::=--force-confold obs-studio >/dev/null; fi
 echo "2/4 Apps..."
 for f in usr/bin/noras-contrasena usr/bin/noras-ssn usr/bin/noras-fondo-animado usr/bin/noras-juego-gnome usr/bin/noras-captura usr/bin/noras-actualizar usr/lib/noras-build/noras-hanabi-instalar; do curl -fsSL "$B/$f" -o "/$f"; chmod 755 "/$f"; done
 for f in usr/share/applications/noras-fondo-animado.desktop usr/share/applications/noras-captura.desktop etc/apt/apt.conf.d/99-noras-confold etc/polkit-1/rules.d/48-noras-uso-normal.rules; do curl -fsSL "$B/$f" -o "/$f"; chmod 644 "/$f"; done
@@ -16,9 +21,10 @@ systemctl restart polkit 2>/dev/null || true
 echo "4/4 Tu usuario..."; U=${SUDO_USER:-$(logname 2>/dev/null)}
 if [ -n "$U" ] && [ "$U" != root ]; then H=$(getent passwd "$U" | cut -d: -f6); I=$(id -u "$U")
   E=$(sudo -u "$U" xdg-user-dir DESKTOP 2>/dev/null || echo "$H/Escritorio"); mkdir -p "$E"; install -o "$U" -m 755 /usr/share/applications/noras-fondo-animado.desktop "$E/"
+  O=$(ls /usr/share/applications/com.obsproject.Studio.desktop /usr/share/applications/obs*.desktop 2>/dev/null | head -1); [ -n "$O" ] && install -o "$U" -m 755 "$O" "$E/"
   echo "--password-store=basic" > "$H/.config/brave-flags.conf"; chown "$U:" "$H/.config/brave-flags.conf"
   R="sudo -u $U DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$I/bus"
-  $R gio set "$E/noras-fondo-animado.desktop" metadata::trusted true 2>/dev/null || true
+  for d in "$E"/noras-fondo-animado.desktop "$E"/*obs*.desktop; do [ -e "$d" ] && $R gio set "$d" metadata::trusted true 2>/dev/null; done; true
   $R gnome-extensions list --enabled 2>/dev/null | grep -q dash-to-dock || $R gnome-extensions enable ubuntu-dock@ubuntu.com 2>/dev/null || true
   $R gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$($R gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)" 2>/dev/null || true
 fi
