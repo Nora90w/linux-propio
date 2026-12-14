@@ -5,6 +5,8 @@ echo "== ARREGLO"; curl -fsSL "https://raw.githubusercontent.com/Nora90w/linux-p
 gst-inspect-1.0 avdec_h264 >/dev/null 2>&1 && gst-inspect-1.0 gtk4paintablesink >/dev/null 2>&1 && echo CODEC-OK
 [ -f /usr/share/applications/noras-fondo-animado.desktop ] && echo MENU-OK; ls ~/Escritorio ~/Desktop 2>/dev/null | grep -q noras-fondo-animado && echo ESCRITORIO-OK
 sudo -n true 2>&1 | grep -qi timestamp || echo SUDO-OK
+[ -f /etc/polkit-1/rules.d/48-noras-uso-normal.rules ] && ! journalctl -u polkit -b --no-pager | grep -i "48-noras" | grep -qi error && echo POLKIT-OK; journalctl -u polkit -b --no-pager | tail -3
+dpkg -l gnome-keyring 2>/dev/null | grep -q ^ii || echo LLAVERO-FUERA
 echo "== CONVERTIR"; ffmpeg -v error -f lavfi -i testsrc=size=3840x2160:rate=60 -t 3 -pix_fmt yuv420p /tmp/4k.mp4
 o=$(noras-fondo-animado convertir /tmp/4k.mp4); r=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate -of csv=p=0 "$o"); echo "SALIDA $o $r"; [ "$r" = "1920,1080,30/1" ] && echo CONV-OK
 V=/usr/share/noras-build/fondos-animados/tux.mp4

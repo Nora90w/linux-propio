@@ -28,6 +28,6 @@ jobs:
           printf '%s\n' "curl -fsSL https://raw.githubusercontent.com/Nora90w/linux-propio/${GITHUB_SHA}/arreglos/probar-vm.sh -o /tmp/p.sh; bash /tmp/p.sh ${GITHUB_SHA} 2>&1 | grep -v NVRM" >&3
           for i in $(seq 200); do sleep 10; grep -aq "== FIN" /tmp/serie.log && break; done
           tr -d '\r' < /tmp/serie.log | sed -n '/== ARREGLO/,/== FIN/p' | grep -av NVRM | tee p.txt
-          F=0; for k in ARREGLO-RC=0 CODEC-OK MENU-OK ESCRITORIO-OK SUDO-OK CONV-OK XFCE-VIDEO-OK XFCE-PREGUNTA-OK XFCE-REVIERTE-OK XFCE-QUITAR-OK GNOME-DOCK-OK GNOME-VIDEO-OK GNOME-PREGUNTA-OK GNOME-REVIERTE-OK GNOME-QUITAR-OK GNOME-ATAJO-OK SSN-X11-OK; do
+          F=0; for k in ARREGLO-RC=0 CODEC-OK MENU-OK ESCRITORIO-OK SUDO-OK POLKIT-OK CONV-OK XFCE-VIDEO-OK XFCE-PREGUNTA-OK XFCE-REVIERTE-OK XFCE-QUITAR-OK GNOME-DOCK-OK GNOME-VIDEO-OK GNOME-PREGUNTA-OK GNOME-REVIERTE-OK GNOME-QUITAR-OK GNOME-ATAJO-OK SSN-X11-OK; do
             grep -q "^$k" p.txt && echo "✓ $k" || { echo "✗ $k"; F=1; }; done | tee -a $GITHUB_STEP_SUMMARY
           grep -q "^✗" $GITHUB_STEP_SUMMARY && exit 1 || exit 0
