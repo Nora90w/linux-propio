@@ -1,11 +1,11 @@
 #!/bin/bash
-# Arreglo en caliente (Nora's Build 20261214 instalada): Fondo animado seguro + códecs + Captura + dock de Ubuntu + Brave sin llavero + sudo sin aviso.
+# Arreglo en caliente (Nora's Build 20261214 instalada): Social Stream Ninja con botones de ventana + Fondo animado seguro + códecs + Captura + dock de Ubuntu + Brave sin llavero + sudo sin aviso.
 # Uso: curl -fsSL URL | sudo bash      (no reinicia nada)
-set -e; export DEBIAN_FRONTEND=noninteractive; C=736c356fa4d24c00cd244cfd3968167c2d491fe7; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
+set -e; export DEBIAN_FRONTEND=noninteractive; C=6023476e9806faeed094502c06b78f3fe272c830; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
 echo "1/4 Códecs de video..."; apt-get update -qq || true
 apt-get install -y -qq -o Dpkg::Options::=--force-confold gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-vaapi gstreamer1.0-gtk4 gstreamer1.0-gl ffmpeg >/dev/null
 echo "2/4 Apps..."
-for f in usr/bin/noras-fondo-animado usr/bin/noras-juego-gnome usr/bin/noras-captura usr/bin/noras-actualizar usr/lib/noras-build/noras-hanabi-instalar; do curl -fsSL "$B/$f" -o "/$f"; chmod 755 "/$f"; done
+for f in usr/bin/noras-ssn usr/bin/noras-fondo-animado usr/bin/noras-juego-gnome usr/bin/noras-captura usr/bin/noras-actualizar usr/lib/noras-build/noras-hanabi-instalar; do curl -fsSL "$B/$f" -o "/$f"; chmod 755 "/$f"; done
 for f in usr/share/applications/noras-fondo-animado.desktop usr/share/applications/noras-captura.desktop etc/apt/apt.conf.d/99-noras-confold; do curl -fsSL "$B/$f" -o "/$f"; chmod 644 "/$f"; done
 echo "3/4 Sistema..."; printf 'Defaults timestamp_timeout=30\n' > /etc/sudoers.d/10-noras-tiempo; chmod 440 /etc/sudoers.d/10-noras-tiempo
 dpkg-divert --list /etc/issue | grep -q local || { cp /etc/issue /tmp/noras-issue; dpkg-divert --local --rename --add /etc/issue >/dev/null; cp /tmp/noras-issue /etc/issue; }

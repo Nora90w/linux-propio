@@ -22,6 +22,8 @@ gnome-extensions list --enabled | grep -q ubuntu-dock && echo GNOME-DOCK-OK
 sleep 32; on || echo GNOME-REVIERTE-OK; sleep 3; pgrep -f 'hanabi.*renderer' >/dev/null || echo GNOME-RENDERER-CERRADO
 noras-fondo-animado aplicar $V; sleep 12; on && noras-fondo-animado quitar; sleep 4; on || echo GNOME-QUITAR-OK
 gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings | grep -q noras-fondo && echo GNOME-ATAJO-OK
+( noras-ssn >/dev/null 2>&1 & ); for i in $(seq 40); do [ -x ~/.local/share/noras-build/ssn/SocialStreamNinja.AppImage ] && break; sleep 5; done; sleep 3; pkill -x yad; sleep 25
+pgrep -af SocialStreamNinja | grep -q ozone-platform=x11 && echo SSN-X11-OK; DISPLAY=${DISPLAY:-:0} xdotool search --name "Social Stream" >/dev/null 2>&1 && echo SSN-VENTANA-DECORADA; pkill -f SocialStreamNinja
 timeout 10 noras-captura; [ $? = 124 ] && echo CAPTURA-ABRE
 journalctl --user -b --no-pager 2>/dev/null | grep -iE "hanabi|gst" | tail -8
 echo "== FIN"
