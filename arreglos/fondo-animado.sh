@@ -1,7 +1,7 @@
 #!/bin/bash
 # Arreglo en caliente (Nora's Build 20261214 instalada): menos contraseñas, Social Stream Ninja con botones de ventana + Fondo animado seguro + códecs + Captura + dock de Ubuntu + Brave sin llavero + sudo sin aviso.
 # Uso: curl -fsSL URL | sudo bash      (no reinicia nada)
-set -e; export DEBIAN_FRONTEND=noninteractive; C=152cefe3d2ae14bba57f41bfe4bfff6430ade07c; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
+set -e; export DEBIAN_FRONTEND=noninteractive; C=194a04b126215274603591dadb09af0272b11cf5; B=https://raw.githubusercontent.com/Nora90w/linux-propio/$C/ubuntu/sistema
 echo "1/4 Códecs de video..."; apt-get update -qq || true
 apt-get install -y -qq -o Dpkg::Options::=--force-confold gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-vaapi gstreamer1.0-gtk4 gstreamer1.0-gl ffmpeg >/dev/null
 # OBS 33 (PPA oficial, trae el navegador para el chat de Social Stream Ninja)
@@ -19,6 +19,7 @@ echo "3/4 Sistema..."; printf 'Defaults timestamp_timeout=30\n' > /etc/sudoers.d
 dpkg-divert --list /etc/issue | grep -q local || { cp /etc/issue /tmp/noras-issue; dpkg-divert --local --no-rename --divert /etc/issue.distrib --add /etc/issue >/dev/null; cp /tmp/noras-issue /etc/issue; }
 [ -d /usr/share/gnome-shell/extensions/hanabi-extension@jeffshee.github.io ] || /usr/lib/noras-build/noras-hanabi-instalar /usr/share/gnome-shell/extensions >/dev/null || true
 # Sin llavero de GNOME (pedía contraseña al abrir Brave y otras apps): se quita solo si no se lleva nada más
+dpkg -s gnome-shell >/dev/null 2>&1 && apt-get install -y -qq gnome-shell-extension-desktop-icons-ng >/dev/null 2>&1 || true
 apt-get -s remove gnome-keyring 2>/dev/null | grep '^Remv' | grep -vqE 'gnome-keyring|libpam-gnome-keyring' || apt-get remove -y -qq gnome-keyring >/dev/null 2>&1 || true
 systemctl restart polkit 2>/dev/null || true
 echo "4/4 Tu usuario..."; U=${SUDO_USER:-$(logname 2>/dev/null)}
@@ -29,6 +30,7 @@ if [ -n "$U" ] && [ "$U" != root ]; then H=$(getent passwd "$U" | cut -d: -f6); 
   R="sudo -u $U DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$I/bus"
   for d in "$E"/noras-fondo-animado.desktop "$E"/*obs*.desktop; do [ -e "$d" ] && $R gio set "$d" metadata::trusted true 2>/dev/null; done; true
   $R gnome-extensions list --enabled 2>/dev/null | grep -q dash-to-dock || $R gnome-extensions enable ubuntu-dock@ubuntu.com 2>/dev/null || true
+  $R gnome-extensions enable ding@rastersoft.com 2>/dev/null || true
   # Alt + arrastrar libre (recortar en OBS); mover ventanas con Win + arrastrar
   $R gsettings set org.gnome.desktop.wm.preferences mouse-button-modifier '<Super>' 2>/dev/null || true
   command -v xfconf-query >/dev/null && { $R xfconf-query -c xfwm4 -p /general/easy_click -n -t string -s none 2>/dev/null || true; }
