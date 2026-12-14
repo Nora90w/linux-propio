@@ -19,7 +19,12 @@ center-new-windows=true
 
 [org.gnome.desktop.wm.preferences:ubuntu]
 button-layout=':minimize,maximize,close'
+mouse-button-modifier='<Super>'
 
 [org.gnome.shell.extensions.dash-to-dock:ubuntu]
 click-action='minimize-or-previews'
 show-trash=false
+
+# Alt + arrastrar queda libre para las apps (recortar en OBS); mover ventanas = Win + arrastrar
+[org.gnome.desktop.wm.preferences]
+mouse-button-modifier='<Super>'
