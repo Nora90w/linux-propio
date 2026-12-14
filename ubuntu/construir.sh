@@ -126,17 +126,9 @@ en dpkg-divert --local --rename --add /usr/share/plymouth/themes/spinner/waterma
 cp "$R"/../files/system/usr/share/plymouth/themes/spinner/watermark.png "$CH/usr/share/plymouth/themes/spinner/watermark.png"
 en gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 
-# GNOME: fondo animado (extensión Hanabi, se pausa sola al jugar con noras-juego-gnome). Si no hay versión para este GNOME, se sigue sin ella.
-GV=$(en gnome-shell --version | grep -oE '[0-9]+' | head -1); HU=hanabi-extension@jeffshee.github.io; H=$CH/usr/share/gnome-shell/extensions/$HU
-if curl -fsSL https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/master -o /tmp/hanabi.tgz && rm -rf /tmp/hanabi && mkdir /tmp/hanabi && tar -xzf /tmp/hanabi.tgz -C /tmp/hanabi --strip-components=1; then
-  ls /tmp/hanabi /tmp/hanabi/src | tr '\n' ' ' || true; M=$(ls /tmp/hanabi/src/metadata.json* 2>/dev/null | head -1)
-  if [[ -n $M ]] && grep -q "\"$GV\"" "$M"; then rm -rf "$H"; cp -r /tmp/hanabi/src "$H"; [[ -f $H/metadata.json ]] || mv "$H/${M##*/}" "$H/metadata.json"
-    sed -i "s|@[A-Za-z_]*VERSION@|1|g; s|@uuid@|$HU|g; s|@[a-z_]*@||g" "$H/metadata.json"; rm -f "$H"/meson.build
-    [[ -d $H/schemas ]] && { cp "$H"/schemas/*.gschema.xml "$CH/usr/share/glib-2.0/schemas/"; en glib-compile-schemas "/usr/share/gnome-shell/extensions/$HU/schemas"; }
-    en python3 -c "import json,sys;json.load(open(sys.argv[1]))" "/usr/share/gnome-shell/extensions/$HU/metadata.json" && echo "Hanabi: listo (GNOME $GV)" || { rm -rf "$H"; echo "AVISO: Hanabi metadata inválido"; }
-  else echo "AVISO: Hanabi no soporta GNOME $GV todavía; en GNOME el fondo animado queda desactivado"; fi
-else echo "AVISO: Hanabi no se descargó"; fi
-rm -rf /tmp/hanabi /tmp/hanabi.tgz
+# GNOME: fondo animado (extensión Hanabi; noras-juego-gnome la apaga al jugar) + los 8 fondos animados dentro de la ISO (sin internet)
+en /usr/lib/noras-build/noras-hanabi-instalar /usr/share/gnome-shell/extensions || echo "AVISO: Hanabi no quedó en la ISO (se instala al abrir Fondo animado)"
+mkdir -p "$CH/usr/share/noras-build/fondos-animados"; cp "$R"/../fondos-animados/* "$CH/usr/share/noras-build/fondos-animados/"
 en glib-compile-schemas /usr/share/glib-2.0/schemas
 
 # Marca: Nora's Build por fuera; ID=ubuntu por dentro (anticheat, drivers y actualizaciones)
