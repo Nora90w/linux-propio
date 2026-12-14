@@ -23,3 +23,4 @@ gstreamer1.0-libav
 gstreamer1.0-plugins-ugly
 gstreamer1.0-vaapi
 ffmpeg
+gnome-shell-extension-desktop-icons-ng
