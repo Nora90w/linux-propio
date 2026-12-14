@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+# Nora's Build: cambiar de escritorio con un clic (XFCE para jugar, GNOME con dock de Ubuntu, KDE Plasma). Los tres vienen instalados.
+S=$(yad --title="Cambiar escritorio" --window-icon=preferences-desktop --center --width=480 --height=300 --list \
+  --text="<b>Elige tu escritorio</b>\nSe usa desde el próximo inicio de sesión." --column=ID --column=Escritorio --column=Para\ qué --hide-column=1 --print-column=1 --separator= \
+  xfce "XFCE" "Recomendado para jugar (el más fluido)" ubuntu "GNOME con dock de Ubuntu" "Uso diario, bonito y animado" plasma "KDE Plasma" "Moderno, muchas opciones" \
+  --button=Cancelar:1 --button=Cambiar:0) || exit 0
+[[ $S =~ ^(xfce|ubuntu|plasma)$ ]] || exit 0
+[[ $S == plasma && ! -f /usr/share/wayland-sessions/plasma.desktop ]] && S=plasmax11
+busctl call org.freedesktop.Accounts /org/freedesktop/Accounts/User$UID org.freedesktop.Accounts.User SetSession s "$S" 2>/dev/null
+busctl call org.freedesktop.Accounts /org/freedesktop/Accounts/User$UID org.freedesktop.Accounts.User SetXSession s "$S" 2>/dev/null
+printf '[Desktop]\nSession=%s\n' "$S" > "$HOME/.dmrc"
+yad --title="Cambiar escritorio" --center --width=380 --image=system-log-out --text="Listo. ¿Cerrar sesión ahora para entrar al escritorio nuevo?\n(Guarda tus cosas antes.)" --button="Más tarde:1" --button="Cerrar sesión:0" || exit 0
+case ${XDG_CURRENT_DESKTOP:-} in
+  *GNOME*) gnome-session-quit --logout --no-prompt;;
+  *KDE*) q=$(command -v qdbus6 || command -v qdbus); $q org.kde.Shutdown /Shutdown logout 2>/dev/null || loginctl terminate-session "$XDG_SESSION_ID";;
+  *) xfce4-session-logout --logout --fast 2>/dev/null || loginctl terminate-session "$XDG_SESSION_ID";;
+esac

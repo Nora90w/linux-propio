@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Cambiar escritorio
+Comment=XFCE, GNOME con dock de Ubuntu o KDE Plasma
+Exec=noras-cambiar-escritorio
+Icon=preferences-desktop
+Categories=Settings;
