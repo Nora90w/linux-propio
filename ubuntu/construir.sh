@@ -127,7 +127,7 @@ cp "$R"/../files/system/usr/share/plymouth/themes/spinner/watermark.png "$CH/usr
 en gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 
 # GNOME: fondo animado (extensión Hanabi; noras-juego-gnome la apaga al jugar) + los 8 fondos animados dentro de la ISO (sin internet)
-en /usr/lib/noras-build/noras-hanabi-instalar /usr/share/gnome-shell/extensions || echo "AVISO: Hanabi no quedó en la ISO (se instala al abrir Fondo animado)"
+cp "$DEBS"/hanabi.tgz "$CH/tmp/" 2>/dev/null; en /usr/lib/noras-build/noras-hanabi-instalar /usr/share/gnome-shell/extensions /tmp/hanabi.tgz || echo "AVISO: Hanabi no quedó en la ISO (se instala al abrir Fondo animado)"
 mkdir -p "$CH/usr/share/noras-build/fondos-animados"; cp "$R"/../fondos-animados/* "$CH/usr/share/noras-build/fondos-animados/"
 en glib-compile-schemas /usr/share/glib-2.0/schemas
 

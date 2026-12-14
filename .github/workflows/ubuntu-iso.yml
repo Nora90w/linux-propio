@@ -9,6 +9,7 @@ on:
       subir: { description: "Subir a SourceForge", type: boolean, default: true }
       fecha: { description: "Fecha del nombre (AAAAMMDD, vacío = hoy)", type: string, default: "" }
 concurrency: { group: ubuntu-iso, cancel-in-progress: true }
+permissions: { contents: write }
 jobs:
   iso:
     runs-on: ubuntu-latest
@@ -39,6 +40,26 @@ jobs:
           gpgv --keyring ./spotify.gpg sp.InRelease || { echo "::warning::Spotify sin llave válida, se omite"; rm -f spotify.gpg; }
           rm -f sp.InRelease
           for f in *.deb; do dpkg-deb -f "$f" Package Version; done; ls -la
+      - name: Hanabi (fondo animado de GNOME, compilado y publicado para instalar al abrir)
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -x; cd /tmp; rm -rf h; mkdir h
+          { curl -fsSL https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/main || curl -fsSL https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/master; } | tar -xz -C h --strip-components=1
+          cd h; ls; cat package.json 2>/dev/null | head -40; grep -rn "tsc\|typescript\|npx\|npm" meson.build src/meson.build 2>/dev/null | head
+          sudo apt-get install -y -qq meson ninja-build gettext libglib2.0-dev-bin >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq meson ninja-build gettext libglib2.0-dev-bin >/dev/null; }
+          [ -f package.json ] && npm install --no-audit --no-fund; export PATH=$PWD/node_modules/.bin:$PATH
+          meson setup build --prefix=/tmp/hinst && meson compile -C build && meson install -C build
+          E=$(find /tmp/hinst -type d -name 'hanabi-extension@*' | head -1); [ -f "$E/extension.js" ]
+          mkdir -p "$E/schemas"; cp $(find /tmp/hinst -name '*hanabi*.gschema.xml') "$E/schemas/" 2>/dev/null; glib-compile-schemas "$E/schemas"
+          python3 - "$E/metadata.json" <<'PY2'
+          import json,sys; p=sys.argv[1]; j=json.load(open(p)); sv=[str(x) for x in j.get("shell-version",[])]
+          if "50" not in sv: sv.append("50")
+          j["shell-version"]=sv; json.dump(j,open(p,"w"),indent=2); print(j)
+          PY2
+          find "$E" | head -60; tar -czf /mnt/t/debs/hanabi.tgz -C "$(dirname "$E")" "$(basename "$E")"; ls -la /mnt/t/debs/hanabi.tgz
+          gh release delete hanabi-gnome -y --cleanup-tag 2>/dev/null || true
+          gh release create hanabi-gnome /mnt/t/debs/hanabi.tgz --title "Hanabi para Nora's Build" --notes "Fondo animado (video) para GNOME, compilado desde jeffshee/gnome-ext-hanabi. Lo instala la app Fondo animado." --target "${GITHUB_SHA}"
       - name: Armar la ISO (contenedor Ubuntu 26.04)
         run: |
           sudo docker run --rm --privileged -e FECHA=${{ inputs.fecha }} -v /mnt/t:/mnt/t -v $PWD:/repo ubuntu:26.04 bash -c '

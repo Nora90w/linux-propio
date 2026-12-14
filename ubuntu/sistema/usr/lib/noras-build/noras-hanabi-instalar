@@ -1,17 +1,14 @@
 #!/usr/bin/bash
-# Instala la extensión Hanabi (video de fondo en GNOME) en $1 (por defecto la carpeta del usuario).
-D=${1:-$HOME/.local/share/gnome-shell/extensions}; U=hanabi-extension@jeffshee.github.io
-GV=$(gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -1); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-for r in main master; do curl -fsSL -m 120 "https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/$r" | tar -xz -C "$T" --strip-components=1 2>/dev/null && [[ -d $T/src ]] && break; done
-[[ -d $T/src ]] || { echo "Hanabi: no se pudo descargar"; exit 1; }
-ls "$T/src"; rm -rf "${D:?}/$U"; mkdir -p "$D"; cp -r "$T/src" "$D/$U"; rm -f "$D/$U"/meson.build
-M=$(ls "$D/$U"/metadata.json* | head -1); [[ $M == */metadata.json ]] || mv "$M" "$D/$U/metadata.json"
-python3 - "$D/$U/metadata.json" "${GV:-50}" "$U" <<'PY' || exit 1
-import json, re, sys
-p, gv, u = sys.argv[1:]; t = re.sub(r'@([A-Za-z_]+)@', lambda m: u if m.group(1).lower() == 'uuid' else '1', open(p).read())
-j = json.loads(t); j['uuid'] = u; sv = [str(x) for x in j.get('shell-version', [])]
-if gv not in sv: sv.append(gv)   # GNOME más nuevo que la extensión: se intenta igual (la prueba de la VM dice si carga)
-j['shell-version'] = sv; json.dump(j, open(p, 'w'), indent=2); print('Hanabi', j.get('version'), 'shell', sv)
+# Instala la extensión Hanabi (video de fondo en GNOME, ya compilada por Nora's Build) en $1 (por defecto la carpeta del usuario).
+#   $2 = archivo hanabi.tgz (si no se da, se baja de la página de Nora's Build en GitHub)
+D=${1:-$HOME/.local/share/gnome-shell/extensions}; U=hanabi-extension@jeffshee.github.io; F=$2; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+[[ -s $F ]] || { F=$T/h.tgz; curl -fsSL -m 120 https://github.com/Nora90w/linux-propio/releases/download/hanabi-gnome/hanabi.tgz -o "$F" || { echo "Hanabi: no se pudo descargar"; exit 1; }; }
+tar -xzf "$F" -C "$T" && [[ -f $T/$U/extension.js ]] || { echo "Hanabi: archivo inválido"; exit 1; }
+GV=$(gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -1)
+[[ -n $GV ]] && python3 - "$T/$U/metadata.json" "$GV" <<'PY'
+import json, sys
+p, gv = sys.argv[1:]; j = json.load(open(p)); sv = [str(x) for x in j.get('shell-version', [])]
+if gv not in sv: sv.append(gv)
+j['shell-version'] = sv; json.dump(j, open(p, 'w'), indent=2)
 PY
-[[ -d $D/$U/schemas ]] && glib-compile-schemas "$D/$U/schemas"
-for f in "$D/$U"/*.js.in; do [[ -e $f ]] && sed 's/@[A-Za-z_]*@//g' "$f" > "${f%.in}"; done; exit 0
+mkdir -p "$D"; rm -rf "${D:?}/$U"; cp -r "$T/$U" "$D/$U"; echo "Hanabi instalado en $D"
