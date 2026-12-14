@@ -43,6 +43,7 @@ pausa(){ for f in /tmp/noras-fondo-$UID-*.sock; do python3 -c 'import socket,sys
 case ${1:-elegir} in
   elegir)
     ((KDE)) && { Y --width=460 --button=OK:0 --text="En Plasma: clic derecho en el escritorio → <b>Configurar escritorio y fondo</b> → <b>Obtener complementos nuevos</b> → busca «Smart Video Wallpaper» (también se pausa al jugar)."; exit 0; }
+    ((GN || KDE)) || Y --width=480 --button="Seguir igual:0" --button="Cancelar:1" --image=dialog-information --text="En <b>XFCE</b> el video tapa los íconos del escritorio (los clics sí funcionan).\nPara ver los íconos encima del video usa <b>GNOME</b> o <b>Plasma</b> (app «Cambiar escritorio»)." || exit 0
     if ((GN)) && ! hext >/dev/null; then
       /usr/lib/noras-build/noras-hanabi-instalar 2>&1 | sed -u 's/^/# /' | Y --progress --pulsate --auto-close --no-buttons --width=420 --text="Instalando el fondo animado para GNOME..."
       hext >/dev/null && Y --width=440 --button=OK:0 --text="<b>Listo.</b> Cierra sesión, vuelve a entrar y abre otra vez «Fondo animado»." || Y --width=420 --button=OK:0 --text="No se pudo instalar (¿sin internet?)."; exit 0; fi
