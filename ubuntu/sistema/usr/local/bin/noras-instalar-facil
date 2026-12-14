@@ -95,8 +95,8 @@ else
   TAM=$(Y --form --text="<b>¿Cuánto espacio le das a Nora's Build?</b>$UT\nPuedes darle de <b>30</b> a <b>$G GB</b>. Lo que sobre queda libre." \
        --field="Tamaño (GB):SCL" "$G!30..$G!1" --button=Siguiente:0 --button=Cancelar:1) || exit 0; TAM=$(( ${TAM%%[.,|]*} * 1024 )); ((TAM > MX)) && TAM=$MX
   F=$(Y --form --text="<b>Tu cuenta</b>" --field="Tu nombre" --field="Usuario (minúsculas, sin espacios)" --field="Contraseña:H" --field="Repite la contraseña:H" \
-       --field="Nombre del equipo" --field="Escritorio:CB" "" "" "" "" noras-pc 'XFCE (recomendado)!Plasma' --button=Instalar:0 --button=Cancelar:1) || exit 0
-  IFS='|' read -r NOM U PW PW2 EQ ESC <<< "$F"; [[ $ESC == Plasma ]] && ESC=plasma || ESC=xfce
+       --field="Nombre del equipo" --field="Escritorio:CB" "" "" "" "" noras-pc 'XFCE (recomendado para jugar)!GNOME con dock de Ubuntu (uso diario)!Plasma' --button=Instalar:0 --button=Cancelar:1) || exit 0
+  IFS='|' read -r NOM U PW PW2 EQ ESC <<< "$F"; case $ESC in Plasma) ESC=plasma;; GNOME*) ESC=gnome;; *) ESC=xfce;; esac
   U=$(echo "${U:-nora}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-'); [[ $PW == "$PW2" && -n $PW ]] || { Y --text="Las contraseñas no coinciden." --button=OK; exec "$0"; }
   [[ -b $DEST && $(lsblk -dnro TYPE "$DEST") == disk ]] && win_disco "$DEST" && { Y --image=dialog-error --text="<b>Esto BORRA WINDOWS y todos los archivos de $DEST.</b>\nNo se puede deshacer." --button="Cancelar:1" --button="Borrar:0" || exit 0; }
   [[ $DEST == partirwin:* ]] && { Y --image=dialog-warning --text="<b>Vas a partir la partición de Windows.</b>\nSolo se le quita espacio libre; Windows y tus archivos quedan.\nAntes: respalda lo importante y apaga el Inicio rápido de Windows.\nWindows revisará el disco la primera vez que lo abras (es normal)." --button="Entiendo, seguir:0" --button=Cancelar:1 || exit 0; }

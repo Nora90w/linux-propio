@@ -1,10 +1,12 @@
 #!/bin/bash
-# Nora's Build: fondo de pantalla animado (video en bucle, sin sonido) en XFCE. Se PAUSA solo al jugar (0 % de GPU) y sigue al salir.
+# Nora's Build: fondo de pantalla animado (video en bucle, sin sonido) en XFCE y GNOME. Se PAUSA solo al jugar (0 % de GPU) y sigue al salir.
 # Uso: noras-fondo-animado [elegir|iniciar|quitar]
 C=$HOME/.config/noras-build/fondo-animado; A=$HOME/.config/autostart/noras-fondo-animado.desktop
 juego(){ pgrep -af 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope|\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EpicOnlineServices|EasyAntiCheat|services\.exe|explorer\.exe|winedevice|wineserver|svchost|rpcss|plugplay|conhost|start\.exe|pgrep'; }
 case ${1:-elegir} in
-  elegir) [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && { yad --title="Fondo animado" --center --width=460 --button=OK:0 --text="En Plasma: clic derecho en el escritorio → <b>Configurar escritorio y fondo</b> → <b>Obtener complementos nuevos</b> → busca «Smart Video Wallpaper» (también se pausa al jugar)."; exit 0; }
+  elegir) GN=0; [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] && GN=1
+    ((GN)) && ! gnome-extensions info hanabi-extension@jeffshee.github.io >/dev/null 2>&1 && { yad --title="Fondo animado" --center --width=460 --button=OK:0 --text="El fondo animado de GNOME no está disponible en esta versión. En XFCE sí funciona."; exit 0; }
+    [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && { yad --title="Fondo animado" --center --width=460 --button=OK:0 --text="En Plasma: clic derecho en el escritorio → <b>Configurar escritorio y fondo</b> → <b>Obtener complementos nuevos</b> → busca «Smart Video Wallpaper» (también se pausa al jugar)."; exit 0; }
     G=https://raw.githubusercontent.com/Nora90w/linux-propio/claude/project-thread-qmls0i/fondos-animados; M=$HOME/.local/share/noras-build/fondos-animados; mkdir -p "$M"
     for f in tux espacio ciudad aurora montana mesh ocaso neon; do [[ -s $M/$f.jpg ]] || curl -fsSL "$G/$f.jpg" -o "$M/$f.jpg"; done
     o=$(yad --title="Fondo animado" --window-icon=preferences-desktop-wallpaper --center --width=620 --height=640 --list --print-column=2 --separator= \
@@ -17,9 +19,13 @@ case ${1:-elegir} in
       [[ -s $V ]] || curl -fL# "$G/$o.mp4" -o "$V" 2>&1 | stdbuf -oL tr '\r' '\n' | grep --line-buffered -oE '[0-9]+(\.[0-9])?%' | stdbuf -oL cut -d. -f1 | stdbuf -oL tr -d % | yad --progress --auto-close --no-buttons --title="Fondo animado" --center --width=400 --text="Descargando $o..."
       [[ -s $V ]] || { yad --title="Fondo animado" --center --button=OK:0 --text="No se pudo descargar (¿sin internet?)."; exit 1; }
     else V=$(yad --title="Fondo animado" --center --width=560 --file --file-filter="Videos | *.mp4 *.webm *.mkv *.mov" --text="Elige un video para el fondo (se pausa solo cuando juegas)") || exit 0; fi
+    if ((GN)); then H=hanabi-extension@jeffshee.github.io; S=org.gnome.shell.extensions.hanabi-extension   # GNOME: extensión Hanabi (noras-juego-gnome la apaga al jugar)
+      k=$(gsettings list-keys $S 2>/dev/null | grep -iE 'video.?path|^video$' | head -1); [[ -n $k ]] && gsettings set $S "$k" "$V"
+      for k in mute pause-on-maximize-or-fullscreen pause-on-fullscreen; do gsettings writable $S $k >/dev/null 2>&1 && gsettings set $S $k true; done
+      gnome-extensions enable $H; echo "$V" > "$C"; exit 0; fi
     mkdir -p "${C%/*}" "${A%/*}"; echo "$V" > "$C"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"
     pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; setsid "$0" iniciar >/dev/null 2>&1 & ;;
-  quitar) rm -f "$C" "$A"; pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; pgrep -x xfdesktop >/dev/null || (setsid xfdesktop >/dev/null 2>&1 &);;
+  quitar) [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] && gnome-extensions disable hanabi-extension@jeffshee.github.io 2>/dev/null; rm -f "$C" "$A"; pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; pgrep -x xfdesktop >/dev/null || (setsid xfdesktop >/dev/null 2>&1 &);;
   iniciar) exec 9>"/tmp/noras-fondo.$UID.lock"; flock -n 9 || exit 0; sleep 5
     V=$(cat "$C" 2>/dev/null); [[ -f $V ]] || exit 0
     # un mpv por pantalla, como ventana de tipo "escritorio" sobre el fondo y debajo de todas las ventanas

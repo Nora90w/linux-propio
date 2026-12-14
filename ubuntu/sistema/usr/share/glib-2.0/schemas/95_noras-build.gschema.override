@@ -1,0 +1,25 @@
+# Nora's Build en GNOME (sesión "ubuntu"): oscuro, fondo de Nora's Build, sin suspensión enchufado, sin avisos "no responde" en juegos
+[org.gnome.desktop.interface:ubuntu]
+color-scheme='prefer-dark'
+gtk-theme='Yaru-dark'
+icon-theme='Yaru'
+clock-show-weekday=true
+
+[org.gnome.desktop.background:ubuntu]
+picture-uri='file:///usr/share/backgrounds/noras-build/fondo-3840x2160.png'
+picture-uri-dark='file:///usr/share/backgrounds/noras-build/fondo-3840x2160.png'
+
+[org.gnome.settings-daemon.plugins.power]
+sleep-inactive-ac-type='nothing'
+power-button-action='interactive'
+
+[org.gnome.mutter]
+check-alive-timeout=uint32 0
+center-new-windows=true
+
+[org.gnome.desktop.wm.preferences:ubuntu]
+button-layout=':minimize,maximize,close'
+
+[org.gnome.shell.extensions.dash-to-dock:ubuntu]
+click-action='minimize-or-previews'
+show-trash=false

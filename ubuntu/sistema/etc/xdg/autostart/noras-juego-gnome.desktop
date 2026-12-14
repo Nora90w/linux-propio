@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: modo juego de GNOME
+Exec=/usr/bin/noras-juego-gnome
+OnlyShowIn=GNOME;
+NoDisplay=true

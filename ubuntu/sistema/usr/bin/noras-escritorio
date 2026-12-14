@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nora's Build: Personalizar escritorio (XFCE y Plasma). Estilos listos con un clic (Nora's Build, Windows 11, Ubuntu, macOS, minimalista): tema, iconos, fondo y barra/dock.
+# Nora's Build: Personalizar escritorio (XFCE, Plasma y GNOME). Estilos listos con un clic (Nora's Build, Windows 11, Ubuntu, macOS, minimalista): tema, iconos, fondo y barra/dock.
 # Liviano: usa Orchis (GTK), Breeze (Plasma) y Plank (dock). No activa el compositor de XFCE (los juegos siguen fluidos).
 if [[ $1 == --fondos-root ]]; then (( EUID )) && exit 1; export DEBIAN_FRONTEND=noninteractive
   echo 1; echo "# Revisando..."; apt-get update -qq >/dev/null 2>&1
@@ -7,21 +7,29 @@ if [[ $1 == --fondos-root ]]; then (( EUID )) && exit 1; export DEBIAN_FRONTEND=
   apt-get install -y -o Dpkg::Progress-Fancy=0 $P 2>&1 | while read -r l; do case $l in
     Get:*) ((g++)); echo $(( g*70/N )); echo "# Descargando $g de $N...";; Setting\ up*) ((c++)); echo $(( 70 + c*29/N )); echo "# Instalando $c de $N...";; esac; done
   r=${PIPESTATUS[0]}; echo 100; exit $r; fi
-KDE=0; [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && KDE=1
+KDE=0; [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && KDE=1; GN=0; [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] && GN=1
 F=/usr/share/backgrounds/noras-build/fondo-3840x2160.png
 th(){ for t in "$@"; do [[ -d /usr/share/themes/$t ]] && { echo "$t"; return; }; done; echo Greybird-dark; }
 dock(){ local a=$HOME/.config/autostart/plank.desktop; mkdir -p "${a%/*}"
-  [[ $1 == izq ]] && { gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ position left 2>/dev/null || dconf write /net/launchpad/plank/docks/dock1/position "'left'"; set -- si; pkill -x plank; } \
+  UBU=0; [[ $1 == izq ]] && UBU=1; [[ $1 == izq ]] && { gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ position left 2>/dev/null || dconf write /net/launchpad/plank/docks/dock1/position "'left'"; set -- si; pkill -x plank; } \
     || { dconf write /net/launchpad/plank/docks/dock1/position "'bottom'" 2>/dev/null; }
+  dconf write /net/launchpad/plank/docks/dock1/alignment "$([[ $1 == si && $UBU == 1 ]] && echo "'fill'" || echo "'center'")" 2>/dev/null
   for k in "theme 'Transparent'" "zoom-enabled true" "zoom-percent 150" "icon-size 44" "hide-mode 'intellihide'"; do dconf write /net/launchpad/plank/docks/dock1/${k%% *} "${k#* }" 2>/dev/null; done   # dock tipo vidrio con zoom
   if [[ $1 == si ]] && ! ((KDE)); then printf '[Desktop Entry]\nType=Application\nName=Plank\nExec=plank\n' > "$a"; pgrep -x plank >/dev/null || (setsid plank >/dev/null 2>&1 &)
   else rm -f "$a"; pkill -x plank; fi; }
-fondo(){ if ((KDE)); then plasma-apply-wallpaperimage "$1" >/dev/null 2>&1; return; fi
+fondo(){ if ((GN)); then gsettings set org.gnome.desktop.background picture-uri "file://$1"; gsettings set org.gnome.desktop.background picture-uri-dark "file://$1"; return; fi
+  if ((KDE)); then plasma-apply-wallpaperimage "$1" >/dev/null 2>&1; return; fi
   local m p; for m in $(xrandr --listactivemonitors 2>/dev/null | awk 'NR>1{print $NF}'); do for p in /backdrop/screen0/monitor$m/workspace{0,1,2,3}/last-image; do xf xfce4-desktop "$p" "$1"; done; done
   for p in $(xfconf-query -c xfce4-desktop -l | grep last-image); do xf xfce4-desktop "$p" "$1"; done; xfdesktop --reload 2>/dev/null; }
 xf(){ xfconf-query -c "$1" -p "$2" -n -t "${4:-string}" -s "$3" 2>/dev/null; }
 aplicar(){ local gtk=$1 ico=$2 kde=$3 panel=$4 d=$5
   fondo "$F"
+  if ((GN)); then local Dk=org.gnome.shell.extensions.dash-to-dock   # GNOME: dock de Ubuntu (izquierda) o abajo
+    [[ $gtk == *Light* || $gtk == Orchis ]] && { gsettings set org.gnome.desktop.interface color-scheme default; gsettings set org.gnome.desktop.interface gtk-theme Yaru; } \
+      || { gsettings set org.gnome.desktop.interface color-scheme prefer-dark; gsettings set org.gnome.desktop.interface gtk-theme Yaru-dark; }
+    case $d in izq) gsettings set $Dk dock-position LEFT; gsettings set $Dk extend-height true; gsettings set $Dk dock-fixed true;;
+      si) gsettings set $Dk dock-position BOTTOM; gsettings set $Dk extend-height false; gsettings set $Dk dock-fixed false;;
+      *) gsettings set $Dk dock-position BOTTOM; gsettings set $Dk extend-height true; gsettings set $Dk dock-fixed true;; esac; return; fi
   if ((KDE)); then lookandfeeltool -a "$kde" >/dev/null 2>&1
     q=$(command -v qdbus6 || command -v qdbus); [[ -n $q ]] && $q org.kde.plasmashell /PlasmaShell evaluateScript "panels().forEach(function(p){p.location='$([[ $d == izq ]] && echo left || echo bottom)'})" >/dev/null 2>&1
   else xf xsettings /Net/ThemeName "$gtk"; xf xsettings /Net/IconThemeName "$ico"
@@ -37,10 +45,12 @@ O=$(yad --title="Personalizar escritorio" --window-icon=preferences-desktop-them
   mac "macOS" "Barra arriba y dock abajo (dock solo en XFCE)" \
   min "Minimalista" "Oscuro clásico y simple" \
   --button="Cambiar fondo:6" --button="Restaurar de fábrica:5" --button="Fondo animado:3" --button="Todos los fondos de Ubuntu:4" --button="Más opciones...:2" --button=Aplicar:0 --button=Cerrar:1); r=$?
-if ((r==2)); then ((KDE)) && exec systemsettings kcm_lookandfeel || exec xfce4-appearance-settings; fi
+if ((r==2)); then ((GN)) && exec gnome-control-center appearance; ((KDE)) && exec systemsettings kcm_lookandfeel || exec xfce4-appearance-settings; fi
 if ((r==6)); then I=$(yad --title="Cambiar fondo" --window-icon=preferences-desktop-wallpaper --center --width=900 --height=600 --file --add-preview --large-preview \
     --filename=/usr/share/backgrounds/ --file-filter="Imágenes | *.png *.jpg *.jpeg *.webp *.PNG *.JPG" --text="Elige un fondo (Nora's Build, Ubuntu o tus imágenes)") || exit 0
   fondo "$I"; notify-send -i preferences-desktop-wallpaper "Fondo" "Fondo aplicado en todas las pantallas."; exit 0; fi
+if ((r==5)) && ((GN)); then for k in org.gnome.desktop.interface\ color-scheme org.gnome.desktop.interface\ gtk-theme org.gnome.desktop.background\ picture-uri org.gnome.desktop.background\ picture-uri-dark; do gsettings reset $k; done
+  gsettings reset-recursively org.gnome.shell.extensions.dash-to-dock; noras-fondo-animado quitar; notify-send -i preferences-desktop-theme "Personalizar escritorio" "Volvió el estilo de fábrica."; exit 0; fi
 if ((r==5)); then dock no; noras-fondo-animado quitar 2>/dev/null; sleep 1; fondo "$F"
   if ((KDE)); then lookandfeeltool -a org.kde.breezedark.desktop >/dev/null 2>&1; q=$(command -v qdbus6 || command -v qdbus); $q org.kde.plasmashell /PlasmaShell evaluateScript "panels().forEach(function(p){p.location='bottom'})" >/dev/null 2>&1
   else for c in "xsettings /Net/ThemeName" "xsettings /Net/IconThemeName" "xsettings /Gtk/CursorThemeName" "xsettings /Gtk/CursorThemeSize" "xfwm4 /general/theme" "xfce4-panel /panels/panel-1/position"; do xfconf-query -c ${c% *} -p ${c#* } -r 2>/dev/null; done
@@ -57,7 +67,7 @@ case $O in
   nora) aplicar "$(th Orchis-Dark-Compact Orchis-Dark)" elementary-xfce-dark org.kde.breezedark.desktop "p=8;x=0;y=0" no;;
   win)  aplicar "$(th Orchis-Light-Compact Orchis-Light Orchis)" elementary-xfce org.kde.breeze.desktop "p=8;x=0;y=0" no;;
   mac)  aplicar "$(th Orchis-Dark Orchis)" elementary-xfce-dark org.kde.breezedark.desktop "p=6;x=0;y=0" si;;
-  ubu)  aplicar "$(th Orchis-Dark Orchis)" elementary-xfce-dark org.kde.breezedark.desktop "p=6;x=0;y=0" izq;;
+  ubu)  aplicar "$(th Yaru-dark Orchis-Dark Orchis)" "$([[ -d /usr/share/icons/Yaru ]] && echo Yaru || echo elementary-xfce-dark)" org.kde.breezedark.desktop "p=6;x=0;y=0" izq;;
   min)  aplicar Greybird-dark elementary-xfce-dark org.kde.breezedark.desktop "p=8;x=0;y=0" no;;
 esac
 notify-send -i preferences-desktop-theme "Personalizar escritorio" "Estilo aplicado."

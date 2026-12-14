@@ -9,6 +9,7 @@
 pkexec /usr/bin/localectl set-x11-keymap "$L" pc105   # guarda para todo el equipo (y la pantalla de inicio)
 command -v setxkbmap >/dev/null && [[ $XDG_SESSION_TYPE != wayland ]] && setxkbmap "$L"
 command -v xfconf-query >/dev/null && xfconf-query -c keyboard-layout -p /Default/XkbDisable -n -t bool -s true 2>/dev/null
+[[ $XDG_CURRENT_DESKTOP == *GNOME* ]] && gsettings set org.gnome.desktop.input-sources sources "[('xkb', '$L')]"
 if [[ $XDG_CURRENT_DESKTOP == *KDE* ]]; then
   kwriteconfig6 --file kxkbrc --group Layout --key Use true; kwriteconfig6 --file kxkbrc --group Layout --key LayoutList "$L"
   dbus-send --session --type=signal /Layouts org.kde.keyboard.reloadConfig 2>/dev/null; fi

@@ -1,0 +1,23 @@
+# GNOME con el dock de Ubuntu (opcional al instalar: recomendado para uso diario; para jugar, XFCE). Wayland (GNOME 50 ya no trae X11).
+ubuntu-session
+gnome-shell
+gnome-shell-ubuntu-extensions
+gsettings-ubuntu-schemas
+ubuntu-settings
+gnome-menus
+yaru-theme-gtk
+yaru-theme-icon
+yaru-theme-gnome-shell
+yaru-theme-sound
+nautilus
+gnome-control-center
+ptyxis
+xdg-desktop-portal-gnome
+gnome-shell-extension-prefs
+gnome-shell-extension-manager
+gnome-keyring
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-gl
+gstreamer1.0-gtk4
+gstreamer1.0-libav

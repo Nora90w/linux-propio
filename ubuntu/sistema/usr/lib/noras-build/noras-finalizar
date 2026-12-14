@@ -1,14 +1,15 @@
 #!/bin/bash
 # Nora's Build: último paso del instalador (dentro del sistema nuevo, sin internet).
-#   $1 = escritorio elegido (xfce | plasma)
+#   $1 = escritorio elegido (xfce | plasma | gnome)
 set -x
 export DEBIAN_FRONTEND=noninteractive
 P=/usr/share/noras-build
-ESC="${1:-xfce}"; [[ "$ESC" == plasma ]] || ESC=xfce
+ESC="${1:-xfce}"; [[ "$ESC" =~ ^(plasma|gnome)$ ]] || ESC=xfce
 apt() { apt-get -y -o Dpkg::Options::=--force-confold --no-download "$@"; }
 
-# 1) Escritorio: quedan los dos instalados (se cambia en la pantalla de inicio de sesión); el elegido es el de inicio
-if [[ "$ESC" == plasma ]]; then S=plasma; [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || S=plasmax11; else S=xfce; fi
+# 1) Escritorio: quedan los tres instalados (se cambia en la pantalla de inicio de sesión); el elegido es el de inicio
+if [[ "$ESC" == plasma ]]; then S=plasma; [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || S=plasmax11
+elif [[ "$ESC" == gnome ]]; then S=ubuntu; else S=xfce; fi
 sed -i "s/^user-session=.*/user-session=$S/" /etc/lightdm/lightdm.conf.d/50-noras.conf
 
 # 2) Lo del USB ya no hace falta

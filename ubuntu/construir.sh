@@ -32,7 +32,9 @@ en apt-get update
 echo "steam steam/question select I AGREE" | en debconf-set-selections
 echo "steam steam/license note ''" | en debconf-set-selections
 lista() { grep -hv '^#' "$@" | xargs; }
-en apt-get install -y $(lista "$R"/paquetes/base.txt "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt)
+en apt-get install -y $(lista "$R"/paquetes/base.txt "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt "$R"/paquetes/gnome.txt)
+# Privacidad: nada de telemetría ni reportes (si algún paquete lo arrastró, fuera)
+en apt-get purge -y whoopsie apport apport-gtk ubuntu-report ubuntu-insights popularity-contest 2>/dev/null || true
 # Mezclador de audio: copia de los perfiles ACP con el "Mic Boost" en cero (la voz por jack no satura)
 en bash -c 'A=/usr/share/noras-build/acp-paths; mkdir -p $A && cp -a /usr/share/alsa-card-profile/mixer/paths/. $A/ && for f in $A/analog-input*.conf; do awk "/^\[Element /{b=(\$0 ~ /Boost/)} b && /^volume *=/{\$0=\"volume = zero\"} {print}" "$f" > "$f.t" && mv "$f.t" "$f"; done; grep -l "volume = zero" $A/analog-input*.conf | wc -l'
 rm -f "$CH/etc/resolv.conf"; cp /etc/resolv.conf "$CH/etc/resolv.conf"   # DNS para seguir armando
@@ -114,7 +116,7 @@ def add(sec,d):
 add("commands",C); add("xfwm4",W); open(k,'w').write(s)
 PY
 fi
-cp "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt "$CH/usr/share/noras-build/"
+cp "$R"/paquetes/xfce.txt "$R"/paquetes/plasma.txt "$R"/paquetes/gnome.txt "$CH/usr/share/noras-build/"
 mkdir -p "$CH/usr/share/backgrounds/noras-build" "$CH/etc/calamares/modules" "$CH/usr/share/calamares/branding"
 cp "$R"/marca/fondo-*.png "$CH/usr/share/backgrounds/noras-build/"
 cp "$R"/calamares/settings.conf "$CH/etc/calamares/"; cp "$R"/calamares/modules/*.conf "$CH/etc/calamares/modules/"
@@ -123,6 +125,19 @@ cp -r "$R"/../files/system/usr/share/icons "$CH/usr/share/"
 en dpkg-divert --local --rename --add /usr/share/plymouth/themes/spinner/watermark.png
 cp "$R"/../files/system/usr/share/plymouth/themes/spinner/watermark.png "$CH/usr/share/plymouth/themes/spinner/watermark.png"
 en gtk-update-icon-cache -f /usr/share/icons/hicolor || true
+
+# GNOME: fondo animado (extensión Hanabi, se pausa sola al jugar con noras-juego-gnome). Si no hay versión para este GNOME, se sigue sin ella.
+GV=$(en gnome-shell --version | grep -oE '[0-9]+' | head -1); HU=hanabi-extension@jeffshee.github.io; H=$CH/usr/share/gnome-shell/extensions/$HU
+if curl -fsSL https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/master -o /tmp/hanabi.tgz && rm -rf /tmp/hanabi && mkdir /tmp/hanabi && tar -xzf /tmp/hanabi.tgz -C /tmp/hanabi --strip-components=1; then
+  ls /tmp/hanabi /tmp/hanabi/src | tr '\n' ' ' || true; M=$(ls /tmp/hanabi/src/metadata.json* 2>/dev/null | head -1)
+  if [[ -n $M ]] && grep -q "\"$GV\"" "$M"; then rm -rf "$H"; cp -r /tmp/hanabi/src "$H"; [[ -f $H/metadata.json ]] || mv "$H/${M##*/}" "$H/metadata.json"
+    sed -i "s|@[A-Za-z_]*VERSION@|1|g; s|@uuid@|$HU|g; s|@[a-z_]*@||g" "$H/metadata.json"; rm -f "$H"/meson.build
+    [[ -d $H/schemas ]] && { cp "$H"/schemas/*.gschema.xml "$CH/usr/share/glib-2.0/schemas/"; en glib-compile-schemas "/usr/share/gnome-shell/extensions/$HU/schemas"; }
+    en python3 -c "import json,sys;json.load(open(sys.argv[1]))" "/usr/share/gnome-shell/extensions/$HU/metadata.json" && echo "Hanabi: listo (GNOME $GV)" || { rm -rf "$H"; echo "AVISO: Hanabi metadata inválido"; }
+  else echo "AVISO: Hanabi no soporta GNOME $GV todavía; en GNOME el fondo animado queda desactivado"; fi
+else echo "AVISO: Hanabi no se descargó"; fi
+rm -rf /tmp/hanabi /tmp/hanabi.tgz
+en glib-compile-schemas /usr/share/glib-2.0/schemas
 
 # Marca: Nora's Build por fuera; ID=ubuntu por dentro (anticheat, drivers y actualizaciones)
 cp "$CH/usr/lib/os-release" "$CH/usr/lib/os-release.distrib"; en dpkg-divert --local --no-rename --divert /usr/lib/os-release.distrib --add /usr/lib/os-release

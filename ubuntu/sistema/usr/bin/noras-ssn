@@ -3,6 +3,7 @@
 # Se baja al primer uso (no pesa en la ISO). Nada se guarda fuera de este PC: cada persona inicia sesión en la app.
 # noras-ssn            abre la app (la instala/actualiza si hace falta)
 # noras-ssn --obs      agrega a OBS: Chat en pantalla, Voz (TTS), Alertas y el panel Multichat
+# noras-ssn --desinstalar  quita la app, sus datos y sus fuentes de OBS
 # noras-ssn --version  versión nueva disponible (para Nora's Update) ; --actualizar  baja la nueva
 export NO_AT_BRIDGE=1
 D=$HOME/.local/share/noras-build/ssn; A=$D/SocialStreamNinja.AppImage; T="Social Stream Ninja"
@@ -16,6 +17,30 @@ bajar(){ local j u v; j=$(ult) || return 1
 case $1 in
   --version) v=$(ult | grep -m1 -oE '"tag_name": *"[^"]*' | grep -oE '[^"]*$'); [[ -e $A && -n $v && $v != "$(cat "$D/VERSION" 2>/dev/null)" ]] && echo "$v"; exit 0;;
   --actualizar) [[ -e $A ]] && bajar; exit;;
+  --desinstalar) pgrep -x obs >/dev/null && { yad --center --title="$T" --image=dialog-warning --button=OK --text="Cierra OBS primero y vuelve a intentarlo."; exit 1; }
+    pkill -f SocialStreamNinja; rm -rf "$D" "$HOME/.config/socialstreamninja" "$HOME/.config/Social Stream Ninja" "$HOME/.config/social_stream"
+    python3 - <<'PY2'
+import json, os, glob, configparser
+B = os.path.expanduser("~/.config/obs-studio")
+for sc in glob.glob(B + "/basic/scenes/*.json"):
+    try: j = json.load(open(sc, encoding="utf-8"))
+    except Exception: continue
+    src = j.get("sources", []); quitar = {x.get("name") for x in src if str(x.get("name", "")).startswith("SSN ")}
+    if not quitar: continue
+    j["sources"] = [x for x in src if x.get("name") not in quitar]
+    for x in j["sources"]:
+        if x.get("id") == "scene": x["settings"]["items"] = [i for i in x["settings"].get("items", []) if i.get("name") not in quitar]
+    json.dump(j, open(sc, "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+for ini in (B + "/user.ini", B + "/global.ini"):
+    if not os.path.exists(ini): continue
+    c = configparser.RawConfigParser(strict=False); c.optionxform = str; c.read(ini, encoding="utf-8-sig")
+    if c.has_option("BasicWindow", "ExtraBrowserDocks"):
+        try: d = [x for x in json.loads(c.get("BasicWindow", "ExtraBrowserDocks")) if x.get("title") != "Multichat"]
+        except Exception: continue
+        c.set("BasicWindow", "ExtraBrowserDocks", json.dumps(d))
+        with open(ini, "w", encoding="utf-8") as f: c.write(f, space_around_delimiters=False)
+PY2
+    yad --center --title="$T" --image=emblem-ok --button=OK --text="Social Stream Ninja se desinstaló (también sus fuentes de OBS)."; exit 0;;
   --obs)
     pgrep -x obs >/dev/null && { yad --center --title="$T" --image=dialog-warning --button=OK --text="Cierra OBS primero y vuelve a intentarlo."; exit 1; }
     s=$(yad --entry --center --width=520 --title="$T" --window-icon=noras-build-logo --image=applications-multimedia \
@@ -39,7 +64,7 @@ esc = next((x for x in src if x.get("id") == "scene" and x.get("name") == cur), 
 if esc is None: sys.exit(1)
 items = esc.setdefault("settings", {}).setdefault("items", [])
 F = [("SSN Chat en pantalla", f"{W}dock.html?session={s}&hidemenu&transparent&compact&alignbottom&fadein&showsourcename&limit=15", 800, 600, 0, 0),
-     ("SSN Voz (TTS)", f"{W}dock.html?session={s}&hidemenu&opacity=0&speech=es-ES&simpletts&ttsprovider=piper&pipervoice=es_ES-davefx-medium&volume=0.3&piperspeed=0.5", 64, 64, 0, 0),
+     ("SSN Voz (TTS)", f"{W}dock.html?session={s}&hidemenu&opacity=0&speech=es-ES&simpletts&ttsprovider=piper&pipervoice=es_ES-davefx-medium&volume=0.3&piperspeed=0.4", 64, 64, 0, 0),
      ("SSN Alertas", f"{W}multi-alerts.html?session={s}", 1920, 1080, 0, 0)]
 nid = max([i.get("id", 0) for i in items] + [0]) + 1
 for n, u, w, h, x, y in F:
