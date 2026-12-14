@@ -68,11 +68,7 @@ esc = next((x for x in src if x.get("id") == "scene" and x.get("name") == cur), 
 if esc is None: sys.exit(1)
 items = esc.setdefault("settings", {}).setdefault("items", [])
 # Filtro Nora's Build (nombres sin números, sin insultos/links/alfabetos no latinos): /usr/share/noras-build/ssn-filtro.js
-try:
-    import base64, urllib.parse as up
-    fj = open("/usr/share/noras-build/ssn-filtro.js", encoding="utf-8").read()
-    FL = "&b64js=" + up.quote(base64.b64encode(up.quote(fj, safe="-_.!~*'()").encode()).decode(), safe="")
-except OSError: FL = ""
+FL = "&js=https://cdn.jsdelivr.net/gh/Nora90w/linux-propio@4b7f46663e/ubuntu/sistema/usr/share/noras-build/ssn-filtro.js"   # por enlace: incrustado (b64js) la URL era muy larga y SSN respondía 414
 F = [("SSN Chat en pantalla", f"{W}dock.html?session={s}&hidemenu&transparent&compact&alignbottom&fadein&showsourcename&limit=15{FL}", 800, 600, 0, 0),
      ("SSN Voz (TTS)", f"{W}dock.html?session={s}&hidemenu&opacity=0&speech=es-ES&simpletts&ttsprovider=piper&pipervoice=es_ES-davefx-medium&volume=0.3&piperspeed=0.4&allowhosttts{FL}", 64, 64, 0, 0),
      ("SSN Alertas", f"{W}multi-alerts.html?session={s}", 1920, 1080, 0, 0)]
