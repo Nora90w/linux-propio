@@ -38,6 +38,8 @@ aplicar(){ local V=$1; [[ -f $V ]] || exit 1; mkdir -p "${C%/*}"; atajo
     echo "$V" > "$C"; gnome-extensions enable $HU
   else echo "$V" > "$C"; mkdir -p "${A%/*}"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"
     pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; setsid "$0" iniciar >/dev/null 2>&1 & fi; }
+pasaclic(){ python3 -c 'import ctypes as c,sys;x=c.CDLL("libX11.so.6");e=c.CDLL("libXext.so.6");x.XOpenDisplay.restype=c.c_void_p;d=x.XOpenDisplay(None);e.XShapeCombineRectangles(c.c_void_p(d),c.c_ulong(int(sys.argv[1])),2,0,0,None,0,0,0);x.XFlush(c.c_void_p(d))' "$1" 2>/dev/null; }
+pausa(){ for f in /tmp/noras-fondo-$UID-*.sock; do python3 -c 'import socket,sys;s=socket.socket(socket.AF_UNIX);s.connect(sys.argv[1]);s.send(("{\"command\":[\"set_property\",\"pause\",%s]}\n"%sys.argv[2]).encode())' "$f" "$1" 2>/dev/null; done; }
 case ${1:-elegir} in
   elegir)
     ((KDE)) && { Y --width=460 --button=OK:0 --text="En Plasma: clic derecho en el escritorio → <b>Configurar escritorio y fondo</b> → <b>Obtener complementos nuevos</b> → busca «Smart Video Wallpaper» (también se pausa al jugar)."; exit 0; }
@@ -66,13 +68,14 @@ case ${1:-elegir} in
   iniciar) exec 9>"/tmp/noras-fondo.$UID.lock"; flock -n 9 || exit 0; sleep 5
     V=$(cat "$C" 2>/dev/null); [[ -f $V ]] || exit 0
     # un mpv por pantalla, como ventana de tipo "escritorio" sobre el fondo y debajo de todas las ventanas
-    P=(); k=0   # xfdesktop sigue abierto debajo: clic derecho y escritorio funcionan (el video deja pasar los clics)
+    P=(); I=(); k=0   # xfdesktop sigue abierto debajo: clic derecho y escritorio funcionan (el video deja pasar los clics)
     while read -r g; do IFS='x+' read -r w h x y <<< "$(sed -E 's#/[0-9]+##g' <<< "$g")"
-      mpv --title=noras-fondo-$k --geometry=${w}x${h}+${x}+${y} --no-border --panscan=1 --loop=inf --no-audio --no-osc --no-input-default-bindings --hwdec=auto --really-quiet --keepaspect-window=no "$V" & P+=($!)
+      mpv --title=noras-fondo-$k --input-ipc-server=/tmp/noras-fondo-$UID-$k.sock --geometry=${w}x${h}+${x}+${y} --no-border --panscan=1 --loop=inf --no-audio --no-osc --no-input-default-bindings --hwdec=auto --really-quiet --keepaspect-window=no "$V" & P+=($!)
       for t in 1 2 3 4 5 6 7 8 9 10; do id=$(xdotool search --name "^noras-fondo-$k\$" 2>/dev/null | head -1); [[ -n $id ]] && break; sleep 0.5; done
       [[ -n $id ]] && { xprop -id $id -f _NET_WM_WINDOW_TYPE 32a -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_DESKTOP; wmctrl -i -r $id -b add,below,sticky,skip_taskbar,skip_pager 2>/dev/null; xdotool windowraise $id
-        python3 -c 'import ctypes as c,sys;x=c.CDLL("libX11.so.6");e=c.CDLL("libXext.so.6");x.XOpenDisplay.restype=c.c_void_p;d=x.XOpenDisplay(None);e.XShapeCombineRectangles(c.c_void_p(d),c.c_ulong(int(sys.argv[1])),2,0,0,None,0,0,0);x.XFlush(c.c_void_p(d))' $id; }   # sin zona de clic: los clics pasan al escritorio
-      ((k++)); done < <(xrandr --listactivemonitors | awk 'NR>1{print $3}')
-    p=0; while kill -0 ${P[0]} 2>/dev/null; do sleep 5
-      if juego; then ((p)) || { kill -STOP ${P[@]}; p=1; }; else ((p)) && { kill -CONT ${P[@]}; p=0; }; fi; done;;
+        pasaclic $id; }   # sin zona de clic: los clics pasan al escritorio
+      I+=($id); ((k++)); done < <(xrandr --listactivemonitors | awk 'NR>1{print $3}')
+    # pausa con el juego SIN congelar mpv (kill -STOP dejaba una ventana muerta encima); cada 5 s vuelve a dejar pasar los clics
+    p=0; while kill -0 ${P[0]} 2>/dev/null; do sleep 5; for id in "${I[@]}"; do pasaclic $id; done
+      if juego; then ((p)) || { pausa true; p=1; }; else ((p)) && { pausa false; p=0; }; fi; done;;
 esac
