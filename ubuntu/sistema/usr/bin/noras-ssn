@@ -90,4 +90,6 @@ esac
 [[ -x $A ]] || { bajar || { yad --center --title="$T" --image=dialog-error --button=OK --text="No se pudo descargar. Revisa tu internet."; exit 1; }
   yad --center --title="$T" --window-icon=noras-build-logo --image=applications-multimedia --button=OK --width=480 \
     --text="<b>Social Stream Ninja instalado.</b>\nInicia sesión en Kick/TikTok dentro de la app (tus datos quedan solo en este PC).\nLuego usa «Social Stream Ninja → OBS» en el menú para poner el chat en OBS."; }
-exec "$A" --no-sandbox "${@}"
+# En Wayland (GNOME/Plasma) va por XWayland: así el escritorio le pone su barra con cerrar, minimizar y maximizar
+[[ -n ${WAYLAND_DISPLAY:-} ]] && set -- --ozone-platform=x11 "$@"
+exec "$A" --no-sandbox "$@"
