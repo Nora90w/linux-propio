@@ -10,6 +10,7 @@ dpkg -l gnome-keyring 2>/dev/null | grep -q ^ii || echo LLAVERO-FUERA
 sudo PKEXEC_UID=$(id -u) /usr/bin/noras-contrasena poner no; grep -q "autologin-user=$USER" /etc/lightdm/lightdm.conf.d/60-noras-autologin.conf && sudo visudo -c >/dev/null && [ -f /etc/polkit-1/rules.d/49-noras-sin-clave.rules ] && echo NOPEDIR-OK
 sudo /usr/bin/noras-contrasena poner si; [ ! -e /etc/lightdm/lightdm.conf.d/60-noras-autologin.conf ] && [ ! -e /etc/sudoers.d/90-noras-sin-clave ] && echo PEDIR-OK
 dpkg -l obs-studio | tail -1; command -v obs >/dev/null && [ -e /usr/lib/x86_64-linux-gnu/obs-plugins/obs-browser.so ] && ls /usr/share/applications | grep -qi obs && echo OBS-OK
+P=$(ls /usr/lib/x86_64-linux-gnu/obs-plugins/*pipewire*audio*.so 2>/dev/null | head -1); echo "PLUGIN $P"; [ -n "$P" ] && ! ldd "$P" | grep -q "not found" && echo OBS-AUDIO-APP-OK
 echo "== CONVERTIR"; ffmpeg -v error -f lavfi -i testsrc=size=3840x2160:rate=60 -t 3 -pix_fmt yuv420p /tmp/4k.mp4
 o=$(noras-fondo-animado convertir /tmp/4k.mp4); r=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate -of csv=p=0 "$o"); echo "SALIDA $o $r"; [ "$r" = "1920,1080,30/1" ] && echo CONV-OK
 V=/usr/share/noras-build/fondos-animados/tux.mp4
