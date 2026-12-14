@@ -40,7 +40,17 @@ aplicar(){ local V=$1; [[ -f $V ]] || exit 1; mkdir -p "${C%/*}"; atajo
     echo "$V" > "$C"; gnome-extensions enable $HU
   else echo "$V" > "$C"; mkdir -p "${A%/*}"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"
     pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; setsid "$0" iniciar >/dev/null 2>&1 & fi; }
-pasaclic(){ python3 -c 'import ctypes as c,sys;x=c.CDLL("libX11.so.6");e=c.CDLL("libXext.so.6");x.XOpenDisplay.restype=c.c_void_p;d=x.XOpenDisplay(None);e.XShapeCombineRectangles(c.c_void_p(d),c.c_ulong(int(sys.argv[1])),2,0,0,None,0,0,0);x.XFlush(c.c_void_p(d))' "$1" 2>/dev/null; }
+pasaclic(){ python3 -c '
+import ctypes as c,sys
+x=c.CDLL("libX11.so.6");e=c.CDLL("libXext.so.6");x.XOpenDisplay.restype=c.c_void_p;d=c.c_void_p(x.XOpenDisplay(None))
+w=c.c_ulong(int(sys.argv[1]));r=c.c_ulong();pa=c.c_ulong();ch=c.c_void_p();n=c.c_uint()
+while w.value:   # la ventana y el marco que le pone el gestor de ventanas: ninguno recibe clics
+    x.XQueryTree(d,w,c.byref(r),c.byref(pa),c.byref(ch),c.byref(n))
+    if w.value==r.value: break
+    e.XShapeCombineRectangles(d,w,2,0,0,None,0,0,0)
+    if pa.value==r.value: break
+    w=c.c_ulong(pa.value)
+x.XFlush(d)' "$1" 2>/dev/null; }
 lag(){ local l n g; read -r l _ < /proc/loadavg; n=$(nproc); g=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); awk -v l=$l -v n=$n 'BEGIN{exit !(l>n*0.9)}' || [[ ${g:-0} -gt 90 ]]; }
 pausa(){ for f in /tmp/noras-fondo-$UID-*.sock; do python3 -c 'import socket,sys;s=socket.socket(socket.AF_UNIX);s.connect(sys.argv[1]);s.send(("{\"command\":[\"set_property\",\"pause\",%s]}\n"%sys.argv[2]).encode())' "$f" "$1" 2>/dev/null; done; }
 case ${1:-elegir} in
