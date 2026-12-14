@@ -1,0 +1,10 @@
+#!/bin/bash
+# Instala el plugin de OBS "Audio por aplicación" (PipeWire, dimtpap/obs-pipewire-audio-capture) para todo el equipo.
+# El de Ubuntu no sirve con OBS 33 del PPA (apt lo quita). Uso: noras-obs-audio-app [RAIZ]
+R=${1:-}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+U=$(curl -fsSL -m 30 https://api.github.com/repos/dimtpap/obs-pipewire-audio-capture/releases/latest | grep -oE 'https://[^"]+\.tar\.gz' | grep -vi source | head -1)
+[[ -n $U ]] && curl -fsSL -m 120 "$U" | tar -xz -C "$T" || { echo "Audio por app: no se pudo descargar"; exit 1; }
+S=$(find "$T" -name '*.so' | grep -i pipewire | head -1); [[ -n $S ]] || { echo "Audio por app: sin .so"; exit 1; }
+install -Dm644 "$S" "$R/usr/lib/x86_64-linux-gnu/obs-plugins/$(basename "$S")"
+D=$(find "$T" -type d -name data | head -1); [[ -n $D ]] && { mkdir -p "$R/usr/share/obs/obs-plugins/$(basename "$S" .so)"; cp -r "$D"/. "$R/usr/share/obs/obs-plugins/$(basename "$S" .so)/"; }
+echo "Audio por app: $(basename "$S") ($U)"

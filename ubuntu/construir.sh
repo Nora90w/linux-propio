@@ -81,7 +81,8 @@ gh_deb(){ curl -fsSL "https://api.github.com/repos/$1/releases/latest" | grep -o
 for x in "Aitum/obs-vertical-canvas|ubuntu-26\.04\.deb|linux-gnu\.deb" "Aitum/obs-aitum-multistream|linux-gnu\.deb|x" "FiniteSingularity/obs-composite-blur|x86_64-linux-gnu\.deb|x"; do
   IFS='|' read -r r a b <<< "$x"; u=$(gh_deb "$r" "$a"); [[ -n $u ]] || u=$(gh_deb "$r" "$b")
   [[ -n $u ]] && curl -fsSL "$u" -o /tmp/pl.deb && dpkg-deb -x /tmp/pl.deb "$CH" && echo "Plugin OBS: $r" || echo "AVISO: plugin $r no se instaló"; done
-ls "$CH/usr/lib/x86_64-linux-gnu/obs-plugins/" | grep -iE "vertical|aitum|blur" || true
+bash "$R"/sistema/usr/lib/noras-build/noras-obs-audio-app "$CH" || echo "AVISO: audio por aplicación de OBS no se instaló"   # OBS 33 quita el de Ubuntu
+ls "$CH/usr/lib/x86_64-linux-gnu/obs-plugins/" | grep -iE "vertical|aitum|blur|pipewire" || true
 
 # OBS + NVIDIA: captura NvFBC (plugin obs-nvfbc + parche keylase que se aplica al instalar si hay NVIDIA).
 # No toca el juego (no se inyecta como obs-vkcapture): el anticheat no lo ve.
