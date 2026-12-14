@@ -7,12 +7,13 @@
 # noras-ssn --version  versión nueva disponible (para Nora's Update) ; --actualizar  baja la nueva
 export NO_AT_BRIDGE=1
 D=$HOME/.local/share/noras-build/ssn; A=$D/SocialStreamNinja.AppImage; T="Social Stream Ninja"
-ult(){ curl -fsSL -m 15 https://api.github.com/repos/steveseguin/social_stream/releases/latest; }
+ult(){ curl -fsSL --retry 3 -m 20 https://api.github.com/repos/steveseguin/social_stream/releases/latest; }
 bajar(){ local j u v; j=$(ult) || return 1
   u=$(grep -oE 'https://[^"]*[Ll]inux[^"]*\.AppImage' <<<"$j" | grep -v arm | head -1); [[ -z $u ]] && u=$(grep -oE 'https://[^"]*\.AppImage' <<<"$j" | grep -vi arm | head -1)
   v=$(grep -m1 -oE '"tag_name": *"[^"]*' <<<"$j" | grep -oE '[^"]*$'); [[ -n $u ]] || return 1; mkdir -p "$D"
   curl -fL --progress-bar "$u" -o "$A.tmp" 2>&1 | stdbuf -oL tr '\r' '\n' | stdbuf -oL grep -oE '[0-9]+(\.[0-9])?%' | stdbuf -oL tr -d '%' |
     yad --progress --auto-close --no-buttons --center --width=420 --title="$T" --window-icon=noras-build-logo --text="<b>Descargando Social Stream Ninja…</b>"
+  local rc=${PIPESTATUS[0]}; [[ $rc = 0 ]] || { rm -f "$A.tmp"; return 1; }
   [[ -s $A.tmp ]] && mv "$A.tmp" "$A" && chmod +x "$A" && echo "$v" > "$D/VERSION"; }
 case $1 in
   --version) v=$(ult | grep -m1 -oE '"tag_name": *"[^"]*' | grep -oE '[^"]*$'); [[ -e $A && -n $v && $v != "$(cat "$D/VERSION" 2>/dev/null)" ]] && echo "$v"; exit 0;;
