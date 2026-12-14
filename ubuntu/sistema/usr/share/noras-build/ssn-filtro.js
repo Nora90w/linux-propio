@@ -15,9 +15,12 @@
 	(q.get("nfpalabras") || "").split(",").forEach(function (w) { w = w.trim().toLowerCase(); if (w) MALAS.push(w); });
 	var NO_LATINO = /[Ͱ-ϿЀ-ԯ԰-֏֐-׿؀-ۿ܀-ࣿऀ-෿฀-࿿က-႟Ⴀ-ჿᄀ-ᇿሀ-᎟ក-៿぀-ヿ㄀-ㇿ㐀-鿿가-힯יִ-﷿ﹰ-﻿]/;
 	var LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|gg|ly|ru|xyz|io|tv|me|co|link|site|shop|click)\b|discord\.gg)/i;
+	var FANCY = {"ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ꜰ": "f", "ɢ": "g", "ʜ": "h", "ɪ": "i", "ᴊ": "j", "ᴋ": "k", "ʟ": "l", "ᴍ": "m", "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ǫ": "q", "ʀ": "r", "ꜱ": "s", "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z", "ᗩ": "A", "ᗷ": "B", "ᑕ": "C", "ᗪ": "D", "ᗴ": "E", "ᖴ": "F", "ᘜ": "G", "ᕼ": "H", "ᒍ": "J", "ᒪ": "L", "ᗰ": "M", "ᑎ": "N", "ᑭ": "P", "ᑫ": "Q", "ᖇ": "R", "ᔕ": "S", "ᑌ": "U", "ᐯ": "V", "ᗯ": "W", "᙭": "X", "ᘔ": "Z", "Λ": "A", "ß": "B", "Ɛ": "E", "Ŧ": "T", "Ø": "O", "ø": "o", "Ð": "D", "đ": "d", "ħ": "h", "ł": "l", "Ł": "L", "ŧ": "t", "ƒ": "f", "Ƒ": "F", "ɐ": "a", "ǝ": "e", "ɹ": "r", "ʇ": "t", "ʎ": "y", "ɯ": "m"};
+	function fancy(t) { return String(t || "").normalize("NFKC").replace(/[\s\S]/gu, function (c) { return FANCY[c] || c; }); }
+	function limpio(t) { t = String(t || "").normalize("NFKC"); return t.replace(/[\s\S]/gu, function (c) { return FANCY[c] || c; }).normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC"); }
 	function plano(h) { var d = document.createElement("div"); d.innerHTML = String(h || ""); return d.textContent || ""; }
 	function norm(t) {
-		return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+		return limpio(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
 			.replace(/[0]/g, "o").replace(/[1!|]/g, "i").replace(/3/g, "e").replace(/[4@]/g, "a").replace(/[5$]/g, "s").replace(/7/g, "t")
 			.replace(/[^a-zñ]+/g, " ").replace(/(.)\1{2,}/g, "$1$1");
 	}
@@ -37,7 +40,7 @@
 	}
 	function nombre(n) {
 		var L = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "9": "g" };
-		var t = plano(n).normalize("NFKC").replace(/([A-Za-z])([0134579]+)(?=[A-Za-z])/g, function (m, a, d) { return a + d.replace(/./g, function (c) { return L[c]; }); }).replace(/[^A-Za-zÀ-ÖØ-öø-ÿÑñ ]+/g, " ").replace(/\s+/g, " ").trim();
+		var t = limpio(plano(n)).replace(/([A-Za-z])([0134579]+)(?=[A-Za-z])/g, function (m, a, d) { return a + d.replace(/./g, function (c) { return L[c]; }); }).replace(/[^A-Za-zÀ-ÖØ-öø-ÿÑñ ]+/g, " ").replace(/\s+/g, " ").trim();
 		return t.length >= 2 ? t : "";
 	}
 	window.norasFiltro = { malo: malo, nombre: nombre };
@@ -49,6 +52,7 @@
 			TTS.speechMeta = function (data, allow) {
 				if (data && !data.hasDonation && malo(data.chatmessage)) return;
 				if (data && data.chatname && on("nfnombres")) { data = Object.assign({}, data); data.chatname = nombre(data.chatname); }
+				if (data && data.chatmessage && on("nfnombres")) { data = Object.assign({}, data); data.chatmessage = fancy(data.chatmessage); }
 				return orig.apply(this, [data].concat([].slice.call(arguments, 1)));
 			};
 			TTS.speechMeta.noras = 1; listo++;
