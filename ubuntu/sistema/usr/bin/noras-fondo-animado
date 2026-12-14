@@ -12,7 +12,9 @@ atajo(){ # Win+Shift+F = quitar el fondo animado (por si algo se pega)
     K="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$B/noras-fondo/"; L=$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)
     [[ $L == *noras-fondo* ]] || { [[ $L == *"[]"* || $L == "@as []" ]] && L="['$B/noras-fondo/']" || L="${L%]}, '$B/noras-fondo/']"; gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$L"; }
     gsettings set "$K" name 'Quitar fondo animado'; gsettings set "$K" command 'noras-fondo-animado quitar'; gsettings set "$K" binding '<Super><Shift>f'
-  elif ! ((KDE)); then xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Super><Shift>f' -n -t string -s 'noras-fondo-animado quitar' 2>/dev/null; fi; }
+  elif ! ((KDE)); then xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Super><Shift>f' -n -t string -s 'noras-fondo-animado quitar' 2>/dev/null; xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Super><Shift>p' -n -t string -s 'noras-fondo-animado pausar' 2>/dev/null; fi
+  if ((GN)); then L=$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings); grep -q noras-fondo-p <<<"$L" || { L=${L%]*}; [[ $L == *\'* ]] && L="$L, " || L="["; gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$L'/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/noras-fondo-p/']"; }
+    K2="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/noras-fondo-p/"; gsettings set "$K2" name 'Pausar fondo animado'; gsettings set "$K2" command 'noras-fondo-animado pausar'; gsettings set "$K2" binding '<Super><Shift>p'; fi; }
 quitar(){ rm -f "$C" "$A"
   if ((GN)); then gnome-extensions disable $HU 2>/dev/null; pkill -f 'hanabi.*renderer' 2>/dev/null
   else pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; pgrep -x xfdesktop >/dev/null || (setsid xfdesktop >/dev/null 2>&1 &); fi; }
@@ -39,6 +41,7 @@ aplicar(){ local V=$1; [[ -f $V ]] || exit 1; mkdir -p "${C%/*}"; atajo
   else echo "$V" > "$C"; mkdir -p "${A%/*}"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"
     pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; setsid "$0" iniciar >/dev/null 2>&1 & fi; }
 pasaclic(){ python3 -c 'import ctypes as c,sys;x=c.CDLL("libX11.so.6");e=c.CDLL("libXext.so.6");x.XOpenDisplay.restype=c.c_void_p;d=x.XOpenDisplay(None);e.XShapeCombineRectangles(c.c_void_p(d),c.c_ulong(int(sys.argv[1])),2,0,0,None,0,0,0);x.XFlush(c.c_void_p(d))' "$1" 2>/dev/null; }
+lag(){ local l n g; read -r l _ < /proc/loadavg; n=$(nproc); g=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); awk -v l=$l -v n=$n 'BEGIN{exit !(l>n*0.9)}' || [[ ${g:-0} -gt 90 ]]; }
 pausa(){ for f in /tmp/noras-fondo-$UID-*.sock; do python3 -c 'import socket,sys;s=socket.socket(socket.AF_UNIX);s.connect(sys.argv[1]);s.send(("{\"command\":[\"set_property\",\"pause\",%s]}\n"%sys.argv[2]).encode())' "$f" "$1" 2>/dev/null; done; }
 case ${1:-elegir} in
   elegir)
@@ -66,6 +69,10 @@ case ${1:-elegir} in
   probar) aplicar "$2" && confirmar;;
   convertir) conv "$2" >/dev/null && salida "$2";;
   quitar) quitar;;
+  pausar) M=/tmp/noras-fondo-$UID.manual   # alterna pausa a mano (si da lag); el video sigue debajo y los clics pasan
+    if ((GN)); then if gnome-extensions info $HU | grep -qiE 'state: *(ENABLED|ACTIVE)'; then gnome-extensions disable $HU; notify-send -i media-playback-pause "Fondo animado" "En pausa"; else gnome-extensions enable $HU; notify-send -i media-playback-start "Fondo animado" "Reanudado"; fi
+    elif [[ -e $M ]]; then rm -f $M; pausa false; notify-send -i media-playback-start "Fondo animado" "Reanudado"
+    else touch $M; pausa true; notify-send -i media-playback-pause "Fondo animado" "En pausa (vuelve a apretar Win+Shift+P para seguir)"; fi;;
   iniciar) exec 9>"/tmp/noras-fondo.$UID.lock"; flock -n 9 || exit 0; sleep 5
     V=$(cat "$C" 2>/dev/null); [[ -f $V ]] || exit 0
     # un mpv por pantalla, como ventana de tipo "escritorio" sobre el fondo y debajo de todas las ventanas
@@ -78,5 +85,5 @@ case ${1:-elegir} in
       I+=($id); ((k++)); done < <(xrandr --listactivemonitors | awk 'NR>1{print $3}')
     # pausa con el juego SIN congelar mpv (kill -STOP dejaba una ventana muerta encima); cada 5 s vuelve a dejar pasar los clics
     p=0; while kill -0 ${P[0]} 2>/dev/null; do sleep 5; for id in "${I[@]}"; do pasaclic $id; done
-      if juego; then ((p)) || { pausa true; p=1; }; else ((p)) && { pausa false; p=0; }; fi; done;;
+      if juego || [[ -e /tmp/noras-fondo-$UID.manual ]] || lag; then ((p)) || { pausa true; p=1; }; else ((p)) && { pausa false; p=0; }; fi; done;;
 esac

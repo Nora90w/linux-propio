@@ -5,8 +5,12 @@ Comment=Video de fondo de pantalla (se pausa al jugar). Win+Shift+F lo quita.
 Exec=noras-fondo-animado
 Icon=preferences-desktop-wallpaper
 Categories=Settings;DesktopSettings;
-Actions=quitar;
+Actions=pausar;quitar;
 
 [Desktop Action quitar]
 Name=Quitar fondo animado
 Exec=noras-fondo-animado quitar
+
+[Desktop Action pausar]
+Name=Pausar / reanudar fondo animado (Win+Shift+P)
+Exec=noras-fondo-animado pausar
