@@ -28,7 +28,12 @@ if [ -n "$U" ] && [ "$U" != root ]; then H=$(getent passwd "$U" | cut -d: -f6); 
   R="sudo -u $U DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$I/bus"
   for d in "$E"/noras-fondo-animado.desktop "$E"/*obs*.desktop; do [ -e "$d" ] && $R gio set "$d" metadata::trusted true 2>/dev/null; done; true
   $R gnome-extensions list --enabled 2>/dev/null | grep -q dash-to-dock || $R gnome-extensions enable ubuntu-dock@ubuntu.com 2>/dev/null || true
+  # Alt + arrastrar libre (recortar en OBS); mover ventanas con Win + arrastrar
+  $R gsettings set org.gnome.desktop.wm.preferences mouse-button-modifier '<Super>' 2>/dev/null || true
+  command -v xfconf-query >/dev/null && { $R xfconf-query -c xfwm4 -p /general/easy_click -n -t string -s none 2>/dev/null || true; }
+  command -v kwriteconfig6 >/dev/null && { $R kwriteconfig6 --file kwinrc --group MouseBindings --key CommandAllKey Meta; $R qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || $R dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true; }
   $R gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$($R gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)" 2>/dev/null || true
 fi
 echo "Para que NUNCA pida contraseña: abre la app «Contraseña» y elige «No pedir»."
+echo "Alt + arrastrar ya queda libre para OBS (mover ventanas: Win + arrastrar)."
 echo "LISTO. Abre «Fondo animado» desde el menú o el escritorio. Si algo se pega: Win+Shift+F lo quita."
