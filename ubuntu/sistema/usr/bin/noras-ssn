@@ -74,7 +74,7 @@ try:
     FL = "&b64js=" + up.quote(base64.b64encode(up.quote(fj, safe="-_.!~*'()").encode()).decode(), safe="")
 except OSError: FL = ""
 F = [("SSN Chat en pantalla", f"{W}dock.html?session={s}&hidemenu&transparent&compact&alignbottom&fadein&showsourcename&limit=15{FL}", 800, 600, 0, 0),
-     ("SSN Voz (TTS)", f"{W}dock.html?session={s}&hidemenu&opacity=0&speech=es-ES&simpletts&ttsprovider=piper&pipervoice=es_ES-davefx-medium&volume=0.3&piperspeed=0.4{FL}", 64, 64, 0, 0),
+     ("SSN Voz (TTS)", f"{W}dock.html?session={s}&hidemenu&opacity=0&speech=es-ES&simpletts&ttsprovider=piper&pipervoice=es_ES-davefx-medium&volume=0.3&piperspeed=0.4&allowhosttts{FL}", 64, 64, 0, 0),
      ("SSN Alertas", f"{W}multi-alerts.html?session={s}", 1920, 1080, 0, 0)]
 nid = max([i.get("id", 0) for i in items] + [0]) + 1
 for n, u, w, h, x, y in F:
