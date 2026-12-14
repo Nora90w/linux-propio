@@ -1,5 +1,5 @@
 name: ISO Nora's Build (Ubuntu 26.04 LTS)
-# ISO compacta, instala SIN internet, escritorio a elegir (XFCE o Plasma). Sube UN archivo a SourceForge.
+# ISO compacta, instala SIN internet, escritorio a elegir (XFCE o Plasma). Sube UN archivo a SourceForge. GNOME con fondo animado (Hanabi).
 on:
   push:
     branches: [claude/project-thread-qmls0i, claude/project-thread-g2g6x7, main]
