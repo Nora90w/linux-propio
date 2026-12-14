@@ -26,6 +26,6 @@ jobs:
           j["shell-version"]=sv; json.dump(j,open(p,"w"),indent=2); print(j)
           PY2
           find "$E" | head -60; tar -czf /tmp/hanabi.tgz -C "$(dirname "$E")" "$(basename "$E")"; ls -la /tmp/hanabi.tgz
-          gh release delete hanabi-gnome -y --cleanup-tag 2>/dev/null || true
-          gh release create hanabi-gnome /tmp/hanabi.tgz --title "Hanabi para Nora's Build" --notes "Fondo animado (video) para GNOME, compilado desde jeffshee/gnome-ext-hanabi. Lo instala la app Fondo animado." --target "${GITHUB_SHA}"
+          gh release delete -R "$GITHUB_REPOSITORY" hanabi-gnome -y --cleanup-tag 2>/dev/null || true
+          gh release create -R "$GITHUB_REPOSITORY" hanabi-gnome /tmp/hanabi.tgz --title "Hanabi para Nora's Build" --notes "Fondo animado (video) para GNOME, compilado desde jeffshee/gnome-ext-hanabi. Lo instala la app Fondo animado." --target "${GITHUB_SHA}"
 # compila Hanabi (TypeScript→JS con esbuild) para GNOME 50
