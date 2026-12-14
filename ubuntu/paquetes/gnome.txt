@@ -15,7 +15,6 @@ ptyxis
 xdg-desktop-portal-gnome
 gnome-shell-extension-prefs
 gnome-shell-extension-manager
-gnome-keyring
 gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
 gstreamer1.0-gl

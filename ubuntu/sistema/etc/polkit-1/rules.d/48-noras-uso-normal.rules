@@ -1,0 +1,20 @@
+// Nora's Build: el usuario principal (grupo sudo, sentado en el PC) no escribe contraseña para el uso normal,
+// como en Windows: discos y USB, red y wifi, bluetooth, energía, apagar/reiniciar, fecha/idioma, Flatpak y las apps de Nora's Build.
+// Lo demás (instalar .deb, cambiar usuarios, etc.) sigue pidiéndola, salvo que elija "No pedir" en la app Contraseña.
+polkit.addRule(function(a, s) {
+  if (!(s.isInGroup("sudo") && s.local && s.active)) return;
+  var id = a.id;
+  var libres = ["org.freedesktop.udisks2.", "org.freedesktop.NetworkManager.", "org.freedesktop.ModemManager1.", "org.bluez.", "org.blueman.",
+    "net.hadess.PowerProfiles.", "org.freedesktop.UPower.", "org.freedesktop.timedate1.", "org.freedesktop.locale1.", "org.freedesktop.hostname1.",
+    "org.freedesktop.Flatpak.", "org.freedesktop.fwupd.", "org.freedesktop.bolt.", "org.freedesktop.color-manager.", "org.freedesktop.RealtimeKit1.",
+    "org.freedesktop.login1.reboot", "org.freedesktop.login1.power-off", "org.freedesktop.login1.suspend", "org.freedesktop.login1.hibernate",
+    "org.freedesktop.login1.set-reboot-to-firmware-setup", "org.freedesktop.login1.set-wall-message", "org.gnome.controlcenter.datetime.",
+    "org.gnome.settings-daemon.plugins.power.", "org.kde.powerdevil.", "org.kde.kcontrol.kcmclock.", "org.xfce.power."];
+  for (var i = 0; i < libres.length; i++) if (id.indexOf(libres[i]) == 0) return polkit.Result.YES;
+  if (id == "org.freedesktop.policykit.exec") {
+    var p = a.lookup("program") || "";
+    if (/noras-(contrasena|desinstalar|instalar-deb)$/.test(p)) return;   // esto sí pide clave (podría quitar la seguridad o programas)
+    if (/^\/usr\/(bin|local\/bin)\/noras-[a-z0-9-]+$/.test(p) || /^\/usr\/lib\/noras-build\/[a-z0-9-]+$/.test(p) || p == "/usr/bin/localectl" || p == "/usr/bin/preparar-fortnite")
+      return polkit.Result.YES;
+  }
+});
