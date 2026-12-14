@@ -1,0 +1,27 @@
+#!/bin/bash
+# Prueba del arreglo de Fondo animado dentro de la live (usuario nora). Uso: bash probar-vm.sh SHA
+S=$1; for i in $(seq 60); do pgrep -x xfce4-panel >/dev/null && break; sleep 5; done; sleep 20; export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority
+echo "== ARREGLO"; curl -fsSL "https://raw.githubusercontent.com/Nora90w/linux-propio/$S/arreglos/fondo-animado.sh" | sudo bash; echo "ARREGLO-RC=$?"
+gst-inspect-1.0 avdec_h264 >/dev/null 2>&1 && gst-inspect-1.0 gtk4paintablesink >/dev/null 2>&1 && echo CODEC-OK
+[ -f /usr/share/applications/noras-fondo-animado.desktop ] && echo MENU-OK; ls ~/Escritorio ~/Desktop 2>/dev/null | grep -q noras-fondo-animado && echo ESCRITORIO-OK
+sudo -n true 2>&1 | grep -qi timestamp || echo SUDO-OK
+echo "== CONVERTIR"; ffmpeg -v error -f lavfi -i testsrc=size=3840x2160:rate=60 -t 3 -pix_fmt yuv420p /tmp/4k.mp4
+o=$(noras-fondo-animado convertir /tmp/4k.mp4); r=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate -of csv=p=0 "$o"); echo "SALIDA $o $r"; [ "$r" = "1920,1080,30/1" ] && echo CONV-OK
+V=/usr/share/noras-build/fondos-animados/tux.mp4
+echo "== XFCE"; ( noras-fondo-animado probar $V >/dev/null 2>&1 & ); sleep 12
+pgrep -f "mpv --title=noras-fondo" >/dev/null && echo XFCE-VIDEO-OK; pgrep -f "yad.*hacer clic" >/dev/null && echo XFCE-PREGUNTA-OK
+xdotool mousemove 400 400 click 3; sleep 2; xdotool search --class xfdesktop >/dev/null && echo XFCE-CLIC-PASA; xdotool key Escape
+sleep 32; pgrep -f "mpv --title=noras-fondo" >/dev/null || echo XFCE-REVIERTE-OK
+noras-fondo-animado aplicar $V; sleep 10; noras-fondo-animado quitar; sleep 3; pgrep -f "mpv --title=noras-fondo" >/dev/null || echo XFCE-QUITAR-OK
+echo "== GNOME"; printf "[Seat:*]\nautologin-user=$USER\nautologin-session=ubuntu\n" | sudo tee /etc/lightdm/lightdm.conf.d/99-prueba.conf >/dev/null; sudo systemctl restart lightdm
+for i in $(seq 60); do pgrep -x gnome-shell >/dev/null && break; sleep 5; done; sleep 60; P=$(pgrep -x gnome-shell | head -1)
+eval "$(tr "\0" "\n" < /proc/$P/environ | grep -E "^(WAYLAND_DISPLAY|DISPLAY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|XDG_SESSION_TYPE|XDG_CURRENT_DESKTOP)=" | sed "s/^/export /")"
+H=hanabi-extension@jeffshee.github.io; on(){ gnome-extensions info $H | grep -qiE "state: *(ENABLED|ACTIVE)"; }
+gnome-extensions list --enabled | grep -q ubuntu-dock && echo GNOME-DOCK-OK
+( noras-fondo-animado probar $V >/dev/null 2>&1 & ); sleep 15; on && echo GNOME-VIDEO-OK; pgrep -f 'hanabi.*renderer' >/dev/null && echo GNOME-RENDERER-OK; pgrep -f "yad.*hacer clic" >/dev/null && echo GNOME-PREGUNTA-OK
+sleep 32; on || echo GNOME-REVIERTE-OK; sleep 3; pgrep -f 'hanabi.*renderer' >/dev/null || echo GNOME-RENDERER-CERRADO
+noras-fondo-animado aplicar $V; sleep 12; on && noras-fondo-animado quitar; sleep 4; on || echo GNOME-QUITAR-OK
+gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings | grep -q noras-fondo && echo GNOME-ATAJO-OK
+timeout 10 noras-captura; [ $? = 124 ] && echo CAPTURA-ABRE
+journalctl --user -b --no-pager 2>/dev/null | grep -iE "hanabi|gst" | tail -8
+echo "== FIN"
