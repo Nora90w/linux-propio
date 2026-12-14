@@ -48,7 +48,7 @@ jobs:
           { curl -fsSL https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/main || curl -fsSL https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/master; } | tar -xz -C h --strip-components=1
           cd h; ls; cat package.json 2>/dev/null | head -40; grep -rn "tsc\|typescript\|npx\|npm" meson.build src/meson.build 2>/dev/null | head
           sudo apt-get install -y -qq meson ninja-build gettext libglib2.0-dev-bin >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq meson ninja-build gettext libglib2.0-dev-bin >/dev/null; }
-          [ -f package.json ] && npm install --no-audit --no-fund; export PATH=$PWD/node_modules/.bin:$PATH
+          [ -f package.json ] && npm install --no-audit --no-fund && npm run build; export PATH=$PWD/node_modules/.bin:$PATH
           meson setup build --prefix=/tmp/hinst && meson compile -C build && meson install -C build
           E=$(find /tmp/hinst -type d -name 'hanabi-extension@*' | head -1); [ -f "$E/extension.js" ]
           mkdir -p "$E/schemas"; cp $(find /tmp/hinst -name '*hanabi*.gschema.xml') "$E/schemas/" 2>/dev/null; glib-compile-schemas "$E/schemas"
