@@ -18,6 +18,7 @@ if [[ ! -e $C/gnome-listo ]]; then
   # Teclado: el del equipo (latam/es/us/gb)
   L=$(localectl status 2>/dev/null | awk -F': ' '/X11 Layout/{print $2}' | cut -d, -f1); [[ -n $L ]] && gsettings set org.gnome.desktop.input-sources sources "[('xkb', '$L')]"
   touch "$C/gnome-listo"; fi
+gnome-extensions list --enabled 2>/dev/null | grep -q dash-to-dock || gnome-extensions enable ubuntu-dock@ubuntu.com 2>/dev/null
 j=0
 while sleep 5; do
   if juego; then ((j)) && continue; j=1

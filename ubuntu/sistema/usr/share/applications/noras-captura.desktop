@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Captura de pantalla
+Comment=Recorte, ventana o pantalla completa (Impr o Win+Shift+S)
+Exec=noras-captura
+Icon=applets-screenshooter
+Categories=Utility;

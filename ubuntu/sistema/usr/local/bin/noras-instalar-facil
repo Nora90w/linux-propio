@@ -92,8 +92,9 @@ else
     x:bitlocker) Y --image=dialog-information --text="<b>Windows tiene BitLocker</b> (disco cifrado): así no se puede achicar.\n\nEn Windows: busca «Administrar BitLocker» → <b>Desactivar BitLocker</b>, espera que termine y vuelve a abrir este instalador." --button=Volver; exec "$0";;
     x:*) Y --image=dialog-information --text="Esa partición no tiene espacio libre suficiente.\nLibera espacio en Windows (borra o mueve archivos) o elige otra opción." --button=Volver; exec "$0";; esac
   MX=$(tam_max "$DEST"); G=$((MX/1024)); case $DEST in partirwin:*|partir:*) UT="\n<b>Ahora:</b> $(barra "${DEST#*:}" "$(lsblk -dnro FSTYPE "${DEST#*:}")")";; *) UT="";; esac
-  TAM=$(Y --form --text="<b>¿Cuánto espacio le das a Nora's Build?</b>$UT\nPuedes darle de <b>30</b> a <b>$G GB</b>. Lo que sobre queda libre." \
-       --field="Tamaño (GB):SCL" "$G!30..$G!1" --button=Siguiente:0 --button=Cancelar:1) || exit 0; TAM=$(( ${TAM%%[.,|]*} * 1024 )); ((TAM > MX)) && TAM=$MX
+  MN=40; ((G < 60)) && MN=30; RC=$((G < 150 ? G : 150))
+  TAM=$(Y --form --text="<b>¿Cuánto espacio le das a Nora's Build?</b>$UT\nEs el tamaño <b>TOTAL</b> de Nora's Build: sistema, 3 escritorios, programas y juegos.\nFortnite solo ocupa unos 40 GB, así que se recomiendan <b>100 GB o más</b>.\nPuedes darle de <b>$MN</b> a <b>$G GB</b>. Lo que sobre queda libre." \
+       --field="Tamaño TOTAL (GB):SCL" "$RC!$MN..$G!1" --button=Siguiente:0 --button=Cancelar:1) || exit 0; TAM=$(( ${TAM%%[.,|]*} * 1024 )); ((TAM > MX)) && TAM=$MX
   F=$(Y --form --text="<b>Tu cuenta</b>" --field="Tu nombre" --field="Usuario (minúsculas, sin espacios)" --field="Contraseña:H" --field="Repite la contraseña:H" \
        --field="Nombre del equipo" --field="Escritorio:CB" "" "" "" "" noras-pc 'XFCE (recomendado para jugar)!GNOME con dock de Ubuntu (uso diario)!Plasma' --button=Instalar:0 --button=Cancelar:1) || exit 0
   IFS='|' read -r NOM U PW PW2 EQ ESC <<< "$F"; case $ESC in Plasma) ESC=plasma;; GNOME*) ESC=gnome;; *) ESC=xfce;; esac

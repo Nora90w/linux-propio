@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+# Nora's Build: captura de pantalla (recorte, ventana o pantalla) en XFCE, GNOME y Plasma. Atajos: Impr y Win+Shift+S.
+case ${XDG_CURRENT_DESKTOP:-} in
+  *XFCE*) exec xfce4-screenshooter -r -c;;
+  *KDE*) command -v spectacle >/dev/null && exec spectacle -r;;
+esac
+# GNOME y Plasma sin Spectacle: la herramienta de captura del propio escritorio (portal)
+exec gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop \
+  --method org.freedesktop.portal.Screenshot.Screenshot "" "{'interactive': <true>}" >/dev/null

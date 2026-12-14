@@ -135,13 +135,17 @@ en glib-compile-schemas /usr/share/glib-2.0/schemas
 cp "$CH/usr/lib/os-release" "$CH/usr/lib/os-release.distrib"; en dpkg-divert --local --no-rename --divert /usr/lib/os-release.distrib --add /usr/lib/os-release
 sed -e 's/^NAME=.*/NAME="Nora'"'"'s Build"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Nora'"'"'s Build 26.04 LTS"/' \
     "$CH/usr/lib/os-release.distrib" > "$CH/usr/lib/os-release"
+en dpkg-divert --local --rename --add /etc/issue   # así base-files no pregunta por /etc/issue al actualizar
 echo "Nora's Build 26.04 LTS \\n \\l" > "$CH/etc/issue"
 
 # Escritorio moderno de fábrica en XFCE: Orchis oscuro (si el paquete trae otro nombre, queda Greybird-dark)
 for t in Orchis-Dark-Compact Orchis-Dark; do [[ -d $CH/usr/share/themes/$t ]] && { sed -i "s|\"ThemeName\" type=\"string\" value=\"[^\"]*\"|\"ThemeName\" type=\"string\" value=\"$t\"|" "$CH/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"; echo "Tema XFCE: $t"; break; }; done
 ls "$CH/usr/share/themes" | tr '\n' ' '; echo
 # Contraseña como Windows: sudo la recuerda 30 min en todas las terminales (la opción "no pedir" se activa en la app Contraseña)
-printf 'Defaults timestamp_type=global,timestamp_timeout=30\n' > "$CH/etc/sudoers.d/10-noras-tiempo"; chmod 440 "$CH/etc/sudoers.d/10-noras-tiempo"
+printf 'Defaults timestamp_timeout=30\n' > "$CH/etc/sudoers.d/10-noras-tiempo"; chmod 440 "$CH/etc/sudoers.d/10-noras-tiempo"
+# Brave sin pedir el llavero al abrir
+mkdir -p "$CH/etc/skel/.config"; echo "--password-store=basic" > "$CH/etc/skel/.config/brave-flags.conf"
+sed -i "s|^Exec=/usr/bin/brave-browser-stable|Exec=/usr/bin/brave-browser-stable --password-store=basic|" "$CH"/usr/share/applications/brave-browser*.desktop 2>/dev/null || true
 # Terminal moderna: prompt simple con color (usuario · carpeta ❯)
 printf '%s\n' "PS1='\\[\\e[38;5;111m\\]\\u\\[\\e[0m\\] \\[\\e[38;5;250m\\]\\w\\[\\e[0m\\] \\[\\e[38;5;141m\\]❯\\[\\e[0m\\] '" >> "$CH/etc/skel/.bashrc"
 # Idioma y teclado por defecto: español latinoamericano (el instalador deja elegir)

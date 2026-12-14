@@ -1,38 +1,68 @@
 #!/bin/bash
-# Nora's Build: fondo de pantalla animado (video en bucle, sin sonido) en XFCE y GNOME. Se PAUSA solo al jugar (0 % de GPU) y sigue al salir.
-# Uso: noras-fondo-animado [elegir|iniciar|quitar|aplicar VIDEO]
-C=$HOME/.config/noras-build/fondo-animado; A=$HOME/.config/autostart/noras-fondo-animado.desktop
-HU=hanabi-extension@jeffshee.github.io
+# Nora's Build: Fondo animado (video en bucle, sin sonido) en XFCE y GNOME. Se PAUSA solo al jugar y sigue al salir.
+# Seguro: al ponerlo pregunta "¿Puedes hacer clic?"; si no respondes en 20 s se quita solo. Atajo de emergencia: Win+Shift+F lo quita.
+# Uso: noras-fondo-animado [elegir|aplicar VIDEO|probar VIDEO|convertir VIDEO|quitar|iniciar]
+C=$HOME/.config/noras-build/fondo-animado; A=$HOME/.config/autostart/noras-fondo-animado.desktop; T="Fondo animado"
+HU=hanabi-extension@jeffshee.github.io; GN=0; [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] && GN=1; KDE=0; [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && KDE=1
+Y(){ yad --title="$T" --window-icon=preferences-desktop-wallpaper --center "$@"; }
 hext(){ for d in "$HOME/.local/share/gnome-shell/extensions/$HU" "/usr/share/gnome-shell/extensions/$HU"; do [[ -f $d/metadata.json ]] && { echo "$d"; return 0; }; done; return 1; }
-hanabi(){ local E S=org.gnome.shell.extensions.hanabi-extension k; E=$(hext) || return 1; gs(){ gsettings --schemadir "$E/schemas" "$@"; }   # GNOME: video con Hanabi
-  k=$(gs list-keys $S 2>/dev/null | grep -iE 'video.?path|^video$' | head -1); [[ -n $k ]] && gs set $S "$k" "$1"
-  for k in mute pause-on-maximize-or-fullscreen pause-on-fullscreen; do gs writable $S $k >/dev/null 2>&1 && gs set $S $k true; done
-  gnome-extensions enable $HU; echo "$1" > "$C"; }
 juego(){ pgrep -af 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope|\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EpicOnlineServices|EasyAntiCheat|services\.exe|explorer\.exe|winedevice|wineserver|svchost|rpcss|plugplay|conhost|start\.exe|pgrep'; }
+atajo(){ # Win+Shift+F = quitar el fondo animado (por si algo se pega)
+  if ((GN)); then local B=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings K L
+    K="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$B/noras-fondo/"; L=$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)
+    [[ $L == *noras-fondo* ]] || { [[ $L == *"[]"* || $L == "@as []" ]] && L="['$B/noras-fondo/']" || L="${L%]}, '$B/noras-fondo/']"; gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$L"; }
+    gsettings set "$K" name 'Quitar fondo animado'; gsettings set "$K" command 'noras-fondo-animado quitar'; gsettings set "$K" binding '<Super><Shift>f'
+  elif ! ((KDE)); then xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Super><Shift>f' -n -t string -s 'noras-fondo-animado quitar' 2>/dev/null; fi; }
+quitar(){ rm -f "$C" "$A"
+  if ((GN)); then gnome-extensions disable $HU 2>/dev/null; pkill -f 'hanabi.*renderer' 2>/dev/null
+  else pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; pgrep -x xfdesktop >/dev/null || (setsid xfdesktop >/dev/null 2>&1 &); fi; }
+salida(){ echo "$HOME/.local/share/noras-build/fondos-animados/$(basename "${1%.*}")-1080p.mp4"; }
+conv(){ local v=$1 o d; o=$(salida "$v"); mkdir -p "${o%/*}"; d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$v" 2>/dev/null | cut -d. -f1); [[ $d =~ ^[0-9]+$ && $d -gt 0 ]] || d=60
+  ffmpeg -y -v error -progress pipe:1 -i "$v" -an -vf "scale=-2:'min(1080,ih)',fps=30" -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -movflags +faststart "$o" 2>/dev/null |
+    stdbuf -oL awk -F= -v d="$d" '/^out_time_ms=/{p=int($2/10000/d); if(p>99)p=99; print p; fflush()}'; [[ -s $o ]]; }
+liviano(){ # video pesado (más de 1080p o 30 fps) = tirones: ofrece convertirlo a 1080p/30 con un clic
+  local v=$1 w h f o; read -r w h f < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate -of csv=p=0:s=' ' "$v" 2>/dev/null | tr '/' ' ' | awk '{print $1, $2, ($4>0 ? int($3/$4+0.5) : $3)}')
+  [[ -n $w ]] || { echo "$v"; return; }; (( w > 1920 || h > 1080 || f > 31 )) || { echo "$v"; return; }
+  Y --width=460 --image=dialog-warning --button="Usar así:1" --button="Convertir (recomendado):0" \
+    --text="<b>Este video es pesado</b> (${w}x${h}, ${f} fps) y puede dar tirones.\n¿Lo convierto a 1080p y 30 fps? Se ve igual de bien y gasta mucho menos." >&2 || { echo "$v"; return; }
+  conv "$v" | Y --progress --auto-close --no-buttons --width=400 --text="Convirtiendo a 1080p 30 fps..." >&2; o=$(salida "$v")
+  [[ -s $o ]] && echo "$o" || echo "$v"; }
+confirmar(){ # si el escritorio no responde a clics, en 20 s se quita solo
+  sleep 3; Y --width=420 --on-top --sticky --timeout=20 --timeout-indicator=bottom --image=preferences-desktop-wallpaper \
+    --text="<b>¿Puedes hacer clic en esta ventana?</b>\nSi no respondes, el fondo animado se quita solo en 20 segundos.\n(Atajo para quitarlo cuando quieras: <b>Win + Shift + F</b>)" --button="Quitar:1" --button="Sí, dejarlo:0" || { quitar; notify-send -i preferences-desktop-wallpaper "$T" "Se quitó el fondo animado."; }; }
+aplicar(){ local V=$1; [[ -f $V ]] || exit 1; mkdir -p "${C%/*}"; atajo
+  if ((GN)); then local E S=org.gnome.shell.extensions.hanabi-extension k; E=$(hext) || return 1
+    gs(){ gsettings --schemadir "$E/schemas" "$@"; }
+    k=$(gs list-keys $S 2>/dev/null | grep -iE 'video.?path|^video$' | head -1); [[ -n $k ]] && gs set $S "$k" "$V"
+    for k in mute pause-on-maximize-or-fullscreen pause-on-fullscreen; do gs writable $S $k >/dev/null 2>&1 && gs set $S $k true; done
+    echo "$V" > "$C"; gnome-extensions enable $HU
+  else echo "$V" > "$C"; mkdir -p "${A%/*}"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"
+    pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; setsid "$0" iniciar >/dev/null 2>&1 & fi; }
 case ${1:-elegir} in
-  elegir) GN=0; [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] && GN=1
-    if ((GN)) && ! hext >/dev/null; then   # GNOME sin Hanabi: se instala ahora (solo la primera vez) y hay que volver a entrar
-      /usr/lib/noras-build/noras-hanabi-instalar 2>&1 | sed -u 's/^/# /' | yad --progress --pulsate --auto-close --no-buttons --title="Fondo animado" --center --width=420 --text="Instalando el fondo animado para GNOME..."
-      hext >/dev/null && yad --title="Fondo animado" --center --width=440 --button=OK:0 --text="<b>Listo.</b> Cierra sesión y vuelve a entrar, y abre otra vez «Fondo animado»." \
-        || yad --title="Fondo animado" --center --width=420 --button=OK:0 --text="No se pudo instalar (¿sin internet?)."; exit 0; fi
-    [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && { yad --title="Fondo animado" --center --width=460 --button=OK:0 --text="En Plasma: clic derecho en el escritorio → <b>Configurar escritorio y fondo</b> → <b>Obtener complementos nuevos</b> → busca «Smart Video Wallpaper» (también se pausa al jugar)."; exit 0; }
-    G=https://raw.githubusercontent.com/Nora90w/linux-propio/claude/project-thread-g2g6x7/fondos-animados; M=/usr/share/noras-build/fondos-animados; [[ -d $M ]] || { M=$HOME/.local/share/noras-build/fondos-animados; mkdir -p "$M"; }
-    for f in tux espacio ciudad aurora montana mesh ocaso neon; do [[ -s $M/$f.jpg ]] || curl -fsSL "$G/$f.jpg" -o "$M/$f.jpg"; done
-    o=$(yad --title="Fondo animado" --window-icon=preferences-desktop-wallpaper --center --width=620 --height=640 --list --print-column=2 --separator= \
-      --text="<b>Elige un fondo animado</b> (se pausa solo cuando juegas)" --column=Vista:IMG --column=ID --column=Nombre --hide-column=2 \
-      "$M/tux.jpg" tux "Pingüino de Linux (nieve)" "$M/espacio.jpg" espacio "Espacio" "$M/ciudad.jpg" ciudad "Ciudad retro" "$M/aurora.jpg" aurora "Aurora boreal" \
-      "$M/montana.jpg" montana "Montañas al atardecer" "$M/mesh.jpg" mesh "Nora's Build" "$M/ocaso.jpg" ocaso "Ocaso" "$M/neon.jpg" neon "Neón" \
-      --button="Mi propio video:2" --button="Quitar fondo animado:3" --button=Aplicar:0 --button=Cerrar:1); r=$?
-    ((r==3)) && exec "$0" quitar; ((r==1||r==252)) && exit 0
-    if ((r==0)); then [[ -n $o ]] || exit 0; V=$M/$o.mp4
-      [[ -s $V ]] || curl -fL# "$G/$o.mp4" -o "$V" 2>&1 | stdbuf -oL tr '\r' '\n' | grep --line-buffered -oE '[0-9]+(\.[0-9])?%' | stdbuf -oL cut -d. -f1 | stdbuf -oL tr -d % | yad --progress --auto-close --no-buttons --title="Fondo animado" --center --width=400 --text="Descargando $o..."
-      [[ -s $V ]] || { yad --title="Fondo animado" --center --button=OK:0 --text="No se pudo descargar (¿sin internet?)."; exit 1; }
-    else V=$(yad --title="Fondo animado" --center --width=560 --file --file-filter="Videos | *.mp4 *.webm *.mkv *.mov" --text="Elige un video para el fondo (se pausa solo cuando juegas)") || exit 0; fi
-    ((GN)) && { mkdir -p "${C%/*}"; hanabi "$V"; exit 0; }
-    mkdir -p "${C%/*}" "${A%/*}"; echo "$V" > "$C"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"
-    pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; setsid "$0" iniciar >/dev/null 2>&1 & ;;
-  aplicar) [[ -f $2 ]] || exit 1; mkdir -p "${C%/*}"; if [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]]; then hanabi "$2"; else echo "$2" > "$C"; mkdir -p "${A%/*}"; printf '[Desktop Entry]\nType=Application\nName=Fondo animado\nExec=noras-fondo-animado iniciar\n' > "$A"; setsid "$0" iniciar >/dev/null 2>&1 & fi;;
-  quitar) [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] && gnome-extensions disable hanabi-extension@jeffshee.github.io 2>/dev/null; rm -f "$C" "$A"; pkill -f "noras-fondo-animado iniciar"; pkill -f "mpv --title=noras-fondo"; pgrep -x xfdesktop >/dev/null || (setsid xfdesktop >/dev/null 2>&1 &);;
+  elegir)
+    ((KDE)) && { Y --width=460 --button=OK:0 --text="En Plasma: clic derecho en el escritorio → <b>Configurar escritorio y fondo</b> → <b>Obtener complementos nuevos</b> → busca «Smart Video Wallpaper» (también se pausa al jugar)."; exit 0; }
+    if ((GN)) && ! hext >/dev/null; then
+      /usr/lib/noras-build/noras-hanabi-instalar 2>&1 | sed -u 's/^/# /' | Y --progress --pulsate --auto-close --no-buttons --width=420 --text="Instalando el fondo animado para GNOME..."
+      hext >/dev/null && Y --width=440 --button=OK:0 --text="<b>Listo.</b> Cierra sesión, vuelve a entrar y abre otra vez «Fondo animado»." || Y --width=420 --button=OK:0 --text="No se pudo instalar (¿sin internet?)."; exit 0; fi
+    M=/usr/share/noras-build/fondos-animados; [[ -d $M ]] || M=$HOME/.local/share/noras-build/fondos-animados; L=()
+    for f in "$M"/*.mp4 "$HOME"/.local/share/noras-build/fondos-animados/*.mp4; do [[ -f $f ]] || continue; j=${f%.mp4}.jpg; [[ -f $j ]] || j=video-x-generic; L+=("$j" "$f" "$(basename "${f%.mp4}")"); done
+    o=$(Y --width=640 --height=600 --list --print-column=2 --separator= --text="<b>Elige un fondo animado</b> (se pausa solo cuando juegas)" \
+      --column=Vista:IMG --column=Ruta --column=Nombre --hide-column=2 "${L[@]}" \
+      --button="Buscar fondos:4" --button="Mi propio video:2" --button="Quitar fondo animado:3" --button=Aplicar:0 --button=Cerrar:1); r=$?
+    case $r in
+      3) quitar; notify-send -i preferences-desktop-wallpaper "$T" "Fondo animado quitado."; exit 0;;
+      4) w=$(Y --width=420 --list --print-column=1 --separator= --hide-column=1 --column=ID --column=Sitio --text="<b>¿Dónde buscar?</b> Descarga el video (MP4) y luego elige «Mi propio video»." \
+           moe "MoeWalls (videos gratis, recomendado)" we "Wallpaper Engine (Steam)" hid "Hidamari (otra app de fondos animados)" --button=Abrir:0 --button=Cerrar:1) || exit 0
+         case $w in moe) xdg-open https://moewalls.com/;; we) xdg-open https://store.steampowered.com/app/431960/;;
+           hid) flatpak info io.github.jeffshee.Hidamari >/dev/null 2>&1 || flatpak install --user -y --noninteractive flathub io.github.jeffshee.Hidamari 2>&1 | sed -u 's/^/# /' | Y --progress --pulsate --auto-close --no-buttons --width=420 --text="Instalando Hidamari..."
+               setsid flatpak run io.github.jeffshee.Hidamari >/dev/null 2>&1 &;; esac; exit 0;;
+      2) o=$(Y --width=760 --height=520 --file --file-filter="Videos | *.mp4 *.webm *.mkv *.mov *.MP4" --filename="$(xdg-user-dir DOWNLOAD 2>/dev/null)/" --text="Elige un video (se pausa solo cuando juegas)") || exit 0;;
+      0) [[ -n $o ]] || exit 0;; *) exit 0;; esac
+    V=$(liviano "$o"); aplicar "$V" || { Y --button=OK:0 --text="No se pudo poner el fondo."; exit 1; }; confirmar;;
+  aplicar) aplicar "$2";;
+  probar) aplicar "$2" && confirmar;;
+  convertir) conv "$2" >/dev/null && salida "$2";;
+  quitar) quitar;;
   iniciar) exec 9>"/tmp/noras-fondo.$UID.lock"; flock -n 9 || exit 0; sleep 5
     V=$(cat "$C" 2>/dev/null); [[ -f $V ]] || exit 0
     # un mpv por pantalla, como ventana de tipo "escritorio" sobre el fondo y debajo de todas las ventanas
