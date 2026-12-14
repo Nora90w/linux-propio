@@ -6,7 +6,7 @@ if [[ $1 == poner ]]; then (( EUID )) && exit 1
   if [[ $2 == no ]]; then echo '%sudo ALL=(ALL:ALL) NOPASSWD: ALL' > $S.tmp && chmod 440 $S.tmp && visudo -cqf $S.tmp && mv $S.tmp $S
     mkdir -p ${P%/*}; echo 'polkit.addRule(function(a, s) { if (s.isInGroup("sudo") && s.local && s.active) return polkit.Result.YES; });' > $P
     # entra solo al prender (inicio de sesión automático con el escritorio que usa)
-    U=$(id -nu "${PKEXEC_UID:-1000}" 2>/dev/null)
+    U=$(id -nu "${PKEXEC_UID:-${SUDO_UID:-1000}}" 2>/dev/null)
     [[ -n $U && $U != root ]] && printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\n' "$U" > $AL; groupadd -f autologin; usermod -aG autologin "$U" 2>/dev/null
   else rm -f $S $S.tmp $P $AL; fi; exit 0; fi
 M=$HOME/.config/noras-build/contrasena-elegida

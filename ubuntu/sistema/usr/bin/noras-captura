@@ -5,5 +5,8 @@ case ${XDG_CURRENT_DESKTOP:-} in
   *KDE*) command -v spectacle >/dev/null && exec spectacle -r;;
 esac
 # GNOME y Plasma sin Spectacle: la herramienta de captura del propio escritorio (portal)
-exec gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop \
-  --method org.freedesktop.portal.Screenshot.Screenshot "" "{'interactive': <true>}" >/dev/null
+cap(){ gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop \
+  --method org.freedesktop.portal.Screenshot.Screenshot "" "{'interactive': <true>}" >/dev/null; }
+cap 2>/dev/null && exit 0
+# si el portal quedó de otra sesión (p. ej. se cambió de escritorio), se reinicia y se intenta otra vez
+systemctl --user restart xdg-desktop-portal xdg-desktop-portal-gnome 2>/dev/null; sleep 2; cap

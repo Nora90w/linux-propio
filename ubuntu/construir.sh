@@ -135,7 +135,7 @@ en glib-compile-schemas /usr/share/glib-2.0/schemas
 cp "$CH/usr/lib/os-release" "$CH/usr/lib/os-release.distrib"; en dpkg-divert --local --no-rename --divert /usr/lib/os-release.distrib --add /usr/lib/os-release
 sed -e 's/^NAME=.*/NAME="Nora'"'"'s Build"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Nora'"'"'s Build 26.04 LTS"/' \
     "$CH/usr/lib/os-release.distrib" > "$CH/usr/lib/os-release"
-en dpkg-divert --local --rename --add /etc/issue   # así base-files no pregunta por /etc/issue al actualizar
+en dpkg-divert --local --no-rename --divert /etc/issue.distrib --add /etc/issue   # así base-files no pregunta por /etc/issue al actualizar
 echo "Nora's Build 26.04 LTS \\n \\l" > "$CH/etc/issue"
 
 # Escritorio moderno de fábrica en XFCE: Orchis oscuro (si el paquete trae otro nombre, queda Greybird-dark)
