@@ -26,7 +26,6 @@ if [[ "${1:-}" != --solo-medir && "${1:-}" != --jugando ]]; then
       echo "GPU: uso $GPU_USO % · $GPU_MHZ MHz · máx. $GPU_TEMP_MAX °C · tirones: $TIRONES"
       echo "RAM: $RAM_USO %"
       ((CPU_TEMP_OK)) || echo "⚠ No se pudo leer una temperatura confiable de la CPU: el Optimizador no cambió nada (no sube potencia sin medir calor)."
-      ((MONITOR_HZ)) && echo "Monitor: $MONITOR_HZ Hz (el tope de FPS nunca pasa de $((MONITOR_HZ-3)))."
       ((FPS_MUESTRAS && !FPS_TOPE)) && echo "Pocas lecturas de FPS ($FPS_MUESTRAS, hacen falta 30): el tope no se cambió. Juega una partida más larga."
       ((FPS_TOPE)) && echo "Tope de FPS puesto en Fortnite: $FPS_TOPE (lo que este equipo sostiene parejo)."
       [[ -e ${F%/*}/rendimiento ]] && echo "⚠ Esta partida rindió menos que tu mejor ajuste (calor, otra app abierta o actualización). Mide otra partida para volver a afinarlo."
@@ -109,13 +108,13 @@ done
   CPU_PUNTAJE=$(awk '$4=="cpu" && $9+0>0 {printf "%d",$9; exit}' "$LS"); GPU_PUNTAJE=$(grep -m1 -oE 'Score: [0-9]+' "$LG" | grep -oE '[0-9]+'); ERRORES=$(grep -c ' fail: ' "$LS")
   k=${#P3[@]}; PERDIDA=0; ((k>=10)) && { a1=0; a2=0; for ((z=0;z<5;z++)); do a1=$((a1+P3[z])); a2=$((a2+P3[k-1-z])); done; ((a1>0)) && PERDIDA=$(( (a1-a2)*100/a1 )); ((PERDIDA<0)) && PERDIDA=0; }; }; ((n)) && ((gs)) && gc=$((gs/n)); T=$((n?n*2:T))
 read -r fmin fmax fprom f1 f5 < <(printf '%s\n' "${FPS[@]}" | sort -n | awk 'NF{v[++n]=$1;s+=$1} END{if(n) printf "%d %d %d %d %d", v[1], v[n], s/n, v[int(n*0.01)+1], v[int(n*0.25)+1]; else print "0 0 0 0 0"}')
-if ((J && ${#FPS[@]} >= 30 && tm > 0)); then tp=$f5; ((tp<30)) && tp=30   # mínimo 30 lecturas de FPS y sensor de temperatura confiable; tope = lo que sostiene el equipo, nunca sobre los Hz del monitor
-  ((HZ && tp>HZ-3)) && tp=$((HZ-3)); ((tp>240)) && tp=240
+if ((J && ${#FPS[@]} >= 30 && tm > 0)); then tp=$f5; ((tp<30)) && tp=30   # mínimo 30 lecturas de FPS y sensor de temperatura confiable; tope = lo que sostiene el equipo, puede pasar los Hz del monitor
+  ((tp>300)) && tp=300
   # Guarda cada configuración probada (tope en uso, ajuste, resultados) y aplica la MÁS FLUIDA sin sobrecalentar; empate -> la más fresca
   PL2_DELTA=0 FREQ_DELTA=0; . /etc/noras-build/ajuste 2>/dev/null; C="$D/configuraciones"
   hw=$( { lspci -n; uname -r; cat /proc/driver/nvidia/version 2>/dev/null | head -1; } | md5sum | cut -c1-12); [[ $(cat "$D/hw" 2>/dev/null) == "$hw" ]] || { rm -f "$C" "$D/aplicados"; echo "$hw" > "$D/hw"; }   # cambió hardware/driver/kernel: se vuelve a afinar
   echo "$TOPEJ $PL2_DELTA $FREQ_DELTA $f5 $ti $tm $(( f5*10 - ti*50 - (tm>90 ? (tm-90)*20 : 0) ))" >> "$C"   # tope pl2 freq fps_p25 tirones temp puntaje
-  (( $(wc -l < "$C") >= 2 )) && b=$(sort -k7,7nr -k6,6n "$C" | awk '$1<400{print $1; exit}') && [[ -n $b ]] && tp=$b; ((HZ && tp>HZ-3)) && tp=$((HZ-3))   # desde la 2ª partida compara; la 1ª ya aplica lo medida
+  (( $(wc -l < "$C") >= 2 )) && b=$(sort -k7,7nr -k6,6n "$C" | awk '$1<400{print $1; exit}') && [[ -n $b ]] && tp=$b   # desde la 2ª partida compara; la 1ª ya aplica lo medida
   ul=$(tail -1 "$C" | awk '{print $7}'); mj=$(sort -k7,7nr "$C" | awk 'NR==1{print $7}')
   (( ul*100 < mj*85 )) && { : > "$D/aplicados"; echo "BAJO=1" > "$D/rendimiento"; } || rm -f "$D/rendimiento"   # rindió >15 % menos que lo mejor: vuelve a afinar
   echo $tp >> "$D/aplicados"; noras-fortnite-rendimiento --tope $tp; fi   # tope = lo que ESTE equipo sostiene (percentil 25: lo que sostiene casi siempre)
