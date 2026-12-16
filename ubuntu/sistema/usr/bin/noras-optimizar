@@ -18,11 +18,13 @@ if (( EUID == 0 )); then   # root: "--fijar P F" o "archivo-resultado" (calcula 
   mkdir -p /etc/noras-build; ((CW)) && echo "REFRIGERACION=$((CW<10?3:CW>20?1:2)) GRADOS_POR_10W=$CW" > /etc/noras-build/refrigeracion
   if [[ $1 == --fijar ]]; then PL2_DELTA=$2 FREQ_DELTA=$3
   else CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"; t=$CPU_TEMP_MAX
-    TIRONES=0; eval "$(grep -E '^TIRONES=[0-9]+$' "$1")"
+    TIRONES=0 FPS_1LOW=0 FPS_MUESTRAS=0 GPU_USO=0 MONITOR_HZ=0 CPU_TEMP_OK=1; eval "$(grep -E '^(TIRONES|FPS_1LOW|FPS_MUESTRAS|GPU_USO|MONITOR_HZ|CPU_TEMP_OK)=[0-9]+$' "$1")"
     ((FRENADAS>50 || GPU_TEMP_MAX>=87 || (TIRONES>=5 && t>=80))) && ((t<LIM)) && t=$LIM   # tirones con CPU caliente = la CPU frena la GPU
-    if ((t>=LIM+5)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=LIM)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((t>0 && t<75)); then ((PL2_DELTA+=SP, FREQ_DELTA+=SF)); fi
+    if ((t>=LIM+5)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=LIM)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((CPU_TEMP_OK && t>=30 && t<70 && FRENADAS==0 && FPS_MUESTRAS>=30 && MONITOR_HZ && FPS_1LOW<MONITOR_HZ*9/10 && GPU_USO<85)); then ((PL2_DELTA+=SP>3?3:SP, FREQ_DELTA+=SF>1?1:SF)); fi
+    # SOLO sube (poco) si: sensor de temperatura confiable, CPU fresca (<70 °C), sin frenadas, 30+ lecturas de FPS, el juego rinde menos que los Hz del monitor y la GPU espera a la CPU.
+    # Medir sin jugar o con FPS al tope del monitor nunca sube nada: más potencia = más calor y ruido sin ganar FPS.
   fi
-  ((PL2_DELTA=PL2_DELTA>15?15:PL2_DELTA<0?0:PL2_DELTA, FREQ_DELTA=FREQ_DELTA>9?9:FREQ_DELTA<0?0:FREQ_DELTA))
+  ((PL2_DELTA=PL2_DELTA>10?10:PL2_DELTA<0?0:PL2_DELTA, FREQ_DELTA=FREQ_DELTA>4?4:FREQ_DELTA<0?0:FREQ_DELTA))
   mkdir -p ${A%/*}; printf 'PL2_DELTA=%d\nFREQ_DELTA=%d\n' $PL2_DELTA $FREQ_DELTA > $A; noras-modo aplicar >/dev/null 2>&1; exit 0
 fi
 D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; R=$D/benchmark.txt; M=$D/mejor; O=$D/veredicto; mkdir -p "$D"
@@ -58,8 +60,8 @@ rm -f "$O"; touch "$D/probando"; { sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/n
     [[ -e $D/juego-abierto ]] && break   # abrió un juego: se corta y queda el mejor
     read -r est s t g fr < <(puntos "$R")
     ((s>bs)) && { bp=$PL2_DELTA bf=$FREQ_DELTA bs=$s; echo "$bp $bf $bs" > "$M"; }
-    if ((est)) && ! ((CPU_TEMP_MAX>0 && CPU_TEMP_MAX<75 && !sub)); then ok=1; break; fi
-    ((CPU_TEMP_MAX<75)) && sub=1; ((r<3)) && pkexec "$0" "$R"
+    if ((est)); then ok=1; break; fi   # estable: se queda (no sigue subiendo)
+    ((r<3)) && pkexec "$0" "$R"
   done
   echo 100
   echo "$ok $CPU_TEMP_MAX $GPU_TEMP_MAX $FRENADAS $bp $bf" > "$O"
@@ -73,7 +75,7 @@ read -r ok t g fr bp bf < "$O"
 ((ok)) && v="<b>Optimización correcta</b>\n\nCPU máx. $t °C · GPU máx. $g °C · frenadas/tirones: $fr" \
        || { v="<b>Quedó el ajuste más estable posible</b>: llega a $t °C (GPU $g °C), frenadas/tirones: $fr.\nEn notebooks gamer 85-92 °C jugando es normal."
             W=0; eval "$(grep -E '^CPU_W_PROM=[0-9]+$' "$R" 2>/dev/null)"; ((t>=95 && W>0 && W<35)) && v+="\nSe calienta mucho incluso con poca potencia ($W W): podría ayudar revisar la ventilación."; }
-hz=$(xrandr --current 2>/dev/null | grep -o '[0-9.]*\*' | head -1 | cut -d. -f1); tp=$(( ${hz:-63}>3 ? ${hz:-63}-3 : 60 )); c=$((LIM==93?160:180)); ((tp>c)) && tp=$c
+hz=$(DISPLAY=${DISPLAY:-:0} xrandr --current 2>/dev/null | awk '/ connected/{p=($3=="primary")} /\*/{for(i=1;i<=NF;i++) if($i~/\*/){r=int($i+0.5); if(p) pr=r; if(r>mx) mx=r}} END{print int(pr?pr:mx)}'); tp=$(( ${hz:-63}>3 ? ${hz:-63}-3 : 60 )); c=$((LIM==93?160:180)); ((tp>c)) && tp=$c
 ex=""; CPU_PUNTAJE=0 GPU_PUNTAJE=0 ERRORES=0 CORTE_SEGURIDAD=0 PERDIDA_CALOR=0; . "$R" 2>/dev/null   # resultados de la prueba Sin jugar (tipo OCCT)
 ((CPU_PUNTAJE)) && ex+="\nPuntaje: CPU $CPU_PUNTAJE · GPU $GPU_PUNTAJE · pierde por calor $PERDIDA_CALOR %"
 ((ERRORES)) && ex+="\n⚠ $ERRORES errores de cálculo: equipo inestable"
