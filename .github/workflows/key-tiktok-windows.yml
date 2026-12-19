@@ -1,0 +1,30 @@
+name: Nora's Key TikTok (instalador Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-h0e8e1]
+    paths: [".github/workflows/key-tiktok-windows.yml", "windows/**"]
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Armar .exe e instalador
+        shell: bash
+        run: |
+          pip install -q pyinstaller requests
+          cd windows
+          pyinstaller --onefile --noconsole --name NorasKeyTikTok --distpath ../dist NorasKeyTikTok.py
+          cd ..
+          choco install innosetup -y --no-progress
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" windows/NorasKeyTikTok.iss
+      - name: Publicar en Releases
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete noras-key-tiktok -y --cleanup-tag 2>/dev/null || true
+          gh release create noras-key-tiktok salida/NorasKeyTikTok-Setup.exe --title "Nora's Key TikTok" --notes "Instalador gratis para Windows: clave de TikTok, país del servidor, buscar el más cercano, guardar en OBS y botón Detener streaming. La sesión queda guardada solo en este PC." --target "${GITHUB_SHA}"
