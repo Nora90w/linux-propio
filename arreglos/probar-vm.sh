@@ -1,7 +1,9 @@
 #!/bin/bash
 # Prueba del arreglo de Fondo animado dentro de la live (usuario nora). Uso: bash probar-vm.sh SHA
 S=$1; for i in $(seq 60); do pgrep -x xfce4-panel >/dev/null && break; sleep 5; done; sleep 20; export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority
-echo "== ARREGLO"; curl -fsSL "https://raw.githubusercontent.com/Nora90w/linux-propio/$S/arreglos/fondo-animado.sh" | sudo bash; echo "ARREGLO-RC=$?"
+echo "== ARREGLO"; curl -fsSL "https://raw.githubusercontent.com/Nora90w/linux-propio/$S/arreglos/actualizar.sh" | sudo bash; echo "ARREGLO-RC=$?"
+B=1; for f in noras-benchmark noras-optimizar; do curl -fsSL "https://raw.githubusercontent.com/Nora90w/linux-propio/$S/ubuntu/sistema/usr/bin/$f" | cmp - /usr/bin/$f || B=0; done; [ $B = 1 ] && echo BENCH-NUEVO-OK
+timeout 120 noras-benchmark --solo-medir 20 >/tmp/bench.log 2>&1; tail -3 /tmp/bench.log; cat ~/.config/noras-build/benchmark.txt; grep -q '^CPU_TEMP_OK=' ~/.config/noras-build/benchmark.txt && echo BENCH-MIDE-OK
 G=/usr/lib/x86_64-linux-gnu/gstreamer-1.0; ls $G | grep -E "libav|vaapi|ugly|gtk4" | tr "\n" " "; echo; [ -e $G/libgstlibav.so ] && [ -e $G/libgstgtk4.so ] && echo CODEC-OK
 [ -f /usr/share/applications/noras-fondo-animado.desktop ] && echo MENU-OK; ls ~/Escritorio ~/Desktop 2>/dev/null | grep -q noras-fondo-animado && echo ESCRITORIO-OK
 sudo -n true 2>&1 | grep -qi timestamp || echo SUDO-OK
