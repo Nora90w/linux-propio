@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Reparar arranque
+Comment=Si al prender aparece grub> o no aparece Nora's Build: lo deja arreglado
+Exec=/usr/bin/noras-reparar-arranque
+Icon=system-reboot
+Categories=System;Settings;
+Terminal=false

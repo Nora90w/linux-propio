@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Nora's Ventiladores
+Comment=Ventilador en Silencioso, Predeterminado o Competitivo
+Exec=noras-ventiladores gui
+Icon=noras-build-logo
+Terminal=false
+Type=Application
+Categories=System;Settings;

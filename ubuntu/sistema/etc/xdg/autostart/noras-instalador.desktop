@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar Nora's Build
+Exec=sh -c '[ -d /cdrom/casper ] && sleep 4 && exec /usr/local/bin/noras-instalar'
+NoDisplay=true

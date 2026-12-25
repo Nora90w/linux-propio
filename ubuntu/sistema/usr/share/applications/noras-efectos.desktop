@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Efectos de audio y micrófono (activar/desactivar)
+Exec=noras-efectos
+Icon=audio-card
+Categories=AudioVideo;Audio;

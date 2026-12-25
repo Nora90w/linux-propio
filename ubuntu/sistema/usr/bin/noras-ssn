@@ -1,0 +1,101 @@
+#!/usr/bin/bash
+# Social Stream Ninja (chat de Kick/TikTok/YouTube/Twitch juntos + voz + alertas) listo para OBS.
+# Se baja al primer uso (no pesa en la ISO). Nada se guarda fuera de este PC: cada persona inicia sesión en la app.
+# noras-ssn            abre la app (la instala/actualiza si hace falta)
+# noras-ssn --obs      agrega a OBS: Chat en pantalla, Voz (TTS), Alertas y el panel Multichat
+# noras-ssn --desinstalar  quita la app, sus datos y sus fuentes de OBS
+# noras-ssn --version  versión nueva disponible (para Nora's Update) ; --actualizar  baja la nueva
+export NO_AT_BRIDGE=1
+D=$HOME/.local/share/noras-build/ssn; A=$D/SocialStreamNinja.AppImage; T="Social Stream Ninja"
+ult(){ curl -fsSL --retry 3 -m 20 https://api.github.com/repos/steveseguin/social_stream/releases/latest; }
+bajar(){ local j u v; j=$(ult) || return 1
+  u=$(grep -oE 'https://[^"]*[Ll]inux[^"]*\.AppImage' <<<"$j" | grep -v arm | head -1); [[ -z $u ]] && u=$(grep -oE 'https://[^"]*\.AppImage' <<<"$j" | grep -vi arm | head -1)
+  v=$(grep -m1 -oE '"tag_name": *"[^"]*' <<<"$j" | grep -oE '[^"]*$'); [[ -n $u ]] || return 1; mkdir -p "$D"
+  curl -fL --progress-bar "$u" -o "$A.tmp" 2>&1 | stdbuf -oL tr '\r' '\n' | stdbuf -oL grep -oE '[0-9]+(\.[0-9])?%' | stdbuf -oL tr -d '%' |
+    yad --progress --auto-close --no-buttons --center --width=420 --title="$T" --window-icon=noras-build-logo --text="<b>Descargando Social Stream Ninja…</b>"
+  local rc=${PIPESTATUS[0]}; [[ $rc = 0 ]] || { rm -f "$A.tmp"; return 1; }
+  [[ -s $A.tmp ]] && mv "$A.tmp" "$A" && chmod +x "$A" && echo "$v" > "$D/VERSION"; }
+case $1 in
+  --version) v=$(ult | grep -m1 -oE '"tag_name": *"[^"]*' | grep -oE '[^"]*$'); [[ -e $A && -n $v && $v != "$(cat "$D/VERSION" 2>/dev/null)" ]] && echo "$v"; exit 0;;
+  --actualizar) [[ -e $A ]] && bajar; exit;;
+  --desinstalar) pgrep -x obs >/dev/null && { yad --center --title="$T" --image=dialog-warning --button=OK --text="Cierra OBS primero y vuelve a intentarlo."; exit 1; }
+    pkill -f SocialStreamNinja; rm -rf "$D" "$HOME/.config/socialstreamninja" "$HOME/.config/Social Stream Ninja" "$HOME/.config/social_stream"
+    python3 - <<'PY2'
+import json, os, glob, configparser
+B = os.path.expanduser("~/.config/obs-studio")
+for sc in glob.glob(B + "/basic/scenes/*.json"):
+    try: j = json.load(open(sc, encoding="utf-8"))
+    except Exception: continue
+    src = j.get("sources", []); quitar = {x.get("name") for x in src if str(x.get("name", "")).startswith("SSN ")}
+    if not quitar: continue
+    j["sources"] = [x for x in src if x.get("name") not in quitar]
+    for x in j["sources"]:
+        if x.get("id") == "scene": x["settings"]["items"] = [i for i in x["settings"].get("items", []) if i.get("name") not in quitar]
+    json.dump(j, open(sc, "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+for ini in (B + "/user.ini", B + "/global.ini"):
+    if not os.path.exists(ini): continue
+    c = configparser.RawConfigParser(strict=False); c.optionxform = str; c.read(ini, encoding="utf-8-sig")
+    if c.has_option("BasicWindow", "ExtraBrowserDocks"):
+        try: d = [x for x in json.loads(c.get("BasicWindow", "ExtraBrowserDocks")) if x.get("title") != "Multichat"]
+        except Exception: continue
+        c.set("BasicWindow", "ExtraBrowserDocks", json.dumps(d))
+        with open(ini, "w", encoding="utf-8") as f: c.write(f, space_around_delimiters=False)
+PY2
+    yad --center --title="$T" --image=emblem-ok --button=OK --text="Social Stream Ninja se desinstaló (también sus fuentes de OBS)."; exit 0;;
+  --obs)
+    J=$(pgrep -af 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope|\.exe( |$)' | grep -viE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EpicOnlineServices|EasyAntiCheat|services\.exe|explorer\.exe|winedevice|wineserver|svchost|rpcss|plugplay|conhost|start\.exe|pgrep')
+    [[ -n $J ]] && { notify-send -i dialog-warning "$T" "Cierra el juego primero y vuelve a abrir «Social Stream Ninja → OBS»."; exit 1; }
+    command -v obs >/dev/null || { yad --center --on-top --title="$T" --image=dialog-error --button=OK --text="OBS no está instalado. Instálalo con Nora's Update y vuelve a intentarlo."; exit 1; }
+    pgrep -x obs >/dev/null && { yad --center --title="$T" --image=dialog-warning --button=OK --text="Cierra OBS primero y vuelve a intentarlo."; exit 1; }
+    s=$(yad --entry --center --on-top --width=520 --title="$T" --window-icon=noras-build-logo --image=applications-multimedia \
+      --text="<b>Agregar el chat a OBS</b>\nEn Social Stream Ninja copia el código que va después de <tt>session=</tt>\n(en el enlace del Dock) y pégalo aquí. Es tuyo: no lo compartas.") || exit 0
+    s=$(grep -oE '[A-Za-z0-9_-]{4,}' <<<"${s##*session=}" | head -1); [[ -n $s ]] || { yad --center --on-top --title="$T" --image=dialog-error --button=OK --text="No encontré el código. Copia el enlace del Dock de Social Stream Ninja y pégalo completo."; exit 1; }
+    python3 - "$s" <<'PY' && { notify-send -i emblem-ok "$T" "Chat agregado a OBS. Ábrelo y míralo en tu escena."; yad --center --on-top --title="$T" --image=emblem-ok --button=OK --text="<b>Listo.</b> Abre OBS: en tu escena están «SSN Chat en pantalla», «SSN Voz (TTS)» y «SSN Alertas», y el panel «Multichat» en Docks."; } || yad --center --on-top --title="$T" --image=dialog-error --button=OK --text="No encontré tu configuración de OBS. Ábrelo una vez, ciérralo y vuelve a intentarlo."
+import json, os, sys, uuid, glob, re, shutil, time, configparser
+s = sys.argv[1]; B = os.path.expanduser("~/.config/obs-studio"); W = "https://socialstream.ninja/"
+ini = next((f for f in (B + "/user.ini", B + "/global.ini") if os.path.exists(f)), None)
+c = configparser.RawConfigParser(strict=False); c.optionxform = str
+if ini: c.read(ini, encoding="utf-8-sig")
+fn = c.get("Basic", "SceneCollectionFile", fallback=None)
+sc = B + f"/basic/scenes/{fn}.json" if fn else None
+if not sc or not os.path.exists(sc):
+    l = sorted(glob.glob(B + "/basic/scenes/*.json"), key=os.path.getmtime); sc = l[-1] if l else None
+if not sc: sys.exit(1)
+shutil.copy(sc, sc + time.strftime(".antes-ssn-%Y%m%d-%H%M%S"))
+j = json.load(open(sc, encoding="utf-8")); src = j.setdefault("sources", [])
+cur = j.get("current_scene") or next((x["name"] for x in src if x.get("id") == "scene"), None)
+esc = next((x for x in src if x.get("id") == "scene" and x.get("name") == cur), None)
+if esc is None: sys.exit(1)
+items = esc.setdefault("settings", {}).setdefault("items", [])
+# Filtro Nora's Build (nombres sin números, sin insultos/links/alfabetos no latinos): /usr/share/noras-build/ssn-filtro.js
+FL = "&js=https://cdn.jsdelivr.net/gh/Nora90w/linux-propio@4b7f46663e/ubuntu/sistema/usr/share/noras-build/ssn-filtro.js"   # por enlace: incrustado (b64js) la URL era muy larga y SSN respondía 414
+F = [("SSN Chat en pantalla", f"{W}dock.html?session={s}&hidemenu&transparent&compact&alignbottom&fadein&showsourcename&limit=15{FL}", 800, 600, 0, 0),
+     ("SSN Voz (TTS)", f"{W}dock.html?session={s}&hidemenu&opacity=0&speech=es-ES&simpletts&ttsprovider=piper&pipervoice=es_ES-davefx-medium&volume=0.5&piperspeed=0.4&allowhosttts{FL}", 64, 64, 0, 0),
+     ("SSN Alertas", f"{W}multi-alerts.html?session={s}", 1920, 1080, 0, 0)]
+nid = max([i.get("id", 0) for i in items] + [0]) + 1
+for n, u, w, h, x, y in F:
+    o = next((x for x in src if x.get("name") == n), None)
+    if o: o["settings"]["url"] = u; continue
+    # Voz: NO "Controlar audio por OBS" (el Audio del escritorio ya la captura; si no, suena doble)
+    o = {"id": "browser_source", "versioned_id": "browser_source", "name": n, "uuid": str(uuid.uuid4()), "enabled": True,
+         "settings": {"url": u, "width": w, "height": h, "reroute_audio": False, "shutdown": False}}
+    src.append(o)
+    items.append({"name": n, "source_uuid": o["uuid"], "visible": True, "locked": False, "pos": {"x": x, "y": y},
+                  "scale": {"x": 1.0, "y": 1.0}, "rot": 0.0, "align": 5, "bounds_type": 0, "id": nid}); nid += 1
+json.dump(j, open(sc, "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+if ini:   # panel Multichat (sin voz, para que no hable dos veces)
+    if not c.has_section("BasicWindow"): c.add_section("BasicWindow")
+    try: d = json.loads(c.get("BasicWindow", "ExtraBrowserDocks", fallback="[]"))
+    except Exception: d = []
+    d = [x for x in d if x.get("title") != "Multichat"] + [{"title": "Multichat", "url": f"{W}dock.html?session={s}", "uuid": str(uuid.uuid4())}]
+    c.set("BasicWindow", "ExtraBrowserDocks", json.dumps(d))
+    with open(ini, "w", encoding="utf-8") as f: c.write(f, space_around_delimiters=False)
+PY
+    exit;;
+esac
+[[ -x $A ]] || { bajar || { yad --center --title="$T" --image=dialog-error --button=OK --text="No se pudo descargar. Revisa tu internet."; exit 1; }
+  yad --center --title="$T" --window-icon=noras-build-logo --image=applications-multimedia --button=OK --width=480 \
+    --text="<b>Social Stream Ninja instalado.</b>\nInicia sesión en Kick/TikTok dentro de la app (tus datos quedan solo en este PC).\nLuego usa «Social Stream Ninja → OBS» en el menú para poner el chat en OBS."; }
+# En Wayland (GNOME/Plasma) va por XWayland: así el escritorio le pone su barra con cerrar, minimizar y maximizar
+[[ -n ${WAYLAND_DISPLAY:-} ]] && set -- --ozone-platform=x11 "$@"
+exec "$A" --no-sandbox "$@"

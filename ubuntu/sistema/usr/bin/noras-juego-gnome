@@ -1,0 +1,33 @@
+#!/usr/bin/bash
+# Nora's Build en GNOME: al abrir un juego apaga animaciones, avisos y el fondo animado (0 % de GPU para el escritorio);
+# al cerrarlo, todo vuelve. Nada se inyecta en el juego (EAC). La primera vez deja el dock y los atajos como en Windows.
+exec 9>"/tmp/noras-juego-gnome.$UID.lock"; flock -n 9 || exit 0
+C=$HOME/.config/noras-build; mkdir -p "$C"; HU=hanabi-extension@jeffshee.github.io
+juego(){ pgrep -af 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope|\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EpicOnlineServices|EasyAntiCheat|services\.exe|explorer\.exe|winedevice|wineserver|svchost|rpcss|plugplay|conhost|start\.exe|pgrep'; }
+if [[ ! -e $C/gnome-listo ]]; then
+  # Dock: solo las apps que existan (navegador, archivos, juegos, OBS, Discord, Spotify, Benchmark, terminal)
+  F=(); for d in brave-browser org.gnome.Nautilus steam com.epicgames.launcher epic-games-launcher com.heroicgameslauncher.hgl com.obsproject.Studio discord spotify com.spotify.Client noras-benchmark noras-actualizar org.gnome.Ptyxis; do
+    for p in /usr/share/applications /var/lib/flatpak/exports/share/applications; do [[ -f $p/$d.desktop ]] && { F+=("'$d.desktop'"); break; }; done; done
+  ((${#F[@]})) && gsettings set org.gnome.shell favorite-apps "[$(IFS=,; echo "${F[*]}")]"
+  # Atajos como Windows: Ctrl+Shift+Esc administrador de tareas, Win+E archivos, Win+Shift+S recorte
+  B=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings; gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['$B/noras0/']"
+  K="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$B/noras0/"
+  gsettings set "$K" name 'Administrador de tareas'; gsettings set "$K" command 'resources'; gsettings set "$K" binding '<Primary><Shift>Escape'
+  gsettings set org.gnome.settings-daemon.plugins.media-keys home "['<Super>e']" 2>/dev/null
+  gsettings set org.gnome.shell.keybindings show-screenshot-ui "['Print', '<Super><Shift>s']" 2>/dev/null
+  # Teclado: el del equipo (latam/es/us/gb)
+  L=$(localectl status 2>/dev/null | awk -F': ' '/X11 Layout/{print $2}' | cut -d, -f1); [[ -n $L ]] && gsettings set org.gnome.desktop.input-sources sources "[('xkb', '$L')]"
+  touch "$C/gnome-listo"; fi
+gnome-extensions list --enabled 2>/dev/null | grep -q dash-to-dock || gnome-extensions enable ubuntu-dock@ubuntu.com 2>/dev/null
+gnome-extensions enable ding@rastersoft.com 2>/dev/null   # íconos del escritorio (se ven encima del fondo animado)
+j=0
+while sleep 5; do
+  if juego; then ((j)) && continue; j=1
+    gsettings get org.gnome.desktop.interface enable-animations > "$C/gnome-anim"; gsettings get org.gnome.desktop.notifications show-banners > "$C/gnome-avisos"
+    gsettings set org.gnome.desktop.interface enable-animations false; gsettings set org.gnome.desktop.notifications show-banners false
+    gnome-extensions info $HU 2>/dev/null | grep -qiE 'state: *(ENABLED|ACTIVE)' && { gnome-extensions disable $HU; touch "$C/gnome-hanabi"; }
+  elif ((j)); then j=0
+    gsettings set org.gnome.desktop.interface enable-animations "$(cat "$C/gnome-anim" 2>/dev/null || echo true)"
+    gsettings set org.gnome.desktop.notifications show-banners "$(cat "$C/gnome-avisos" 2>/dev/null || echo true)"
+    [[ -e $C/gnome-hanabi ]] && { gnome-extensions enable $HU; rm -f "$C/gnome-hanabi"; }
+  fi; done

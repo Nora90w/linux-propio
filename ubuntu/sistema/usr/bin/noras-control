@@ -1,0 +1,102 @@
+#!/bin/bash
+# Nora's Control: panel de CPU y GPU en una ventana (como el Panel de NVIDIA, AMD Software o Intel Command Center).
+# Solo usa controles del kernel y drivers firmados (sysfs, RAPL, nvidia-smi): nada se inyecta en juegos (apto EAC).
+# Lo elegido se guarda en /etc/noras-build/control y se vuelve a aplicar al encender (después del modo de energía).
+shopt -s nullglob
+CF=/etc/noras-build/control; R=/sys/class/powercap/intel-rapl:0; CPU=/sys/devices/system/cpu
+amdgpu(){ for c in /sys/class/drm/card*/device; do [[ $(cat $c/vendor 2>/dev/null) == 0x1002 && -e $c/power_dpm_force_performance_level ]] && { echo $c; return; }; done; }
+perfil(){  # ahorro | equilibrado | alto | maximo  (como los planes de energía de Windows)
+  local pp ch e d; ch=$(cat /sys/firmware/acpi/platform_profile_choices 2>/dev/null)
+  case $1 in ahorro) pp="low-power quiet cool"; e=power; d=power-saver;; equilibrado) pp="balanced"; e=balance_performance; d=balanced;;
+             alto) pp="performance balanced-performance"; e=balance_performance; d=performance;; maximo) pp="performance"; e=performance; d=performance;; esac
+  for x in $pp; do [[ " $ch " == *" $x "* ]] && { echo $x > /sys/firmware/acpi/platform_profile; break; }; done
+  command -v powerprofilesctl >/dev/null && powerprofilesctl set $d 2>/dev/null
+  for c in $CPU/cpu[0-9]*/cpufreq/energy_performance_preference; do echo $e > $c 2>/dev/null; done
+  # Topes según el tipo de equipo (se detecta solo) y afinados por el Benchmark (/etc/noras-build/ajuste).
+  # Notebook / all-in-one / mini PC: CPU y GPU comparten refrigeración y el perfil "performance" del firmware
+  # sube PL1/PL2 al máximo = 100 °C y frenadas. Escritorio: sin topes de potencia, solo frecuencia.
+  local t gp f p2 fab r p1 gm PL2_DELTA=0 FREQ_DELTA=0; . /etc/noras-build/ajuste 2>/dev/null
+  t=pc; ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && t=nb
+  case $(cat /sys/class/dmi/id/chassis_type 2>/dev/null) in 8|9|10|14|31|32) t=nb;; 13|35|36) t=nb;; esac
+  if [[ $1 != maximo ]]; then
+    if [[ $t == nb ]]; then case $1 in ahorro) p2=40 f=65 gp=60;; equilibrado) p2=50 f=72 gp=75;; *) p2=60 f=78 gp=81;; esac  # HP Victus 13 dic: 40/60 W + 78 % = menos frenadas
+      [[ $1 == alto ]] && e=balance_performance
+      fab=$(cat /var/lib/noras-build/pl1-fabrica 2>/dev/null || echo 0); fab=$((fab/1000000))
+      p2=$((p2+PL2_DELTA)); ((p2<25)) && p2=25; p1=$((p2-20)); ((p1<15)) && p1=15
+      # CPUs de bajo consumo (fábrica ≤ 35 W, notebooks de oficina/U): no se tocan sus límites
+      if ((fab==0 || fab>35)); then ((fab>0 && fab<p1)) && p1=$fab
+        for r in $R /sys/class/powercap/intel-rapl-mmio:0; do [[ -w $r/constraint_1_power_limit_uw ]] || continue
+          echo $((p2*1000000)) > $r/constraint_1_power_limit_uw; echo $((p1*1000000)) > $r/constraint_0_power_limit_uw; done 2>/dev/null; fi
+    else case $1 in ahorro) f=75 gp=70;; equilibrado) f=90 gp=90;; *) f=100 gp=100; for c in $CPU/cpu[0-9]*/cpufreq/energy_performance_preference; do echo performance > $c 2>/dev/null; done;; esac; fi
+    f=$((f+FREQ_DELTA)); ((f>100)) && f=100; ((f<50)) && f=50; [[ -z $FMAX ]] && FMAX=$f
+    gm=$(nvidia-smi --query-gpu=clocks.max.graphics --format=csv,noheader,nounits 2>/dev/null | head -1)
+    [[ ${NV_CLK:-0} == 0 && $gm =~ ^[0-9]+$ ]] && { ((gp<100)) && NV_CLK=$((gm*gp/100)) || NV_CLK=0; }
+  else FMAX=${FMAX:-100}; fi
+  local g; g=$(amdgpu); [[ -n $g && -z $AMD_NIVEL ]] && case $1 in ahorro) echo low;; maximo) echo high;; *) echo auto;; esac > $g/power_dpm_force_performance_level; }
+aplicar(){ [[ -r $CF ]] || exit 0; . "$CF"; [[ -n $PERFIL ]] && perfil $PERFIL
+  # CPU
+  [[ -n $PL1 && -w $R/constraint_0_power_limit_uw ]] && echo $((PL1*1000000)) > $R/constraint_0_power_limit_uw
+  [[ -n $PL2 && -w $R/constraint_1_power_limit_uw ]] && echo $((PL2*1000000)) > $R/constraint_1_power_limit_uw
+  if [[ -n $FMAX ]]; then for c in $CPU/cpu[0-9]*/cpufreq; do m=$(cat $c/cpuinfo_max_freq); echo $((m*FMAX/100)) > $c/scaling_max_freq 2>/dev/null; done
+    [[ -w $CPU/intel_pstate/max_perf_pct ]] && echo $FMAX > $CPU/intel_pstate/max_perf_pct; fi
+  [[ -n $EPP ]] && for c in $CPU/cpu[0-9]*/cpufreq/energy_performance_preference; do echo $EPP > $c 2>/dev/null; done
+  if [[ -n $TURBO ]]; then [[ -w $CPU/intel_pstate/no_turbo ]] && echo $((1-TURBO)) > $CPU/intel_pstate/no_turbo; [[ -w $CPU/cpufreq/boost ]] && echo $TURBO > $CPU/cpufreq/boost; fi
+  # NVIDIA
+  if command -v nvidia-smi >/dev/null; then nvidia-smi -pm 1 >/dev/null 2>&1
+    [[ -n $NV_PL ]] && nvidia-smi -pl $NV_PL >/dev/null 2>&1
+    if [[ -n $NV_CLK ]]; then ((NV_CLK>0)) && nvidia-smi -lgc 0,$NV_CLK >/dev/null 2>&1 || nvidia-smi -rgc >/dev/null 2>&1; fi
+    if [[ -n $NV_MEM ]]; then ((NV_MEM>0)) && nvidia-smi -lmc 0,$NV_MEM >/dev/null 2>&1 || nvidia-smi -rmc >/dev/null 2>&1; fi; fi
+  # AMD Radeon
+  g=$(amdgpu); if [[ -n $g ]]; then
+    [[ -n $AMD_NIVEL ]] && echo $AMD_NIVEL > $g/power_dpm_force_performance_level
+    [[ -n $AMD_PERFIL ]] && { i=$(awk -v p="$AMD_PERFIL" 'toupper($0)~toupper(p){print $1+0; exit}' $g/pp_power_profile_mode); [[ -n $i ]] && { echo manual > $g/power_dpm_force_performance_level; echo $i > $g/pp_power_profile_mode; }; }
+    h=$(ls -d $g/hwmon/hwmon* | head -1); [[ -n $AMD_PL && -w $h/power1_cap ]] && echo $((AMD_PL*1000000)) > $h/power1_cap; fi
+  # GPU Intel integrada
+  for f in /sys/class/drm/card*/gt_max_freq_mhz; do d=${f%gt_max*}; a=$(cat ${d}gt_RP0_freq_mhz) b=$(cat ${d}gt_RPn_freq_mhz)
+    case ${IG_PERFIL:-} in maximo|alto) echo $a > $f;; equilibrado) echo $(( b+(a-b)*80/100 )) > $f;; ahorro) echo $(( b+(a-b)*50/100 )) > $f;; esac; done; true; }
+case $1 in
+  aplicar) (( EUID )) && exit 1; aplicar; exit;;
+  guardar) (( EUID )) && exit 1; mkdir -p ${CF%/*}; printf '%s\n' "${@:2}" | grep -E '^[A-Z_0-9]+=[A-Za-z0-9_]*$' > $CF; aplicar; exit;;
+  fabrica) (( EUID )) && exit 1; rm -f $CF; nvidia-smi -rgc >/dev/null 2>&1; nvidia-smi -rmc >/dev/null 2>&1; g=$(amdgpu); [[ -n $g ]] && echo auto > $g/power_dpm_force_performance_level
+    [[ -w $CPU/intel_pstate/no_turbo ]] && echo 0 > $CPU/intel_pstate/no_turbo; [[ -w $CPU/cpufreq/boost ]] && echo 1 > $CPU/cpufreq/boost; noras-modo aplicar >/dev/null 2>&1; exit;;
+esac
+# ---------- ventana (una sección por dispositivo detectado, como Panel de NVIDIA / Intel Command Center) ----------
+. "$CF" 2>/dev/null; F=(); K=()
+add(){ K+=("$1"); F+=(--field="$2" "$3"); }; lbl(){ F+=(--field="$1:LBL" ""); }
+sel(){ local o=$1 v=$2 out="" x; IFS='!' read -ra O <<< "$o"; for x in "${O[@]}"; do [[ $x == "$v" ]] && out+="^$x!" || out+="$x!"; done; echo "${out%!}"; }
+PC="Ahorro de energía!Equilibrado!Alto rendimiento!Máximo rendimiento"; pid(){ case $1 in Ahorro*) echo ahorro;; Equil*) echo equilibrado;; Alto*) echo alto;; Máx*) echo maximo;; esac; }
+pnm(){ case $1 in ahorro) echo "Ahorro de energía";; equilibrado) echo Equilibrado;; maximo) echo "Máximo rendimiento";; *) echo "Alto rendimiento";; esac; }
+cpu=$(awk -F: '/model name/{print $2; exit}' /proc/cpuinfo | sed 's/^ //; s/(R)//g; s/(TM)//g; s/ CPU//; s/ with .*//; s/ [0-9]*-Core Processor//')
+lbl "<big><b>🧠 Procesador</b></big>   $cpu ($(nproc) hilos)"
+add PERFIL "Perfil del procesador:CB" "$(sel "$PC" "$(pnm "$PERFIL")")"
+[[ -r $R/constraint_0_power_limit_uw ]] && { add PL1 "Potencia sostenida (W, 0 = según perfil):NUM" "${PL1:-0}!0..250!1"; add PL2 "Potencia de picos (W, 0 = según perfil):NUM" "${PL2:-0}!0..300!1"; }
+add FMAX "Frecuencia máxima (%, 100 = según perfil):SCL" "${FMAX:-100}!50..100!1"
+[[ -e $CPU/intel_pstate/no_turbo || -e $CPU/cpufreq/boost ]] && add TURBO "Turbo Boost / Precision Boost:CHK" "$([[ ${TURBO:-1} == 1 ]] && echo TRUE || echo FALSE)"
+if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
+  nm=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)
+  IFS=',' read -r pmin pmax pdef gmax mmax <<< "$(nvidia-smi --query-gpu=power.min_limit,power.max_limit,power.default_limit,clocks.max.graphics,clocks.max.memory --format=csv,noheader,nounits | head -1 | tr -d ' ')"
+  lbl "<big><b>🟩 NVIDIA</b></big>   $nm"
+  NM="Rendimiento máximo preferido!Óptimo!Adaptable"; nmv=$(case ${NV_PM:-1} in 1) echo "Rendimiento máximo preferido";; 2) echo Óptimo;; *) echo Adaptable;; esac)
+  add NV_PM "Modo de administración de energía:CB" "$(sel "$NM" "$nmv")"
+  [[ $pmax =~ ^[0-9] && ${pmax%.*} -gt ${pmin%.*} ]] && add NV_PL "Límite de potencia (W):NUM" "${NV_PL:-${pdef%.*}}!${pmin%.*}..${pmax%.*}!1"
+  add NV_CLK "Reloj máximo GPU (MHz, 0 = según perfil):NUM" "${NV_CLK:-0}!0..${gmax:-3000}!15"
+  add NV_MEM "Reloj máximo memoria (MHz, 0 = sin tope):NUM" "${NV_MEM:-0}!0..${mmax:-12000}!50"; fi
+g=$(amdgpu); if [[ -n $g ]]; then lbl "<big><b>🟥 AMD Radeon</b></big>   $(lspci -s ${g#*/0000:} 2>/dev/null | sed 's/.*: //;s/\[AMD\/ATI\] //' | cut -c1-50)"
+  AN="Automático!Máximo rendimiento!Ahorro"; add AMD_NIVEL "Nivel de rendimiento:CB" "$(sel "$AN" "$(case ${AMD_NIVEL:-auto} in high) echo 'Máximo rendimiento';; low) echo Ahorro;; *) echo Automático;; esac)")"
+  add AMD_PERFIL "Perfil de carga:CB" "$(sel "3D_FULL_SCREEN!POWER_SAVING!VR!COMPUTE!BOOTUP_DEFAULT" "${AMD_PERFIL:-3D_FULL_SCREEN}")"
+  h=$(ls -d $g/hwmon/hwmon* | head -1); [[ -r $h/power1_cap_max ]] && add AMD_PL "Límite de potencia (W):NUM" "${AMD_PL:-$(( $(cat $h/power1_cap)/1000000 ))}!$(( $(cat $h/power1_cap_min 2>/dev/null || echo 0)/1000000 ))..$(( $(cat $h/power1_cap_max)/1000000 ))!1"; fi
+for f in /sys/class/drm/card*/gt_RP0_freq_mhz; do d=${f%gt_RP0*}; lbl "<big><b>🟦 Gráficos Intel</b></big>   $(lspci -s $(basename $(readlink -f $d/device)) 2>/dev/null | sed 's/.*: //;s/Intel Corporation //' | cut -c1-50)"
+  add IG_PERFIL "Perfil de gráficos:CB" "$(sel "$PC" "$(pnm "${IG_PERFIL:-maximo}")")"; break; done
+o=$(yad --title="Nora's Control" --window-icon=preferences-system --center --width=620 --form --separator='|' --item-separator='!' \
+  --text="<b>Nora's Control</b> · tu procesador y tu tarjeta de video, como en Windows.\nLo que elijas se guarda y se aplica al encender. Si algo va mal: <b>Valores de fábrica</b>." \
+  "${F[@]}" --button="Valores de fábrica:2" --button=Aplicar:0 --button=Cerrar:1); r=$?
+if ((r==2)); then pkexec "$0" fabrica && notify-send -i preferences-system "Nora's Control" "Volvió a los valores de fábrica"; exit 0; fi
+((r==0)) || exit 0
+IFS='|' read -r -a V <<< "$o"; A=(); j=0
+for ((i=0;i<${#V[@]};i++)); do n=${F[$((i*2))]}; [[ $n == *:LBL ]] && continue; k=${K[$j]}; v=${V[$i]}; ((j++))
+  case $k in PERFIL|IG_PERFIL) v=$(pid "$v");; NV_PM) v=$(case $v in Rend*) echo 1;; Ópt*) echo 2;; *) echo 0;; esac);; TURBO) [[ $v == TRUE ]] && v=1 || v=0;;
+    AMD_NIVEL) v=$(case $v in Máx*) echo high;; Ahorro) echo low;; *) echo auto;; esac);; *) v=${v%%[.,]*};; esac
+  [[ $k == PL1 || $k == PL2 ]] && ((v==0)) && continue; [[ $k == FMAX ]] && ((v>=100)) && continue; [[ $k == NV_CLK ]] && ((v==0)) && continue
+  [[ $k == PERFIL && $v == maximo ]] && ! yad --title="Nora's Control" --center --width=420 --image=dialog-warning --button=Cancelar:1 --button=Usar\ igual:0 --text="<b>Máximo rendimiento</b> quita los topes de potencia y temperatura.\nEn notebooks la CPU puede llegar a 95-100 °C y frenarse (lagazos).\n\nPara jugar se recomienda <b>Alto rendimiento</b>." && exit 0; A+=("$k=$v"); done
+pm=$(printf '%s\n' "${A[@]}" | sed -n 's/^NV_PM=//p'); [[ -n $pm ]] && command -v nvidia-settings >/dev/null && nvidia-settings -a "[gpu:0]/GpuPowerMizerMode=$pm" >/dev/null 2>&1
+pkexec "$0" guardar "${A[@]}" && notify-send -i preferences-system "Nora's Control" "Aplicado y guardado." || yad --title="Nora's Control" --center --button=OK:0 --text="No se pudo aplicar."

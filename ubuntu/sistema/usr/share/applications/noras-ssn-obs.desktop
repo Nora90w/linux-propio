@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Social Stream Ninja → OBS
+Comment=Agrega a OBS el chat en pantalla, la voz y las alertas
+Exec=noras-ssn --obs
+Icon=obs
+Terminal=false
+Type=Application
+Categories=AudioVideo;

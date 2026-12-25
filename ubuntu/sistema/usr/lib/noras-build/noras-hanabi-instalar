@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+# Instala la extensión Hanabi (video de fondo en GNOME, ya compilada por Nora's Build) en $1 (por defecto la carpeta del usuario).
+#   $2 = archivo hanabi.tgz (si no se da, se baja de la página de Nora's Build en GitHub)
+D=${1:-$HOME/.local/share/gnome-shell/extensions}; U=hanabi-extension@jeffshee.github.io; F=$2; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+[[ -s $F ]] || { F=$T/h.tgz; curl -fsSL -m 120 https://github.com/Nora90w/linux-propio/releases/download/hanabi-gnome/hanabi.tgz -o "$F" || { echo "Hanabi: no se pudo descargar"; exit 1; }; }
+tar -xzf "$F" -C "$T" && [[ -f $T/$U/extension.js ]] || { echo "Hanabi: archivo inválido"; exit 1; }
+GV=$(gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -1)
+[[ -n $GV ]] && python3 - "$T/$U/metadata.json" "$GV" <<'PY'
+import json, sys
+p, gv = sys.argv[1:]; j = json.load(open(p)); sv = [str(x) for x in j.get('shell-version', [])]
+if gv not in sv: sv.append(gv)
+j['shell-version'] = sv; json.dump(j, open(p, 'w'), indent=2)
+PY
+mkdir -p "$D"; rm -rf "${D:?}/$U"; cp -r "$T/$U" "$D/$U"; echo "Hanabi instalado en $D"

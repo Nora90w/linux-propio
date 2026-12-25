@@ -1,0 +1,10 @@
+[Unit]
+Description=Nora's Build: juegos y OBS en la NVIDIA (equipos híbridos)
+After=systemd-udev-settle.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/noras-build/noras-gpu-dedicada
+
+[Install]
+WantedBy=graphical.target

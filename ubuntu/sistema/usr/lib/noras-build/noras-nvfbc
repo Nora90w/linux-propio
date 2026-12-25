@@ -1,0 +1,10 @@
+#!/usr/bin/bash
+# Nora's Build: habilita NvFBC (captura de pantalla de NVIDIA para OBS) con el parche keylase.
+# Se corre al instalar (solo con NVIDIA) y después de cada actualización del driver (gancho de apt).
+P=/usr/lib/noras-build/patch-fbc.sh
+[[ -x $P ]] && lspci -n 2>/dev/null | grep -q ' 10de:' || exit 0
+L=$(ls /usr/lib/x86_64-linux-gnu/libnvidia-fbc.so.5[0-9][0-9].* 2>/dev/null | head -1); [[ -n $L ]] || exit 0
+V=${L##*/libnvidia-fbc.so.}
+grep -qx "$V" /var/lib/noras-build/nvfbc 2>/dev/null && exit 0
+"$P" -d "$V" >/dev/null 2>&1 && { mkdir -p /var/lib/noras-build; echo "$V" > /var/lib/noras-build/nvfbc; }
+exit 0

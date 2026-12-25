@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Modo Equilibrado
+Name[es]=Modo Equilibrado
+Comment[es]=CPU con tope de potencia, GPU 85 %: buenos FPS sin calentar
+Exec=/usr/bin/noras-modo equilibrado
+Icon=noras-build-logo
+Categories=System;Settings;
+Terminal=false

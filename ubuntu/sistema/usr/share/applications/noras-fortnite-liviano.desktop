@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Fortnite DX12 liviano
+Comment[es]=DirectX 12 con gráficos al mínimo, como el modo Rendimiento (cierra Fortnite antes)
+Exec=/usr/bin/noras-fortnite-liviano
+Icon=noras-build-logo
+Categories=Game;

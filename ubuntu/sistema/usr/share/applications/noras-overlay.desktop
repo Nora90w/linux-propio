@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Overlay de rendimiento (FPS, CPU, GPU)
+Comment=Activa o desactiva MangoHud en los juegos
+Exec=noras-overlay
+Icon=utilities-system-monitor
+Categories=Game;System;

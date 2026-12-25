@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Desinstalar programas
+Comment=Quitar programas y plugins de OBS (como en Windows)
+Keywords=desinstalar;quitar;borrar;programas;agregar;eliminar;
+Exec=noras-desinstalar
+Icon=edit-delete
+Terminal=false
+Type=Application
+Categories=System;Settings;

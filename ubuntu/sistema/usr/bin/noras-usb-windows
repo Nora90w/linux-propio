@@ -1,0 +1,25 @@
+#!/bin/bash
+# Nora's Build: crea un USB de instalación de Windows 10/11 desde la ISO oficial (para volver a Windows).
+# USB en GPT + FAT32 (arranca en cualquier PC UEFI, con Secure Boot); install.wim > 4 GB se divide con wimlib. Liviano: sin WoeUSB.
+T="Crear USB de Windows"; Y=(yad --title="$T" --window-icon=noras-build-logo --center --width=480)
+if (( EUID )); then
+  ISO=$("${Y[@]}" --file --file-filter="ISO de Windows | *.iso *.ISO" --text="Elige la ISO de Windows (bájala de microsoft.com/software-download)") || exit 0
+  L=$(lsblk -dnpo NAME,TRAN,SIZE,MODEL | awk '$2=="usb"{n=$1;$1=$2="";print n"|"$0}')
+  [ -n "$L" ] || { "${Y[@]}" --button=OK:0 --text="Conecta un pendrive USB (8 GB o más) y vuelve a abrir."; exit 1; }
+  D=$(echo "$L" | tr '|' '\n' | "${Y[@]}" --list --height=260 --text="Elige el pendrive. <b>Se borrará todo lo que tenga.</b>" --column=Dispositivo --column=Tamaño/Modelo --print-column=1 --separator=) || exit 0
+  [ -n "$D" ] && "${Y[@]}" --button=Cancelar:1 --button="Borrar y crear:0" --text="¿Borrar <b>$D</b> y crear el USB de Windows?" || exit 0
+  pkexec "$0" "$ISO" "$D" | yad --progress --auto-close --no-buttons --title="$T" --window-icon=noras-build-logo --center --width=480 --text="Creando el USB de Windows..."
+  [ "${PIPESTATUS[0]}" = 0 ] && m="<b>¡Listo!</b> USB de Windows creado. Reinicia, aprieta F9/F12/F8 (según la marca) y elige el USB." || m="No se pudo crear el USB. Prueba otro pendrive u otra ISO."
+  "${Y[@]}" --button=OK:0 --text="$m"; exit 0; fi
+ISO=$1; D=$2; [[ -f $ISO && -b $D && $(lsblk -dno TRAN "$D") == usb ]] || exit 1
+M=$(mktemp -d); I=$M/iso; U=$M/usb; mkdir -p "$I" "$U"
+trap 'umount "$U" "$I" 2>/dev/null; rm -rf "$M"' EXIT
+set -e
+  echo "5"; echo "# Preparando el pendrive..."; umount "$D"* 2>/dev/null || true
+  wipefs -a "$D" >/dev/null; parted -s "$D" mklabel gpt mkpart WINDOWS fat32 1MiB 100% set 1 msftdata on; udevadm settle; sleep 1
+  P=$(lsblk -lnpo NAME "$D" | sed -n 2p); mkfs.vfat -F32 -n WINDOWS "$P" >/dev/null
+  mount -o loop,ro "$ISO" "$I"; mount "$P" "$U"
+  echo "15"; echo "# Copiando archivos de Windows..."; (cd "$I" && find . -type f ! -iname install.wim -print0 | cpio -0pdm --quiet "$U")
+  echo "45"; echo "# Copiando la imagen de Windows (lo más lento)..."
+  W=$(ls "$I"/sources/install.wim 2>/dev/null || true); if [ -n "$W" ] && [ $(stat -c%s "$W") -ge 4000000000 ]; then wimlib-imagex split "$W" "$U/sources/install.swm" 3800 >/dev/null; elif [ -n "$W" ]; then cp "$W" "$U/sources/"; fi
+  echo "95"; echo "# Terminando (no lo saques)..."; sync; echo 100

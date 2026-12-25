@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Update
+Comment=Actualiza todo: drivers, sistema, Spotify y apps (necesita internet)
+Exec=noras-actualizaciones
+Icon=system-software-update
+Terminal=false
+Categories=System;

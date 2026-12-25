@@ -1,0 +1,83 @@
+#!/usr/bin/bash
+# Nora's Build: Optimizador. Empezar -> mide -> ajusta -> vuelve a medir (máx. 4 rondas) y deja SIEMPRE el mejor
+# ajuste conocido (estable y con más MHz); nunca uno peor. Parte del último/mejor ajuste guardado. No toca el anticheat.
+A=/etc/noras-build/ajuste
+{ ls /sys/class/power_supply/ 2>/dev/null | grep -q '^BAT' || [[ $(cat /sys/class/dmi/id/chassis_type 2>/dev/null) =~ ^(13|35|36)$ ]]; } && LIM=93 || LIM=88   # notebook gamer: 85-92 °C jugando es normal
+# Según TU CPU: temperatura máxima real del modelo (TjMax) - 7 °C. Ej.: Intel 100 °C -> 93; Ryzen 5000 (90 °C) -> 83; Ryzen 7000/9000 (95 °C) -> 88
+tj=$(for h in /sys/class/hwmon/hwmon*; do [[ $(cat $h/name 2>/dev/null) == coretemp ]] && cat $h/temp1_crit 2>/dev/null; done | head -1); tj=$(( ${tj:-0}/1000 ))
+((tj)) || { grep -q AuthenticAMD /proc/cpuinfo && { mn=$(grep -m1 'model name' /proc/cpuinfo)   # AMD no publica TjMax: tabla por familia
+  case $mn in *7[0-9]00X3D*) tj=89;; *[5][0-9]00X3D*) tj=90;; *\ [0-9][0-9][0-9][0-9]H*|*\ [0-9][0-9][0-9][0-9]U*|*Ryzen\ AI*) tj=95;; *\ [79][0-9][0-9][0-9]*) tj=95;; *) tj=90;; esac; }; }
+((tj>=70 && tj-7<LIM)) && LIM=$((tj-7))
+if (( EUID == 0 )); then   # root: "--fijar P F" o "archivo-resultado" (calcula el siguiente ajuste)
+  PL2_DELTA=0 FREQ_DELTA=0; [[ -r $A ]] && . $A
+  # Perfil inicial según el tipo de CPU (solo la 1ª vez): escritorio o gamer HX/K/X3D arrancan un paso arriba; U/notebook liviano desde Competitivo
+  [[ -r $A ]] || { grep -m1 'model name' /proc/cpuinfo | grep -qE '[0-9]{4,5}(HX|KS?|KF|X3D|X)\b' && PL2_DELTA=5 FREQ_DELTA=2; }
+  # Nota de refrigeración: °C que sube por cada W (de la medición). Enfría bien -> sube más rápido; calienta mucho -> más despacio
+  SP=5 SF=2; CW=0; eval "$(grep -E '^(CPU_TEMP_MAX|CPU_W_PROM)=[0-9]+$' "$1" 2>/dev/null)"
+  ((CPU_W_PROM>5)) && CW=$(( (CPU_TEMP_MAX-35)*10/CPU_W_PROM )); ((CW>0 && CW<10)) && SP=10 SF=4; ((CW>20)) && SP=2 SF=1
+  mkdir -p /etc/noras-build; ((CW)) && echo "REFRIGERACION=$((CW<10?3:CW>20?1:2)) GRADOS_POR_10W=$CW" > /etc/noras-build/refrigeracion
+  if [[ $1 == --fijar ]]; then PL2_DELTA=$2 FREQ_DELTA=$3
+  else CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"; t=$CPU_TEMP_MAX
+    TIRONES=0 FPS_1LOW=0 FPS_MUESTRAS=0 GPU_USO=0 MONITOR_HZ=0 CPU_TEMP_OK=1; eval "$(grep -E '^(TIRONES|FPS_1LOW|FPS_MUESTRAS|GPU_USO|MONITOR_HZ|CPU_TEMP_OK)=[0-9]+$' "$1")"
+    ((FRENADAS>50 || GPU_TEMP_MAX>=87 || (TIRONES>=5 && t>=80))) && ((t<LIM)) && t=$LIM   # tirones con CPU caliente = la CPU frena la GPU
+    if ((t>=LIM+5)); then ((PL2_DELTA-=10, FREQ_DELTA-=4)); elif ((t>=LIM)); then ((PL2_DELTA-=5, FREQ_DELTA-=2)); elif ((CPU_TEMP_OK && t>=30 && t<70 && FRENADAS==0 && FPS_MUESTRAS>=30 && MONITOR_HZ && FPS_1LOW<MONITOR_HZ*9/10 && GPU_USO<85)); then ((PL2_DELTA+=SP>3?3:SP, FREQ_DELTA+=SF>1?1:SF)); fi
+    # SOLO sube (poco) si: sensor de temperatura confiable, CPU fresca (<70 °C), sin frenadas, 30+ lecturas de FPS, el juego rinde menos que los Hz del monitor y la GPU espera a la CPU.
+    # Medir sin jugar o con FPS al tope del monitor nunca sube nada: más potencia = más calor y ruido sin ganar FPS.
+  fi
+  ((PL2_DELTA=PL2_DELTA>10?10:PL2_DELTA<0?0:PL2_DELTA, FREQ_DELTA=FREQ_DELTA>4?4:FREQ_DELTA<0?0:FREQ_DELTA))
+  mkdir -p ${A%/*}; printf 'PL2_DELTA=%d\nFREQ_DELTA=%d\n' $PL2_DELTA $FREQ_DELTA > $A; noras-modo aplicar >/dev/null 2>&1; exit 0
+fi
+D="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build"; R=$D/benchmark.txt; M=$D/mejor; O=$D/veredicto; mkdir -p "$D"
+Y() { yad --title="Optimizador Nora's Build" --center --width=480 --image=preferences-system-performance "$@"; }
+puntos() { local CPU_TEMP_MAX=0 FRENADAS=0 GPU_TEMP_MAX=0 CPU_MHZ_PROM=0 GPU_MHZ=0 GPU_USO=0 TIRONES=0 FPS_1LOW=0; eval "$(grep -E '^[A-Z_]+=[0-9]+$' "$1")"
+  est=$(( CPU_TEMP_MAX<LIM && FRENADAS<=50 && GPU_TEMP_MAX<87 && TIRONES<5 )); s=$(( est*100000 + FPS_1LOW*60 + GPU_USO*30 + CPU_MHZ_PROM + GPU_MHZ - TIRONES*300 - (est?0:CPU_TEMP_MAX*100) ))
+  echo "$est $s $CPU_TEMP_MAX $GPU_TEMP_MAX $((FRENADAS+TIRONES))"; }
+paso() {   # un resultado (Benchmark, Medir jugando o pegado): si es el mejor lo guarda y prueba un paso más; si es peor vuelve al mejor
+  read -r est s t g fr < <(puntos "$1"); read -r bp bf bs < "$M" 2>/dev/null || bs=-999999; PL2_DELTA=0 FREQ_DELTA=0; . $A 2>/dev/null
+  if ((s>bs)); then bp=$PL2_DELTA bf=$FREQ_DELTA; echo "$bp $bf $s" > "$M"; pkexec "$0" "$1"; else pkexec "$0" --fijar $bp $bf; fi
+  echo "$est $t $g $fr $bp $bf" > "$O"; }
+# Si una prueba quedó a medias (ventana cerrada, apagado, error): al iniciar sesión vuelve solo al MEJOR ajuste
+mejor() { read -r bp bf _ < "$M" 2>/dev/null && pkexec "$0" --fijar $bp $bf; rm -f "$D/probando"; }
+[[ $1 == --restaurar ]] && { [[ -e $D/probando ]] && mejor; exit 0; }
+trap '[[ -e $D/probando ]] && { yad --title=Optimizador --center --text="Se detuvo y se cerró por completo. Quedó el mejor ajuste." --button=OK --timeout=5 & pkill -u $USER -f 'noras-benchmark --solo-medir'; pkill -u $USER -x stress-ng; pkill -u $USER -x glmark2; mejor; }' EXIT
+ult=$(tail -1 "$D/historial.txt" 2>/dev/null)
+if [[ ! -s $R && $1 != --usar && $1 != --pegar ]]; then   # primero hay que medir: con eso optimiza
+  Y --text="<b>Primero mide este equipo.</b>\nEl Optimizador usa los resultados para ajustar. Elige cómo medir:" --button="Benchmark jugando (recomendado):2" --button="Benchmark sin jugar:3" --button=Cancelar:1; case $? in
+  2) exec noras-benchmark;; 3) noras-benchmark --app-sin-jugar; exec "$0";; *) exit 1;; esac; fi
+if [[ $1 == --usar ]]; then b=2; elif [[ $1 == --pegar ]]; then b=3; else Y --form --text="<b>Optimizador</b>: deja la configuración más estable y con más FPS. Nunca la empeora.\n\nÚltimo resultado (de Benchmark o Medir jugando):\n<tt>${ult:-todavía no hay}</tt>" \
+  --field="Minutos por medición (Empezar):CB" '5!1!10!15' --button="Empezar (mide y ajusta solo):0" --button="Usar último resultado:2" --button="Pegar resultado:3" --button=Cancelar:1 > /tmp/noras-opt.$$; b=$?
+m=$(cut -d'|' -f1 /tmp/noras-opt.$$); rm -f /tmp/noras-opt.$$; fi
+case $b in
+2) [[ -s $R ]] || { Y --text="Todavía no hay resultados. Abre <b>Benchmark</b> o <b>Medir jugando</b> primero." --button=OK; exit 1; }; paso "$R";;
+3) P=$D/pegado.txt; Y --text-info --editable --height=320 --text="Pega aquí el resultado (Ctrl+V) y aprieta Usar:" --button=Usar:0 --button=Cancelar:1 > "$P" || exit 1
+   grep -q '^CPU_TEMP_MAX=[0-9]' "$P" || { Y --text="Eso no parece un resultado de Benchmark o Medir jugando." --button=OK; exit 1; }; paso "$P";;
+0) TOT=$(( ${m:-5}*60 )) T=$(( ${m:-5}*15 ))   # los minutos elegidos son el TOTAL (hasta 4 rondas); corta antes si ya está estable
+{ pgrep -f 'FortniteClient|steam_app_|SteamLaunch AppId=' >/dev/null || pgrep -af '\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|EpicOnlineServices|steamwebhelper|UnrealCEF|EasyAntiCheat|explorer\.exe|services\.exe|winedevice|wineserver|svchost|rpcss|plugplay|start\.exe|conhost|rundll32|winemenubuilder|tabtip|pgrep|grep'; } && { Y --text="<b>Cierra el juego primero (el launcher puede quedar abierto).</b>\nLa prueba exige el equipo a fondo y con un juego abierto se puede pegar.\nPara medir mientras juegas usa <b>Benchmark → Jugando</b>." --button=OK; exit 1; }
+rm -f "$O"; touch "$D/probando"; { sub=0; ok=0; read -r bp bf bs < "$M" 2>/dev/null || { . $A 2>/dev/null; bp=${PL2_DELTA:-0} bf=${FREQ_DELTA:-0} bs=-999999; }
+  pkexec "$0" --fijar $bp $bf   # parte del mejor ajuste conocido
+  for r in 0 1 2 3; do
+    noras-benchmark --solo-medir $T $((r*T)) $TOT | sed "s/^# /# Ronda $((r+1)) de 4 · /"; . "$R"; . $A 2>/dev/null
+    [[ -e $D/juego-abierto ]] && break   # abrió un juego: se corta y queda el mejor
+    read -r est s t g fr < <(puntos "$R")
+    ((s>bs)) && { bp=$PL2_DELTA bf=$FREQ_DELTA bs=$s; echo "$bp $bf $bs" > "$M"; }
+    if ((est)); then ok=1; break; fi   # estable: se queda (no sigue subiendo)
+    ((r<3)) && pkexec "$0" "$R"
+  done
+  echo 100
+  echo "$ok $CPU_TEMP_MAX $GPU_TEMP_MAX $FRENADAS $bp $bf" > "$O"
+} | Y --progress --auto-close --text="Optimizando (máximo ${m:-5} min; termina antes si ya está estable)..." --button="Detener:1"
+  pkill -u $USER -f 'noras-benchmark --solo-medir'; pkill -u $USER -x stress-ng; pkill -u $USER -x glmark2; mejor   # se detenga como se detenga: queda el MEJOR
+  [[ -s $O ]] || { read -r est _ t g fr < <(puntos "$R"); read -r bp bf _ < "$M" 2>/dev/null; echo "$est $t $g $fr ${bp:-0} ${bf:-0}" > "$O"; };;
+*) exit 1;;
+esac
+read -r ok t g fr bp bf < "$O"
+[[ $1 == --usar ]] && { notify-send -i preferences-system-performance -a "Nora's Build" "Optimización aplicada sola" "Ajuste: potencia +$bp W, frecuencia +$bf %. CPU máx. $t °C." 2>/dev/null; exit 0; }   # tras medir: sin ventanas ni clics
+((ok)) && v="<b>Optimización correcta</b>\n\nCPU máx. $t °C · GPU máx. $g °C · frenadas/tirones: $fr" \
+       || { v="<b>Quedó el ajuste más estable posible</b>: llega a $t °C (GPU $g °C), frenadas/tirones: $fr.\nEn notebooks gamer 85-92 °C jugando es normal."
+            W=0; eval "$(grep -E '^CPU_W_PROM=[0-9]+$' "$R" 2>/dev/null)"; ((t>=95 && W>0 && W<35)) && v+="\nSe calienta mucho incluso con poca potencia ($W W): podría ayudar revisar la ventilación."; }
+hz=$(DISPLAY=${DISPLAY:-:0} xrandr --current 2>/dev/null | awk '/ connected/{p=($3=="primary")} /\*/{for(i=1;i<=NF;i++) if($i~/\*/){r=int($i+0.5); if(p) pr=r; if(r>mx) mx=r}} END{print int(pr?pr:mx)}'); tp=$(( ${hz:-63}>3 ? ${hz:-63}-3 : 60 )); c=$((LIM==93?160:180)); ((tp>c)) && tp=$c
+ex=""; CPU_PUNTAJE=0 GPU_PUNTAJE=0 ERRORES=0 CORTE_SEGURIDAD=0 PERDIDA_CALOR=0; . "$R" 2>/dev/null   # resultados de la prueba Sin jugar (tipo OCCT)
+((CPU_PUNTAJE)) && ex+="\nPuntaje: CPU $CPU_PUNTAJE · GPU $GPU_PUNTAJE · pierde por calor $PERDIDA_CALOR %"
+((ERRORES)) && ex+="\n⚠ $ERRORES errores de cálculo: equipo inestable"
+((CORTE_SEGURIDAD)) && ex+="\n⚠ La prueba se cortó antes: la CPU llegó a su temperatura máxima (se protegió el equipo). Revisa el ventilador."
+Y --button=Cerrar:0 --text="$(printf "%b" "$v\nAjuste extra sobre el modo: +$bp W de potencia, +$bf % de frecuencia$( ((bp+bf)) || echo " (el modo tal cual: ya es lo mejor para este equipo)").\nTope de FPS recomendado en el juego (FPS parejos): <b>$tp</b>$ex")"

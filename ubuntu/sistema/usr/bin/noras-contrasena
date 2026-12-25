@@ -1,0 +1,25 @@
+#!/bin/bash
+# Nora's Build: elegir si el sistema pide la contraseña (como Windows: "no pedir" = un clic en Sí/No, sin escribir clave).
+# Activa: sudo sin clave + polkit sin clave para administradores (grupo sudo, sesión local). Normal: pide clave (sudo la recuerda 30 min).
+S=/etc/sudoers.d/90-noras-sin-clave; P=/etc/polkit-1/rules.d/49-noras-sin-clave.rules; AL=/etc/lightdm/lightdm.conf.d/60-noras-autologin.conf
+if [[ $1 == poner ]]; then (( EUID )) && exit 1
+  if [[ $2 == no ]]; then echo '%sudo ALL=(ALL:ALL) NOPASSWD: ALL' > $S.tmp && chmod 440 $S.tmp && visudo -cqf $S.tmp && mv $S.tmp $S
+    mkdir -p ${P%/*}; echo 'polkit.addRule(function(a, s) { if (s.isInGroup("sudo") && s.local && s.active) return polkit.Result.YES; });' > $P
+    # entra solo al prender (inicio de sesión automático con el escritorio que usa)
+    U=$(id -nu "${PKEXEC_UID:-${SUDO_UID:-1000}}" 2>/dev/null)
+    [[ -n $U && $U != root ]] && printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\n' "$U" > $AL; groupadd -f autologin; usermod -aG autologin "$U" 2>/dev/null
+  else rm -f $S $S.tmp $P $AL; fi; exit 0; fi
+M=$HOME/.config/noras-build/contrasena-elegida
+if [[ $1 == --primera ]]; then [[ -e $M ]] || grep -q boot=casper /proc/cmdline && exit 0; mkdir -p "${M%/*}"; touch "$M"; fi   # primer inicio: se pregunta una sola vez
+a=$([[ -e $S ]] && echo "<b>No pedir</b> (como Windows)" || echo "<b>Pedir</b> (normal)")
+yad --title="Contraseña" --window-icon=noras-build-logo --center --width=480 --button="Pedir contraseña:3" --button="No pedir (como Windows):2" $([[ $1 == --primera ]] || echo --button=Cerrar:1) \
+  --text="Ahora: $a\n\n<b>No pedir:</b> los comandos con sudo y los cambios del sistema ya no piden tu contraseña.\nMás cómodo, pero cualquier programa que abras podría cambiar el sistema sin preguntarte. Úsalo solo si este PC es tuyo.\n\n<b>Pedir:</b> la pide una vez y la recuerda 30 minutos.\n\nPuedes cambiarlo cuando quieras en el menú → <b>Contraseña</b>."
+case $? in 2) m=no;; 3) m=si;; *) exit 0;; esac
+bloqueo(){ local v=$1 nv; [[ $v == true ]] && nv=false || nv=true   # pantalla de bloqueo al suspender/inactividad (GNOME, XFCE, Plasma)
+  gsettings set org.gnome.desktop.screensaver lock-enabled $v 2>/dev/null; gsettings set org.gnome.desktop.screensaver ubuntu-lock-on-suspend $v 2>/dev/null
+  command -v xfconf-query >/dev/null && { xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lock-screen-suspend-hibernate -n -t bool -s $v 2>/dev/null
+    xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s $v 2>/dev/null; }
+  local L=$HOME/.config/autostart/light-locker.desktop; mkdir -p "${L%/*}"
+  if [[ $v == false ]]; then printf '[Desktop Entry]\nType=Application\nName=Light Locker\nExec=light-locker\nHidden=true\n' > "$L"; pkill -x light-locker; else rm -f "$L"; fi
+  command -v kwriteconfig6 >/dev/null && { kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock $v; kwriteconfig6 --file kscreenlockerrc --group Daemon --key LockOnResume $v; }; }
+pkexec /usr/bin/noras-contrasena poner $m && { [[ $m == no ]] && bloqueo false || bloqueo true; } && notify-send -i noras-build-logo "Contraseña" "$([[ $m == no ]] && echo 'Ya no se pedirá la contraseña para nada: entra solo al prender y no se bloquea.' || echo 'Se pedirá la contraseña (la recuerda 30 min).')"

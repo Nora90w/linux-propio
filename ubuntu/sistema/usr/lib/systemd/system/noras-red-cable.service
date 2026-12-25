@@ -1,0 +1,10 @@
+[Unit]
+Description=Nora's Build: red por cable sin cortes (baja a 100 Mbps solo si el cable no aguanta 1 Gbps)
+After=systemd-journald.service
+
+[Service]
+ExecStart=/usr/lib/noras-build/noras-red-cable
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+#!/usr/bin/bash
+# Nora's Build: abre OBS con la captura NvFBC lista en equipos NVIDIA ("Allow direct capture" debe ir apagado)
+F=/usr/lib/noras-build/libobs-nvfbc-pre.so
+[[ -f $F && -f /var/lib/noras-build/nvfbc ]] && export LD_PRELOAD="$F${LD_PRELOAD:+:$LD_PRELOAD}"
+exec /usr/bin/obs "$@"

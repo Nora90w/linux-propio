@@ -1,0 +1,4 @@
+#!/usr/bin/bash
+# Nora's Build: activa/desactiva los efectos de audio y micrófono (EasyEffects) con 1 clic
+if [[ "$(easyeffects -b 3 2>/dev/null)" == 1 ]]; then easyeffects -b 2; M="ACTIVADOS (micrófono Voz Nora y audio Audio Nora)"; else easyeffects -b 1; M="DESACTIVADOS (sonido original)"; fi
+notify-send -i audio-card "Nora's Build" "Efectos de audio $M"

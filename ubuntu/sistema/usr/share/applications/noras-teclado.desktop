@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Idioma del teclado
+Comment=Cambia el teclado: Español (Latinoamérica, México, Argentina, Chile, España) o Inglés (EE. UU., Reino Unido)
+Exec=noras-teclado
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;System;

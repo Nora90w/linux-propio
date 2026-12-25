@@ -1,0 +1,59 @@
+#!/usr/bin/bash
+# Nora's Build (Ubuntu 26.04 LTS): revisa que el equipo cumpla lo que pide el anticheat de
+# Fortnite (Easy Anti-Cheat Linux v2). El arranque ya viene listo de fábrica:
+# shim (Microsoft) -> GRUB y kernel firmados por Canonical, drivers NVIDIA firmados por Canonical.
+# No se toca ninguna llave de la BIOS ni de Windows.
+set -u
+MARCA="${XDG_CONFIG_HOME:-$HOME/.config}/noras-build/fortnite-listo"
+if [[ "${LANG:-en}" == es* ]]; then ES=1; else ES=0; fi
+t() { if (( ES )); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+OUT=""; Y=(yad --title="Nora's Build: Fortnite" --window-icon=noras-build-logo --center --width=560)
+ok()  { OUT+="<span foreground='#3fb950'>✓</span> $1\n"; }
+mal() { OUT+="<span foreground='#f85149'>✗</span> $1\n"; FALTA=1; }
+FALTA=0
+
+[[ -d /sys/firmware/efi ]] && ok "UEFI" || mal "$(t 'Arrancaste en modo BIOS antiguo: activa UEFI (sin CSM/Legacy) y reinstala.' 'Legacy BIOS boot: enable UEFI (no CSM/Legacy) and reinstall.')"
+if mokutil --sb-state 2>/dev/null | grep -qi enabled; then ok "Secure Boot"
+else mal "$(t 'Secure Boot desactivado: actívalo en la BIOS sin borrar llaves (en HP: F10 > Seguridad > Arranque seguro).' 'Secure Boot is off: enable it in the BIOS without clearing keys.')"; fi
+[[ -e /sys/class/tpm/tpm0 ]] && ok "TPM 2.0" || mal "$(t 'TPM no encontrado: actívalo en la BIOS (Intel PTT / AMD fTPM).' 'TPM not found: enable it in the BIOS (Intel PTT / AMD fTPM).')"
+grep -q '\[integrity\]' /sys/kernel/security/lockdown 2>/dev/null && ok "Lockdown integrity" || mal "Lockdown integrity"
+grep -qw bpf /sys/kernel/security/lsm 2>/dev/null && ok "BPF LSM" || mal "BPF LSM"
+[[ "$(cat /proc/sys/kernel/kexec_load_disabled 2>/dev/null)" == 1 ]] && ok "kexec off" || mal "kexec"
+if ls /sys/class/iommu/ 2>/dev/null | grep -q .; then ok "IOMMU"
+else mal "$(t 'IOMMU apagado: activa VT-d (Intel) o AMD-Vi/IOMMU en la BIOS.' 'IOMMU off: enable VT-d (Intel) or AMD-Vi/IOMMU in the BIOS.')"; fi
+if mokutil --list-enrolled 2>/dev/null | grep -i 'Subject:' | grep -viq 'canonical'; then
+  mal "$(t 'Hay llaves MOK enroladas (de otro Linux) y Fortnite las rechaza.' 'MOK keys are enrolled (from another Linux) and Fortnite rejects them.')"
+  "${Y[@]}" --button="$(t 'Sí, borrarlas' 'Yes, remove'):0" --button=No:1 --text="$(t '¿Borrar esas llaves ahora? Al reiniciar, en la pantalla azul: Reset MOK > Continue > Yes > escribe <b>1234</b> > Reboot' 'Remove them now? On reboot, blue screen: Reset MOK > Continue > Yes > type <b>1234</b> > Reboot')" \
+    && printf '1234\n1234\n' | pkexec mokutil --reset && OUT+="   $(t 'Listo: reinicia y sigue los pasos de la pantalla azul (clave 1234).' 'Done: reboot and follow the blue screen steps (password 1234).')\n"
+else ok "$(t 'Sin llaves MOK' 'No MOK keys')"; fi
+if lspci -n 2>/dev/null | grep -q ' 10de:'; then
+  if lsmod | grep -q '^nvidia '; then ok "$(t 'Driver NVIDIA firmado cargado' 'Signed NVIDIA driver loaded')"
+  else mal "$(t 'El driver NVIDIA no cargó (reinicia; si sigue, avisa).' 'NVIDIA driver not loaded (reboot; if it persists, report it).')"; fi
+fi
+if (( FALTA )); then
+  FIN=$(t "Arregla lo marcado con ✗ y vuelve a abrir \"Preparar Fortnite\" desde el menú." \
+    "Fix the items marked ✗ and open \"Prepare Fortnite\" again from the menu.")
+else
+  mkdir -p "$(dirname "$MARCA")"; date > "$MARCA"
+  FIN=$(t "Todo listo. Abre Epic Games Launcher, inicia sesión e instala Fortnite.
+La primera vez que abras Fortnite, acepta instalar el servicio de Easy Anti-Cheat.
+
+Consejos (Video en Fortnite):
+  - Modo de renderizado: DirectX 12 (o Rendimiento), con DLSS y Reflex en NVIDIA.
+  - Limita los FPS un poco bajo los Hz de tu monitor (ej.: 237 en 240 Hz).
+  - Menú > Modo Competitivo (máximos FPS) o Modo Equilibrado (CPU con tope de potencia y GPU 85 %, más fresco).
+  - Menú > Resolución estirada (1650x1080, 1440x1080...) por HDMI o DisplayPort." \
+"All set. Open Epic Games Launcher, sign in and install Fortnite.
+The first time you open Fortnite, accept installing the Easy Anti-Cheat service.
+
+Tips (Fortnite Video settings):
+  - Rendering mode: DirectX 12 (or Performance), with DLSS and Reflex on NVIDIA.
+  - Cap FPS slightly below your monitor's Hz (e.g. 237 at 240 Hz).
+  - Menu > Competitive mode (max FPS) or Balanced mode (CPU 90%, GPU 85%, cooler).
+  - Menu > Stretched resolution (1650x1080, 1440x1080...) over HDMI or DisplayPort.")
+fi
+if "${Y[@]}" --text="<b><big>$(t 'Revisando lo que pide el anticheat de Fortnite' 'Fortnite anti-cheat checklist')</big></b>\n\n$OUT\n$FIN" --button="$(t 'Abrir Epic Games' 'Open Epic Games'):0" --button="$(t 'Cerrar' 'Close'):1"; then
+  d=$(ls /usr/local/share/applications/*pic*ames*.desktop /usr/share/applications/*pic*ames*.desktop 2>/dev/null | head -1)
+  [[ -n "$d" ]] && setsid gtk-launch "$(basename "$d" .desktop)" >/dev/null 2>&1 &
+  sleep 2
+fi

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Contraseña
+Comment=Pedir o no pedir la contraseña (como Windows)
+Exec=noras-contrasena
+Icon=dialog-password
+Terminal=false
+Type=Application
+Categories=Settings;System;

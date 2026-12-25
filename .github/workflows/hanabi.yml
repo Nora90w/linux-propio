@@ -1,0 +1,31 @@
+name: Hanabi para GNOME (compilar y publicar)
+on:
+  push:
+    branches: [claude/project-thread-g2g6x7]
+    paths: [".github/workflows/hanabi.yml"]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  hanabi:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hanabi (fondo animado de GNOME, compilado y publicado para instalar al abrir)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -x; cd /tmp; rm -rf h; mkdir h
+          { curl -fsSL https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/main || curl -fsSL https://codeload.github.com/jeffshee/gnome-ext-hanabi/tar.gz/refs/heads/master; } | tar -xz -C h --strip-components=1
+          cd h; ls; cat package.json 2>/dev/null | head -40; grep -rn "tsc\|typescript\|npx\|npm" meson.build src/meson.build 2>/dev/null | head
+          sudo apt-get install -y -qq meson ninja-build gettext libglib2.0-dev-bin >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq meson ninja-build gettext libglib2.0-dev-bin >/dev/null; }
+          [ -f package.json ] && npm install --no-audit --no-fund && npm run build; export PATH=$PWD/node_modules/.bin:$PATH
+          meson setup build --prefix=/tmp/hinst && meson compile -C build && meson install -C build
+          E=$(find /tmp/hinst -type d -name 'hanabi-extension@*' | head -1); [ -f "$E/extension.js" ]
+          mkdir -p "$E/schemas"; cp $(find /tmp/hinst -name '*hanabi*.gschema.xml') "$E/schemas/" 2>/dev/null; glib-compile-schemas "$E/schemas"
+          python3 - "$E/metadata.json" <<'PY2'
+          import json,sys; p=sys.argv[1]; j=json.load(open(p)); sv=[str(x) for x in j.get("shell-version",[])]
+          if "50" not in sv: sv.append("50")
+          j["shell-version"]=sv; json.dump(j,open(p,"w"),indent=2); print(j)
+          PY2
+          find "$E" | head -60; tar -czf /tmp/hanabi.tgz -C "$(dirname "$E")" "$(basename "$E")"; ls -la /tmp/hanabi.tgz
+          gh release delete -R "$GITHUB_REPOSITORY" hanabi-gnome -y --cleanup-tag 2>/dev/null || true
+          gh release create -R "$GITHUB_REPOSITORY" hanabi-gnome /tmp/hanabi.tgz --title "Hanabi para Nora's Build" --notes "Fondo animado (video) para GNOME, compilado desde jeffshee/gnome-ext-hanabi. Lo instala la app Fondo animado." --target "${GITHUB_SHA}"
+# compila Hanabi (TypeScript→JS con esbuild) para GNOME 50

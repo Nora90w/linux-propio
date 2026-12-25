@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=EA app
+Comment=Juegos de EA (Battlefield, FC, Apex, Los Sims...)
+Exec=noras-ea
+Icon=applications-games
+Terminal=false
+Type=Application
+Categories=Game;

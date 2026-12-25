@@ -1,0 +1,12 @@
+[Unit]
+Description=Nora's Control: aplica los ajustes de CPU/GPU guardados
+After=noras-modo.service nvidia-persistenced.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/bin/sleep 8
+ExecStart=/usr/bin/noras-control aplicar
+
+[Install]
+WantedBy=graphical.target

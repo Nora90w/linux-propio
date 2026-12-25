@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+# Nora's Build: repara el arranque (si al prender aparece "grub>" o no aparece Nora's Build). Pide la contraseña una vez.
+if (( EUID != 0 )); then exec pkexec "$0"; fi
+set -o pipefail
+{ /usr/lib/noras-build/noras-arranque && update-grub; } > /tmp/noras-arranque.log 2>&1 \
+  && m="Arranque reparado. Nora's Build queda primero al prender." || m="No se pudo reparar: usa 'Generar diagnóstico' y envíalo."
+u=$(logname 2>/dev/null || echo "${PKEXEC_UID:+$(id -nu "$PKEXEC_UID")}"); [[ -n "$u" ]] && runuser -u "$u" -- env DISPLAY=:0 notify-send "Nora's Build" "$m" 2>/dev/null; echo "$m"

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Contraseña (primer inicio)
+Exec=noras-contrasena --primera
+NoDisplay=true
+X-GNOME-Autostart-Delay=20

@@ -1,0 +1,33 @@
+name: Probar arreglo en caliente (VM con la ISO publicada)
+on:
+  push:
+    branches: [claude/project-thread-g2g6x7]
+    paths: ["arreglos/**", ".github/workflows/probar-arreglo.yml"]
+jobs:
+  vm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Bajar la ISO publicada
+        run: |
+          for t in 1 2 3 4 5 6; do curl -fL -C - --retry 4 --retry-all-errors -A "Wget/1.21" -o /tmp/n.iso https://downloads.sourceforge.net/project/norasbuild/noras-build-ubuntu-20261214.iso && break; sleep 10; done
+          curl -fsSL -A "Wget/1.21" https://downloads.sourceforge.net/project/norasbuild/noras-build-ubuntu-20261214.iso.sha256 | awk '{print $1"  /tmp/n.iso"}' | sha256sum -c
+      - name: VM con Secure Boot + prueba
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf >/dev/null; sudo chmod 666 /dev/kvm || true
+          cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd /tmp/vars.fd; mkfifo /tmp/s.in /tmp/s.out
+          timeout 3000 qemu-system-x86_64 -enable-kvm -cpu host -machine q35,smm=on -m 6144 -smp 4 \
+            -global driver=cfi.pflash01,property=secure,value=on \
+            -drive if=pflash,format=raw,unit=0,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd,readonly=on \
+            -drive if=pflash,format=raw,unit=1,file=/tmp/vars.fd \
+            -device virtio-vga,max_outputs=1 -audiodev none,id=a -device intel-hda -device hda-duplex,audiodev=a \
+            -cdrom /tmp/n.iso -boot d -display none -serial pipe:/tmp/s -no-reboot &
+          exec 3>/tmp/s.in; cat /tmp/s.out > /tmp/serie.log &
+          for i in $(seq 150); do sleep 10; grep -aq "login: " /tmp/serie.log && break; done
+          printf 'nora\n' >&3; sleep 15; printf '\n' >&3
+          printf '%s\n' "curl -fsSL https://raw.githubusercontent.com/Nora90w/linux-propio/${GITHUB_SHA}/arreglos/probar-vm.sh -o /tmp/p.sh; bash /tmp/p.sh ${GITHUB_SHA} 2>&1 | grep -v NVRM" >&3
+          for i in $(seq 200); do sleep 10; grep -aq "== FIN" /tmp/serie.log && break; done
+          tr -d '\r' < /tmp/serie.log | sed -n '/== ARREGLO/,/== FIN/p' | grep -av NVRM | tee p.txt
+          F=0; for k in ARREGLO-RC=0 CODEC-OK MENU-OK ESCRITORIO-OK OBS-OK OBS-AUDIO-APP-OK SUDO-OK POLKIT-OK NOPEDIR-OK PEDIR-OK CONV-OK XFCE-VIDEO-OK XFCE-PREGUNTA-OK XFCE-REVIERTE-OK XFCE-QUITAR-OK GNOME-DOCK-OK GNOME-VIDEO-OK GNOME-PREGUNTA-OK GNOME-REVIERTE-OK GNOME-QUITAR-OK GNOME-ATAJO-OK GNOME-ALT-OK XFCE-ALT-OK SSN-FILTRO-OK GNOME-ICONOS-OK; do
+            grep -q "^$k" p.txt && echo "✓ $k" || { echo "✗ $k"; F=1; }; done | tee -a $GITHUB_STEP_SUMMARY
+          grep -q "^✗" $GITHUB_STEP_SUMMARY && exit 1 || exit 0

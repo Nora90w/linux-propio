@@ -1,0 +1,4 @@
+#!/bin/sh
+# Nora's Build: con NVIDIA, Fortnite DX12 sin tirones también en Plasma (Wayland)
+[ -e /proc/driver/nvidia/version ] && echo VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains
+exit 0

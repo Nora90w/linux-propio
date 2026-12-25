@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: primer inicio
+Exec=/usr/bin/noras-build-primer-inicio
+NoDisplay=true

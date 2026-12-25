@@ -1,0 +1,27 @@
+# Nora's Build: sin documentación, manuales ni idiomas que no se usan (ISO más chica)
+path-exclude=/usr/share/doc/*
+path-include=/usr/share/doc/*/copyright
+path-exclude=/usr/share/man/*
+path-exclude=/usr/share/info/*
+path-exclude=/usr/share/help/*
+path-exclude=/usr/share/gtk-doc/*
+path-exclude=/usr/share/locale/*
+path-include=/usr/share/locale/es*
+path-include=/usr/share/locale/en*
+path-include=/usr/share/locale/locale.alias
+path-exclude=/usr/share/wallpapers/*
+path-exclude=/usr/share/qt6/translations/*
+path-include=/usr/share/qt6/translations/*_es*
+# Firmware que no usan PCs ni notebooks x86 (ARM, switches de red, servidores): ~300 MB menos
+path-exclude=/usr/lib/firmware/qcom/*
+path-exclude=/usr/lib/firmware/mellanox/*
+path-exclude=/usr/lib/firmware/mrvl/prestera/*
+path-exclude=/usr/lib/firmware/netronome/*
+path-exclude=/usr/lib/firmware/qed/*
+path-exclude=/usr/lib/firmware/liquidio/*
+path-exclude=/usr/lib/firmware/nvidia/tegra*
+path-exclude=/usr/lib/firmware/nvidia/ga1*
+path-exclude=/usr/lib/firmware/nvidia/tu1*
+path-exclude=/usr/lib/firmware/nvidia/ad1*
+path-exclude=/usr/lib/firmware/nvidia/gh1*
+path-exclude=/usr/lib/firmware/nvidia/gb*

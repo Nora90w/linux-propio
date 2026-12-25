@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Benchmark Nora's Build
+Comment=Mide tu PC jugando (FPS, temperaturas, uso) o sin jugar (prueba a fondo) y se lo pasa al Optimizador
+Exec=/usr/bin/noras-benchmark
+Icon=utilities-system-monitor
+Categories=System;Settings;
+Terminal=false

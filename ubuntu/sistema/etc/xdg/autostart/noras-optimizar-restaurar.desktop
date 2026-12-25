@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: restaurar mejor ajuste
+Exec=/usr/bin/noras-optimizar --restaurar
+NoDisplay=true
+X-GNOME-Autostart-Phase=Application

@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+# Nora's Build: al cerrar el juego el PC pasa solo a reposo silencioso (límites de Fresco: menos calor y ventiladores);
+# con OBS abierto (transmitiendo/grabando) tampoco baja, para que no haya lag de render.
+# al abrir un juego vuelve tu modo optimizado. Sin reiniciar y sin tocar el juego (solo mira si el proceso existe).
+exec 9>"/tmp/noras-reposo.$(id -u).lock"; flock -n 9 || exit 0
+juego() { pgrep -x 'obs|obs-studio|obs-ffmpeg-mux' >/dev/null || pgrep -f 'FortniteClient|steam_app_|SteamLaunch AppId=|gamescope' >/dev/null || (( $(gpu) >= 50 )) || pgrep -af '\.exe( |$)' | grep -viqE 'EpicGamesLauncher|EpicWebHelper|steamwebhelper|UnrealCEF|EasyAntiCheat|explorer\.exe|services\.exe|winedevice|wineserver|svchost|rpcss|plugplay|start\.exe|conhost|rundll32|winemenubuilder|tabtip|pgrep|EpicOnlineServices|grep' ; }
+gpu() { local u; u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); [[ $u =~ ^[0-9]+$ ]] || u=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | sort -n | tail -1); [[ $u =~ ^[0-9]+$ ]] || u=$(for g in /sys/class/drm/card*/gt/gt0 /sys/class/drm/card*/device/tile0/gt0/freq0; do a=$(cat $g/rps_act_freq_mhz $g/act_freq 2>/dev/null | head -1); m=$(cat $g/rps_max_freq_mhz $g/max_freq 2>/dev/null | head -1); ((m>0)) && echo $((a*100/m)); done | sort -n | tail -1); echo ${u:-0}; }   # NVIDIA, AMD (dedicada o integrada) o Intel integrada (i915/xe: MHz actuales / máximos)   # cualquier juego nativo usa la GPU a fondo
+e=juego; libre=0
+while sleep 15; do
+  [[ $(cat /etc/noras-build/modo 2>/dev/null || echo competitivo) == fresco ]] && continue   # si eligió Fresco no hace falta
+  pgrep -f 'noras-benchmark --solo-medir' >/dev/null && continue
+  if juego; then libre=0; [[ $e == reposo ]] && { pkexec noras-modo aplicar-silencio >/dev/null 2>&1; e=juego; }
+  else ((libre+=15)); ((libre>=60)) && [[ $e == juego ]] && { pkexec noras-modo reposo >/dev/null 2>&1; e=reposo; }; fi
+done

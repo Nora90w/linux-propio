@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: Fortnite en modo Rendimiento (Competitivo)
+Exec=/usr/bin/noras-fortnite-rendimiento
+NoDisplay=true

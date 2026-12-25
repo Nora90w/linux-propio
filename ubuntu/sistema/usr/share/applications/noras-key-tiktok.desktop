@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Key TikTok
+Comment=Clave de TikTok para OBS: país del servidor, buscar el más cercano, guardar en OBS (sesión solo para este PC)
+Exec=noras-key-tiktok
+Icon=noras-build-logo
+Terminal=false
+Categories=AudioVideo;Network;

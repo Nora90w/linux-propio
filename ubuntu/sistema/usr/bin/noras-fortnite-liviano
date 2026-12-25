@@ -1,0 +1,29 @@
+#!/usr/bin/python3 -I
+# Nora's Build: Fortnite en DirectX 12 "liviano" (se ve y rinde parecido al modo Rendimiento,
+# como bajar todo con NVIDIA Profile Inspector en Windows). Cierra Fortnite antes de usarlo.
+# Edita GameUserSettings.ini (hace copia .noras-bak). "noras-fortnite-liviano deshacer" la restaura.
+import glob, os, re, shutil, subprocess, sys
+INI = glob.glob(os.path.expanduser("~/**/FortniteGame/Saved/Config/WindowsClient/GameUserSettings.ini"), recursive=True)
+def aviso(m):
+    subprocess.run(["notify-send", "-a", "Nora's Build", "-i", "noras-build-logo", "Fortnite DX12 liviano", m]); print(m)
+if not INI:
+    aviso("Abre Fortnite una vez (y ciérralo) para que cree su configuración, y vuelve a intentarlo."); sys.exit(1)
+G = {"sg.ResolutionQuality": "100", "sg.ViewDistanceQuality": "1", "sg.AntiAliasingQuality": "0",
+     "sg.ShadowQuality": "0", "sg.GlobalIlluminationQuality": "0", "sg.ReflectionQuality": "0",
+     "sg.PostProcessQuality": "0", "sg.TextureQuality": "1", "sg.EffectsQuality": "0",
+     "sg.FoliageQuality": "0", "sg.ShadingQuality": "0",
+     "PreferredRHI": "dx12", "PreferredFeatureLevel": "sm6", "bRayTracing": "False",
+     "bShowGrass": "False", "bUseNanite": "False", "bUseVSync": "False", "bMotionBlur": "False",
+     "bShowFPS": "True", "bLatencyTweak2": "True", "TemporalSuperResolutionQuality": "0"}
+for f in INI:
+    if sys.argv[1:] == ["deshacer"]:
+        if os.path.exists(f + ".noras-bak"): shutil.copy2(f + ".noras-bak", f)
+        continue
+    if not os.path.exists(f + ".noras-bak"): shutil.copy2(f, f + ".noras-bak")
+    s = open(f, encoding="utf-8-sig").read()
+    for k, v in G.items():
+        s, n = re.subn(rf"^{re.escape(k)}=.*$", f"{k}={v}", s, flags=re.M)
+        if not n and k.startswith("sg."):
+            s = re.sub(r"^\[ScalabilityGroups\]$", f"[ScalabilityGroups]\n{k}={v}", s, count=1, flags=re.M)
+    open(f, "w").write(s)
+aviso("Listo: DirectX 12 con gráficos al mínimo (sombras, efectos y pasto apagados). 'deshacer' lo revierte.")

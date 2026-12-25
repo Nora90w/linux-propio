@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Personalizar escritorio
+Comment=Estilos listos: Nora's Build, Windows 11, macOS, minimalista
+Keywords=tema;estilo;fondo;dock;apariencia;personalizar;
+Exec=noras-escritorio
+Icon=preferences-desktop-theme
+Terminal=false
+Type=Application
+Categories=Settings;

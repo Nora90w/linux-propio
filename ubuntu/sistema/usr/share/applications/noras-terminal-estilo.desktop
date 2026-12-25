@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Estilos de la terminal
+Comment=Cambia colores, letra y transparencia de la terminal
+Keywords=terminal;estilo;tema;colores;consola;
+Exec=noras-terminal-estilo
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=Settings;System;

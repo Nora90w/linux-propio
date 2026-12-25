@@ -1,0 +1,69 @@
+#!/bin/bash
+# Nora's Build: Desinstalar programas (como "Agregar o quitar programas" de Windows).
+# Lista apps (apt y Flatpak) y plugins de OBS (Aitum, Composite Blur...). Protege lo del sistema (kernel, drivers, escritorio).
+# Nunca usa "autoremove" (podría llevarse el driver NVIDIA).
+PROT='^(linux-|nvidia|libnvidia|xserver|xorg|xfce4|xfwm4|xfdesktop|thunar|plasma|kde|konsole|dolphin|kwin|systemd|lightdm|pipewire|wireplumber|network-manager|ubuntu-|sudo|apt|dpkg|grub|shim|calamares|yad|policykit|polkit|dbus|gnome-|gtk|mesa|libgl|firmware|plymouth|obs-studio|steam|flatpak|python3|perl|bash|coreutils|util-linux)'
+if [[ $1 == quitar ]]; then (( EUID )) && exit 1; export DEBIAN_FRONTEND=noninteractive
+  case $2 in
+    apt) [[ $3 =~ $PROT ]] && exit 1; B=/var/lib/noras-build/respaldo; mkdir -p "$B"
+         # respaldo .deb de todo lo que se quita (dpkg-repack): se puede reinstalar sin internet
+         for q in $(apt-get -s remove "$3" | awk '/^Remv/{print $2}'); do (cd "$B" && dpkg-repack "$q" >/dev/null 2>&1); echo "$(date +%F)|$q" >> "$B/historial"; done
+         apt-get remove -y "$3";;
+    reinstalar) B=/var/lib/noras-build/respaldo; shift 2; P=(); D=()
+         for q in "$@"; do f=$(ls -t "$B/${q}_"*.deb 2>/dev/null | head -1); [[ -n $f ]] && D+=("$f") || P+=("$q"); done
+         ((${#D[@]})) && apt-get install -y --allow-downgrades "${D[@]}"; ((${#P[@]})) && { apt-get update -qq; apt-get install -y "${P[@]}"; }
+         [[ -s $B/historial ]] && for q in "$@"; do sed -i "/|$q\$/d" "$B/historial"; done; exit 0;;
+    obs) [[ $3 =~ ^[A-Za-z0-9._-]+$ ]] || exit 1; rm -f "/usr/lib/x86_64-linux-gnu/obs-plugins/$3.so"; rm -rf "/usr/share/obs/obs-plugins/$3";;
+  esac; exit; fi
+shopt -s nullglob; L=()
+while read -r d; do grep -qx 'NoDisplay=true' "$d" && continue; p=$(dpkg -S "$d" 2>/dev/null | cut -d: -f1 | head -1); [[ -n $p && ! $p =~ $PROT ]] || continue
+  n=$(grep -m1 '^Name=' "$d" | cut -d= -f2-); L+=("apt:$p" "${n:-$p}" "Programa ($p)"); done < <(ls /usr/share/applications/*.desktop)
+while IFS=$'\t' read -r id n i; do L+=("flatpak:$i:$id" "$n" "Flatpak"); done < <(flatpak list --app --columns=application,name,installation 2>/dev/null)
+for s in /usr/lib/x86_64-linux-gnu/obs-plugins/*.so; do b=$(basename "$s" .so); p=$(dpkg -S "$s" 2>/dev/null | cut -d: -f1)
+  [[ $p == obs-studio* || $p == obs-plugins ]] && continue; [[ -n $p ]] && L+=("apt:$p" "$b" "Plugin de OBS ($p)") || L+=("obs:$b" "$b" "Plugin de OBS"); done
+for s in "$HOME"/.config/obs-studio/plugins/*/; do [[ -d $s ]] && L+=("usr:$s" "$(basename "$s")" "Plugin de OBS (tu usuario)"); done
+command -v snap >/dev/null && while read -r sn _; do [[ $sn =~ ^(core|snapd|bare|gnome-|gtk-|mesa-) ]] || L+=("snap:$sn" "$sn" "Snap"); done < <(snap list 2>/dev/null | tail -n +2)
+while read -r a; do L+=("appimg:$a" "$(basename "$a" | sed -E 's/[-_.]?(x86_64|amd64)?\.AppImage$//I')" "AppImage (${a/#$HOME/\~})"); done < <(find "$HOME" -maxdepth 4 -iname '*.AppImage' -type f -not -path '*/noras-build/ssn/*' 2>/dev/null)
+for d in "$HOME"/.local/share/applications/*.desktop; do grep -qx 'NoDisplay=true' "$d" && continue; grep -q 'steam://rungameid\|flatpak run\|heroic://' "$d" && continue
+  L+=("dsk:$d" "$(grep -m1 '^Name=' "$d" | cut -d= -f2-)" "Acceso directo (tu usuario)"); done
+for f in "$HOME"/.local/share/Steam/steamapps/appmanifest_*.acf "$HOME"/.steam/steam/steamapps/appmanifest_*.acf; do
+  i=$(grep -oP '"appid"\s*"\K[0-9]+' "$f"); n=$(grep -oP '"name"\s*"\K[^"]+' "$f"); [[ $n =~ ^(Proton|Steam Linux Runtime|Steamworks) ]] || L+=("steam:$i" "$n" "Juego de Steam"); done
+[[ -d $HOME/.local/share/noras-build/ea ]] && L+=("ea:" "EA app (descargada)" "Juegos de EA")
+[[ -e $HOME/.local/share/noras-build/ssn/SocialStreamNinja.AppImage ]] && L+=("ssn:" "Social Stream Ninja" "Chat para OBS (y sus fuentes en OBS)")
+mapfile -t U < <(printf '%s\n' "${L[@]}" | paste - - - | sort -t$'\t' -k2,2 -uf | tr '\t' '\n')
+o=$(printf '%s\n' "${U[@]}" | yad --title="Desinstalar programas" --window-icon=edit-delete --center --width=640 --height=520 --list \
+  --text="<b>Desinstalar programas</b>\nElige uno y aprieta Desinstalar. Lo del sistema (drivers, escritorio) no aparece para que no se rompa nada." \
+  --column=ID --column=Nombre --column=Tipo --hide-column=1 --print-column=1 --separator= --search-column=2 --button="Reparar / Reinstalar:2" --button=Desinstalar:0 --button=Cerrar:1); r=$?
+if ((r==2)); then H=$(cut -d'|' -f2 /var/lib/noras-build/respaldo/historial 2>/dev/null | sort -u | paste -sd' ')
+  o=$(yad --title="Reparar / Reinstalar" --window-icon=edit-undo --center --width=560 --height=440 --list --checklist \
+    --text="<b>Marca lo que quieres reparar o reinstalar</b>\nLo que desinstalaste con esta app vuelve sin internet; el resto necesita internet." \
+    --column=" " --column=ID --column=Qué --hide-column=2 --print-column=2 --separator=' ' \
+    FALSE "network-manager network-manager-gnome wpasupplicant iw linux-firmware" "Wifi y cable (Ethernet)" \
+    FALSE "bluez blueman" "Bluetooth" \
+    FALSE "pipewire pipewire-pulse pipewire-alsa wireplumber alsa-utils" "Audio" \
+    FALSE "libgl1-mesa-dri mesa-vulkan-drivers $(dpkg -l 'nvidia-driver-*' 2>/dev/null | awk '/^.i/{print $2}' | head -1)" "Drivers de video (Intel/AMD/NVIDIA)" \
+    FALSE "linux-firmware intel-microcode amd64-microcode" "Firmware (wifi, bluetooth, CPU)" \
+    FALSE "$(grep -hv '^#' /usr/share/noras-build/xfce.txt /usr/share/noras-build/plasma.txt /usr/share/noras-build/gnome.txt 2>/dev/null | xargs)" "Escritorio (XFCE, Plasma y GNOME)" \
+    $([[ -n $H ]] && echo FALSE "$H" "Todo lo que desinstalé con esta app") \
+    --button=Reparar:0 --button=Cerrar:1) || exit 0; o=$(echo $o); [[ -n $o ]] || exit 0
+  pkexec "$0" quitar reinstalar $o 2>&1 | stdbuf -oL sed -u 's/^/# /' | yad --progress --pulsate --auto-close --no-buttons --title="Reparar" --center --width=440 --text="Reparando..."
+  [[ ${PIPESTATUS[0]} == 0 ]] && m="Listo: reparado. Si era el wifi, audio o bluetooth, ya debería funcionar." || m="No se pudo reparar todo (¿sin internet?). Conecta el cable y prueba de nuevo."
+  yad --title="Reparar" --center --width=400 --button=OK:0 --text="$m"; exit 0; fi
+((r==0)) || exit 0
+[[ -n $o ]] || exit 0; n=$(printf '%s\n' "${U[@]}" | grep -A1 -xF "$o" | sed -n 2p)
+yad --title="Desinstalar" --center --width=420 --image=dialog-warning --text="¿Desinstalar <b>$n</b>?" --button=Cancelar:1 --button=Desinstalar:0 || exit 0
+[[ $o == ssn: ]] && exec noras-ssn --desinstalar
+case $o in
+  apt:*) pkexec "$0" quitar apt "${o#apt:}";;
+  obs:*) pkexec "$0" quitar obs "${o#obs:}";;
+  usr:*) rm -rf "${o#usr:}";;
+  ea:)  rm -rf "$HOME/.local/share/noras-build/ea";;
+  snap:*) pkexec snap remove "${o#snap:}";;
+  appimg:*) rm -f "${o#appimg:}"; grep -l "${o#appimg:}" "$HOME"/.local/share/applications/*.desktop 2>/dev/null | xargs -r rm -f;;
+  dsk:*) d=${o#dsk:}; e=$(grep -m1 '^Exec=' "$d" | cut -d= -f2- | awk '{print $1}' | tr -d '"'); [[ $e == "$HOME"/* && -f $e ]] && rm -f "$e"; rm -f "$d";;
+  steam:*) setsid steam "steam://uninstall/${o#steam:}" >/dev/null 2>&1 & echo "# Steam abre su ventana para confirmar";;
+  flatpak:*) IFS=: read -r _ i id <<< "$o"; [[ $i == user ]] && flatpak uninstall --user -y --noninteractive "$id" || pkexec flatpak uninstall --system -y --noninteractive "$id";;
+esac 2>&1 | stdbuf -oL sed -u 's/^/# /' | yad --progress --pulsate --auto-close --no-buttons --title="Desinstalar" --center --width=420 --text="Desinstalando $n..."
+[[ ${PIPESTATUS[0]} == 0 ]] && m="<b>$n</b> se desinstaló." || m="No se pudo desinstalar <b>$n</b>."
+yad --title="Desinstalar" --center --width=380 --button=OK:0 --text="$m$([[ $o == *obs* || $o == usr:* ]] && echo '\nSi OBS estaba abierto, ciérralo y ábrelo.')"
+

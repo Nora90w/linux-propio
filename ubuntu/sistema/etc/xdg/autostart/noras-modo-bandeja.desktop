@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Nora's Build: modos en la barra
+Exec=/usr/bin/noras-modo-bandeja
+NoDisplay=true

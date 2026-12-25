@@ -1,0 +1,2 @@
+// Nora's Build: actualizar nunca pregunta por archivos de configuración (deja los de Nora's Build)
+Dpkg::Options { "--force-confdef"; "--force-confold"; };

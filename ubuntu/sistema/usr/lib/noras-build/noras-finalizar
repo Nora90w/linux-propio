@@ -1,0 +1,49 @@
+#!/bin/bash
+# Nora's Build: último paso del instalador (dentro del sistema nuevo, sin internet).
+#   $1 = escritorio elegido (xfce | plasma | gnome)
+set -x
+export DEBIAN_FRONTEND=noninteractive
+P=/usr/share/noras-build
+ESC="${1:-xfce}"; [[ "$ESC" =~ ^(plasma|gnome)$ ]] || ESC=xfce
+apt() { apt-get -y -o Dpkg::Options::=--force-confold --no-download "$@"; }
+
+# 1) Escritorio: quedan los tres instalados (se cambia en la pantalla de inicio de sesión); el elegido es el de inicio
+if [[ "$ESC" == plasma ]]; then S=plasma; [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || S=plasmax11
+elif [[ "$ESC" == gnome ]]; then S=ubuntu; else S=xfce; fi
+sed -i "s/^user-session=.*/user-session=$S/" /etc/lightdm/lightdm.conf.d/50-noras.conf
+
+# 2) Lo del USB ya no hace falta
+apt purge casper calamares calamares-data
+rm -rf /etc/calamares /usr/local/bin/noras-instalar /usr/local/bin/noras-instalar-facil /usr/share/applications/noras-instalar.desktop /etc/xdg/autostart/noras-instalador.desktop
+
+# 3) NVIDIA: driver firmado por Canonical según la tarjeta (sin compilar nada: así pasa el anticheat)
+ids=$(lspci -nmm -d 10de: 2>/dev/null | awk -F'"' '$2 ~ /^03/ {print "0x" $6}')
+nv=0; for id in $ids; do (( id >= 0x1e00 )) && nv=2; (( nv < 2 && id >= 0x1340 )) && nv=1; done
+if (( nv == 1 )); then      # GTX 900/10: driver cerrado 580 (las open no sirven)
+  apt purge 'linux-modules-nvidia-580-open-*'
+  dpkg -i $P/nvidia-cerrado/*.deb
+elif (( nv == 0 )); then    # sin NVIDIA (o muy antigua): fuera todo lo de NVIDIA
+  apt purge 'nvidia-*' 'libnvidia-*' 'linux-modules-nvidia-*' 'xserver-xorg-video-nvidia-*'
+fi
+rm -rf $P/nvidia-cerrado
+# Con NVIDIA: todo el escritorio y los juegos en la NVIDIA (HDMI/DP fluido en notebooks híbridos)
+if (( nv )); then prime-select nvidia || true
+  mkdir -p /etc/X11/xorg.conf.d; printf 'Section "OutputClass"\n  Identifier "nvidia"\n  MatchDriver "nvidia-drm"\n  Driver "nvidia"\n  Option "PrimaryGPU" "yes"\nEndSection\n' > /etc/X11/xorg.conf.d/10-nvidia-primary.conf  # X corre en la NVIDIA (sin copia NVIDIA→Intel→HDMI)
+  /usr/lib/noras-build/noras-nvfbc  # captura NvFBC para OBS
+  grep -q VKD3D_DISABLE_EXTENSIONS /etc/environment || echo VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains >> /etc/environment  # Fortnite DX12 sin tirones (solo NVIDIA)
+fi
+apt autoremove --purge
+
+# Con Windows en el equipo: reloj en hora local (si no, Windows y Linux se desfasan unas horas)
+lsblk -nro FSTYPE 2>/dev/null | grep -qx ntfs && printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
+# 4) Arranque: shim (Microsoft) -> GRUB -> kernel firmados por Canonical, como pide el anticheat.
+#    Sin tocar llaves ni el arranque de Windows. Entrada "Nora's Build" primera.
+/usr/lib/noras-build/noras-arranque
+# Audio y GPU: todos los usuarios en audio/video/render/input (si la sesión no recibe permisos de logind, igual hay sonido)
+for us in $(awk -F: '$3>=1000 && $3<60000{print $1}' /etc/passwd); do usermod -aG audio,video,render,input "$us"; done
+update-initramfs -u -k all
+update-grub
+# Sin cierres silenciosos: systemd-oomd mata juegos grandes por "presión de memoria" aunque quede zram libre
+systemctl mask systemd-oomd.service systemd-oomd.socket 2>/dev/null || true
+systemctl enable noras-modo.service noras-gpu-dedicada.service
+exit 0
