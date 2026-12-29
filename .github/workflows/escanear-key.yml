@@ -1,0 +1,27 @@
+name: Escanear Nora's Key publicado con Defender
+on:
+  push:
+    branches: [claude/project-thread-3gcwy4]
+    paths: [".github/workflows/escanear-key.yml"]
+permissions:
+  contents: read
+jobs:
+  escanear:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - shell: pwsh
+        run: |
+          Get-Service WinDefend | Out-String
+          $m = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $m -SignatureUpdate; & $m -SignatureUpdate -MMPC
+          Get-MpComputerStatus | Select-Object AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Out-String
+          mkdir C:\k | Out-Null; cd C:\k
+          Invoke-WebRequest https://github.com/Nora90w/linux-propio/releases/download/noras-key-tiktok/NorasKeyTikTok-Setup.exe -OutFile s.exe
+          "HASH " + (Get-FileHash s.exe).Hash
+          'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' | Set-Content -NoNewline control.txt
+          foreach ($f in 'control.txt','s.exe') { "=== $f"; & $m -Scan -ScanType 3 -File "C:\k\$f" -DisableRemediation; "RC $LASTEXITCODE" }
+          Start-Process .\s.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER' -Wait
+          $e = "$env:LOCALAPPDATA\Programs\NorasKeyTikTok\NorasKeyTikTok.exe"; "HASH-EXE " + (Get-FileHash $e).Hash
+          "=== app"; & $m -Scan -ScanType 3 -File $e -DisableRemediation; "RC $LASTEXITCODE"
+          exit 0
