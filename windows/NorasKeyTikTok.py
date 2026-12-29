@@ -96,18 +96,8 @@ def login_web(espera=300):
         return d["data"]["oauth_token"] if d.get("success") else None
     except Exception: return None
 
-def importar_loukious():
-    rutas = glob.glob(os.path.join(H, "Aplicaciones", "tiktok-key", "config.json")) + glob.glob(os.path.join(H, "*", "StreamLabsTikTok*", "config.json")) \
-          + glob.glob(os.path.join(H, "Downloads", "*", "config.json")) + glob.glob(os.path.join(H, "Desktop", "config.json")) + glob.glob(os.path.join(H, "Escritorio", "config.json"))
-    for p in rutas:
-        try:
-            d = json.load(open(p))
-            if d.get("token"): return d
-        except Exception: pass
-    return None
-
 def guardar_obs(url, key):
-    abierto = "obs64.exe" in subprocess.run(["tasklist"], capture_output=True, text=True).stdout.lower() if WIN else \
+    abierto = "obs64.exe" in subprocess.run(["tasklist"], capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW).stdout.lower() if WIN else \
               subprocess.run(["pgrep", "-x", "obs"], capture_output=True).returncode == 0
     if abierto: return "Cierra OBS y vuelve a apretar «Guardar en OBS» (OBS sobrescribe su configuración al cerrarse)."
     n = 0
@@ -156,16 +146,12 @@ class App:
         s.r.mainloop()
 
     def login(s):
-        d = importar_loukious()
-        if d and messagebox.askyesno("Nora's Key TikTok", "Encontré tu sesión del generador de Loukious.\n¿Usarla?"):
-            tok, titulo, juego = d["token"], d.get("title") or "En directo", d.get("game") or "Fortnite"
-        else:
-            s.r.update()   # ventana visible detrás del aviso: así aparece en la barra de tareas
-            if not messagebox.askokcancel("Nora's Key TikTok", "Se abrirá tu navegador para que inicies sesión con TU cuenta de TikTok (vía Streamlabs).\nCuando termines, vuelve aquí.", parent=s.r): sys.exit(0)
-            s.r.withdraw(); tok = login_web()
-            s.r.deiconify()
-            if not tok: messagebox.showerror("Nora's Key TikTok", "No se pudo iniciar sesión (tiempo agotado o cancelado). Ábrelo de nuevo."); sys.exit(1)
-            titulo, juego = "En directo con Nora's Build", "Fortnite"
+        s.r.update()   # ventana visible detrás del aviso: así aparece en la barra de tareas
+        if not messagebox.askokcancel("Nora's Key TikTok", "Se abrirá tu navegador para que inicies sesión con TU cuenta de TikTok (vía Streamlabs).\nCuando termines, vuelve aquí.", parent=s.r): sys.exit(0)
+        s.r.withdraw(); tok = login_web()
+        s.r.deiconify()
+        if not tok: messagebox.showerror("Nora's Key TikTok", "No se pudo iniciar sesión (tiempo agotado o cancelado). Ábrelo de nuevo."); sys.exit(1)
+        titulo, juego = "En directo con Nora's Build", "Fortnite"
         s.cfg = {"token": tok.strip(), "title": titulo, "game": juego, "audience_type": "0"}
         s.recordar = messagebox.askyesno("Nora's Key TikTok", "¿Recordar tu cuenta en este PC?\n\nNo (recomendado): al cerrar la app se olvida todo y nadie más puede transmitir en tu cuenta desde aquí.\nSí: la próxima vez entra directo. Úsalo solo si el PC es tuyo.", default="no", parent=s.r)
         s.guardar_si(SES, s.cfg)
@@ -242,7 +228,7 @@ class App:
             for p in (SES, EST):
                 try: os.remove(p)
                 except Exception: pass
-            s.r.destroy(); os.execv(sys.executable, [sys.executable] + sys.argv)
+            s.r.destroy(); subprocess.Popen([sys.executable] + sys.argv); sys.exit(0)
 
 if __name__ == "__main__":
     App()

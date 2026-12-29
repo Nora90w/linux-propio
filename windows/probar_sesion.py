@@ -10,7 +10,7 @@ class S:
     def post(s, *a, **k): return R()
     def get(s, *a, **k): return R()
 
-K.login_web = lambda: "token-falso"; K.importar_loukious = lambda: None; K.sesion = lambda t: S()
+K.login_web = lambda: "token-falso"; K.sesion = lambda t: S()
 K.messagebox.askokcancel = lambda *a, **k: True
 K.App.en_hilo = lambda s, f: f()
 K.tk.Tk.mainloop = lambda s, n=0: None
