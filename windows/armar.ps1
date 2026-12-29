@@ -5,6 +5,7 @@ New-Item -ItemType Directory -Force "$d\python\Lib\site-packages" | Out-Null
 Copy-Item "$py\pythonw.exe", "$py\python3.dll", "$py\python$v.dll", "$py\vcruntime140.dll", "$py\vcruntime140_1.dll", "$py\LICENSE.txt" "$d\python"
 Copy-Item "$py\DLLs", "$py\tcl" "$d\python" -Recurse
 robocopy "$py\Lib" "$d\python\Lib" /E /XD site-packages test tests idlelib ensurepip turtledemo lib2to3 venv __pycache__ /NFL /NDL /NJH /NJS | Out-Null
+Get-ChildItem "$d\python\tcl" | Where-Object { $_.Name -notin 'tcl8', 'tcl8.6', 'tk8.6' } | Remove-Item -Recurse -Force   # fuera lo de desarrollo (tix, nmake: sin firma)
 Get-ChildItem "$d\python\DLLs" -Include _test*, _ctypes_test*, py.ico, pyc.ico -Recurse | Remove-Item
 pip install -q --target "$d\python\Lib\site-packages" --platform any --only-binary=:all: requests   # solo Python puro
 if ($LASTEXITCODE) { throw 'pip' }
